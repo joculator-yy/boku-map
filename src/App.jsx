@@ -1,90 +1,85 @@
-import { useEffect, useMemo, useRef, useState} from 'react';
-import L from 'leaflet';
-import { Check, Copy, Instagram, LocateFixed, MapPin, Plus, Share2, X} from 'lucide-react';
-import { PLACES, PREFECTURES} from './data.js';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Map as MapLibreMap, Marker, NavigationControl } from 'maplibre-gl';
+import { Check, Copy, Instagram, LocateFixed, MapPin, Plus, Share2, X } from 'lucide-react';
+import { PLACES, PREFECTURES } from './data.js';
 
-const KYUSHU_CENTER = [32.6, 130.9];
-const CATEGORIES = ['すべて',...new Set(PLACES.map((p) => p.category))];
+const KYUSHU_CENTER = [130.9, 32.6]; // [lng, lat]
+const CATEGORIES = ['すべて', ...new Set(PLACES.map((p) => p.category))];
 
 function distanceKm(a, b) {
-const rad = (d) => (d * Math.PI) / 180;
-const dLat = rad(b.lat - a.lat);
-const dLng = rad(b.lng - a.lng);
-const h =
-Math.sin(dLat / 2) ** 2 +
-Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
-return 6371 * 2 * Math.asin(Math.sqrt(h));
+  const rad = (d) => (d * Math.PI) / 180;
+  const dLat = rad(b.lat - a.lat);
+  const dLng = rad(b.lng - a.lng);
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 6371 * 2 * Math.asin(Math.sqrt(h));
 }
 
 export default function App() {
-const [prefecture, setPrefecture] = useState('すべて');
-const [category, setCategory] = useState('すべて');
-const [selectedId, setSelectedId] = useState(null);
-const [myPos, setMyPos] = useState(null);
-const [locating, setLocating] = useState(false);
-const [showRequest, setShowRequest] = useState(false);
-const mapRef = useRef(null);
-const markersRef = useRef({});
+  const [prefecture, setPrefecture] = useState('すべて');
+  const [category, setCategory] = useState('すべて');
+  const [selectedId, setSelectedId] = useState(null);
+  const [myPos, setMyPos] = useState(null);
+  const [locating, setLocating] = useState(false);
+  const [showRequest, setShowRequest] = useState(false);
+  const mapRef = useRef(null);
+  const markersRef = useRef({});
 
-const places = useMemo(() => {
-let list = PLACES.filter(
-(p) =>
-(prefecture === 'すべて' || p.prefecture === prefecture) &&
-(category === 'すべて' || p.category === category)
-);
-if (myPos) {
-list = [...list]
-.map((p) => ({...p, dist: distanceKm(myPos, p)}))
-.sort((a, b) => a.dist - b.dist);
-}
-return list;
-}, [prefecture, category, myPos]);
+  const places = useMemo(() => {
+    let list = PLACES.filter(
+      (p) =>
+        (prefecture === 'すべて' || p.prefecture === prefecture) &&
+        (category === 'すべて' || p.category === category)
+    );
+    if (myPos) {
+      list = [...list]
+        .map((p) => ({ ...p, dist: distanceKm(myPos, p) }))
+        .sort((a, b) => a.dist - b.dist);
+    }
+    return list;
+  }, [prefecture, category, myPos]);
 
-const selected = PLACES.find((p) => p.id === selectedId) || null;
+  const selected = PLACES.find((p) => p.id === selectedId) || null;
 
-useEffect(() => {
-if (mapRef.current) return;
-const map = L.map('boku-map', { zoomControl: false}).setView(KYUSHU_CENTER, 7);
-L.tileLayer(
-      'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
-      { attribution: 'Tiles &copy; Esri', maxZoom: 16 }
-    ).addTo(map);
-    L.tileLayer(
-      'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
-      { maxZoom: 16 }
-    ).addTo(map);
-L.control.zoom({ position: 'bottomright'}).addTo(map);
-mapRef.current = map;
-}, []);
+  useEffect(() => {
+    if (mapRef.current) return;
+    const map = new MapLibreMap({
+      container: 'boku-map',
+      style: 'https://tiles.openfreemap.org/styles/positron',
+      center: KYUSHU_CENTER,
+      zoom: 6.4,
+      attributionControl: { compact: true },
+    });
+    map.addControl(new NavigationControl({ showCompass: false }), 'bottom-right');
+    mapRef.current = map;
+  }, []);
 
-useEffect(() => {
-const map = mapRef.current;
-if (!map) return;
-Object.values(markersRef.current).forEach((m) => m.remove());
-markersRef.current = {};
-places.forEach((place) => {
-const icon = L.divIcon({
-className: '',
-html: `<div class="boku-pin${place.id === selectedId? ' active': ''}">${place.name.charAt(0)}</div>`,
-iconSize: [32, 32],
-iconAnchor: [16, 16],
-});
-markersRef.current[place.id] = L.marker([place.lat, place.lng], { icon})
-.addTo(map)
-.on('click', () => setSelectedId(place.id));
-});
-if (myPos) {
-L.circleMarker([myPos.lat, myPos.lng], {
-radius: 7,
-color: '#fff',
-weight: 2,
-fillColor: '#0a0a0a',
-fillOpacity: 1,
-}).addTo(map);
-}
-}, [places, selectedId, myPos]);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    Object.values(markersRef.current).forEach((m) => m.remove());
+    markersRef.current = {};
+    places.forEach((place) => {
+      const el = document.createElement('button');
+      el.className = `boku-pin${place.id === selectedId ? ' active' : ''}`;
+      el.textContent = place.name.charAt(0);
+      el.setAttribute('aria-label', place.name);
+      el.addEventListener('click', () => setSelectedId(place.id));
+      markersRef.current[place.id] = new Marker({ element: el })
+        .setLngLat([place.lng, place.lat])
+        .addTo(map);
+    });
+    if (myPos) {
+      const el = document.createElement('div');
+      el.className = 'boku-me';
+      markersRef.current.__me = new Marker({ element: el })
+        .setLngLat([myPos.lng, myPos.lat])
+        .addTo(map);
+    }
+  }, [places, selectedId, myPos]);
 
-const focusPlace = (place) => {
+  const focusPlace = (place) => {
 setSelectedId(place.id);
 mapRef.current?.flyTo([place.lat, place.lng], 12, { duration: 0.8});
 };
