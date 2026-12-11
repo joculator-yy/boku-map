@@ -45,8 +45,8 @@ const selected = PLACES.find((p) => p.id === selectedId) || null;
 useEffect(() => {
 if (mapRef.current) return;
 const map = L.map('boku-map', { zoomControl: false}).setView(KYUSHU_CENTER, 7);
-L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
-attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+attribution: '&copy; OpenStreetMap contributors',
 maxZoom: 18,
 }).addTo(map);
 L.control.zoom({ position: 'bottomright'}).addTo(map);
