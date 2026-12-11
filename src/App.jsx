@@ -187,7 +187,7 @@ className="ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-full bg-neu
 </div>
 </div>
 
-<div className="relative min-h-[38%] flex-1">
+<div className="relative h-[42dvh] shrink-0">
 <div id="boku-map" className="absolute inset-0" />
 {selected && (
 <div className="absolute right-3 bottom-3 left-3 z-[500] rounded-2xl bg-white p-4 shadow-xl sm:right-auto sm:w-80">
