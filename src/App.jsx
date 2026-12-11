@@ -45,10 +45,14 @@ const selected = PLACES.find((p) => p.id === selectedId) || null;
 useEffect(() => {
 if (mapRef.current) return;
 const map = L.map('boku-map', { zoomControl: false}).setView(KYUSHU_CENTER, 7);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-attribution: '&copy; OpenStreetMap contributors',
-maxZoom: 18,
-}).addTo(map);
+L.tileLayer(
+      'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+      { attribution: 'Tiles &copy; Esri', maxZoom: 16 }
+    ).addTo(map);
+    L.tileLayer(
+      'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
+      { maxZoom: 16 }
+    ).addTo(map);
 L.control.zoom({ position: 'bottomright'}).addTo(map);
 mapRef.current = map;
 }, []);
