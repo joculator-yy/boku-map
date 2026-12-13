@@ -8,16 +8,65 @@ body {
 }
 .maplibregl-map { font-family: inherit; }
 .boku-pin {
-  width: 32px; height: 32px; border-radius: 9999px;
+  display: flex; align-items: center; gap: 0;
+  background: transparent; border: none; padding: 0; cursor: pointer;
+}
+.boku-pin-dot {
+  width: 32px; height: 32px; border-radius: 9999px; flex-shrink: 0;
   background: #0a0a0a; color: #fff;
   display: flex; align-items: center; justify-content: center;
   font-size: 13px; font-weight: 700; border: 2px solid #fff;
   box-shadow: 0 2px 8px rgba(10,10,10,.3);
-  transition: transform .15s ease, background .15s ease;
+  transition: transform .18s cubic-bezier(.34,1.56,.64,1), background .15s ease;
 }
-.boku-pin.active { background: #737373; transform: scale(1.3); }
+.boku-pin:hover .boku-pin-dot { transform: scale(1.22) rotate(-6deg); }
+.boku-pin-label {
+  max-width: 0; overflow: hidden; white-space: nowrap; opacity: 0;
+  background: #0a0a0a; color: #fff; font-size: 11px; font-weight: 700;
+  border-radius: 9999px; margin-left: -6px; padding: 0;
+  transition: max-width .35s cubic-bezier(.34,1.3,.64,1), opacity .2s ease, padding .35s ease, margin .35s ease;
+}
+.boku-pin:hover .boku-pin-label, .boku-pin.active .boku-pin-label {
+  max-width: 180px; opacity: 1; padding: 4px 10px 4px 12px; margin-left: 2px;
+}
+.boku-pin.active .boku-pin-dot { background: #fff; color: #0a0a0a; border-color: #0a0a0a; transform: scale(1.25); }
 .boku-me {
   width: 16px; height: 16px; border-radius: 9999px;
   background: #0a0a0a; border: 3px solid #fff;
   box-shadow: 0 2px 8px rgba(10,10,10,.35);
+}
+
+button { transition: transform .12s ease, background .15s ease, color .15s ease; }
+button:active { transform: scale(.94); }
+.boku-pin { animation: boku-pop .45s cubic-bezier(.34,1.56,.64,1) both; cursor: pointer; }
+.boku-pin:active { transform: scale(.9); }
+.boku-pin.active { animation: boku-pop .45s cubic-bezier(.34,1.56,.64,1) both, boku-pulse 1.6s ease-out .45s infinite; }
+@keyframes boku-pop { 0% { transform: scale(0) translateY(-14px); opacity: 0; } 100% { transform: scale(1) translateY(0); opacity: 1; } }
+@keyframes boku-pulse { 0% { box-shadow: 0 0 0 0 rgba(10,10,10,.35); } 100% { box-shadow: 0 0 0 18px rgba(10,10,10,0); } }
+.boku-card { animation: boku-rise .38s cubic-bezier(.34,1.4,.64,1) both; }
+@keyframes boku-rise { 0% { transform: translateY(26px) scale(.97); opacity: 0; } 100% { transform: translateY(0) scale(1); opacity: 1; } }
+.boku-ripple { width: 14px; height: 14px; border-radius: 9999px; border: 2px solid rgba(10,10,10,.55); animation: boku-ripple .72s ease-out both; pointer-events: none; }
+@keyframes boku-ripple { 0% { transform: scale(.4); opacity: .9; } 100% { transform: scale(4.2); opacity: 0; } }
+.boku-me { animation: boku-pulse 1.8s ease-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .boku-pin, .boku-card, .boku-ripple, .boku-me { animation: none; }
+  button { transition: none; }
+}
+
+.boku-pin { animation: boku-pop .45s cubic-bezier(.34,1.56,.64,1) both, boku-bob 2.8s ease-in-out infinite; }
+.boku-pin.active { animation: boku-pop .45s cubic-bezier(.34,1.56,.64,1) both; }
+.boku-pin.active .boku-pin-dot { animation: boku-pulse 1.6s ease-out infinite; }
+@keyframes boku-bob { 0%,100% { margin-top: 0; } 50% { margin-top: -5px; } }
+.boku-row { animation: boku-row-in .42s cubic-bezier(.22,1.2,.36,1) both; }
+@keyframes boku-row-in { 0% { transform: translateX(-18px); opacity: 0; } 100% { transform: translateX(0); opacity: 1; } }
+.boku-letter { display: inline-block; }
+.boku-wave .boku-letter { animation: boku-letter-wave .55s cubic-bezier(.34,1.56,.64,1) both; }
+@keyframes boku-letter-wave { 0% { transform: translateY(0) rotate(0); } 40% { transform: translateY(-9px) rotate(-7deg); } 100% { transform: translateY(0) rotate(0); } }
+.boku-card { transition: transform .18s ease; will-change: transform; }
+.boku-backdrop { animation: boku-fade .25s ease both; backdrop-filter: blur(3px); }
+@keyframes boku-fade { 0% { opacity: 0; } 100% { opacity: 1; } }
+.boku-modal { animation: boku-modal-in .45s cubic-bezier(.34,1.45,.64,1) both; }
+@keyframes boku-modal-in { 0% { transform: translateY(70px) scale(.96); opacity: 0; } 100% { transform: translateY(0) scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .boku-pin, .boku-row, .boku-modal, .boku-backdrop, .boku-wave .boku-letter { animation: none; }
 }
