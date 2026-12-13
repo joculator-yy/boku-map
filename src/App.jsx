@@ -53,6 +53,8 @@ const sounds = {
   sonar: () => { tone(1046.5, { dur: 0.6, gain: 0.06 }); tone(1046.5, { dur: 0.6, gain: 0.04, delay: 0.35 }); },
   pop: () => tone(520, { dur: 0.12, gain: 0.07, slideTo: 940 }),
   close: () => tone(740, { type: 'triangle', dur: 0.12, gain: 0.04, slideTo: 494 }),
+  whoosh: () => tone(220, { type: 'triangle', dur: 0.55, gain: 0.035, slideTo: 660 }),
+  land: (i = 0) => tone(392 + (i % 6) * 65, { type: 'triangle', dur: 0.12, gain: 0.04 }),
   ripple: (lng) => tone(392 + ((lng - 129) / 3) * 392, { type: 'triangle', dur: 0.4, gain: 0.05 }),
 };
 const buzz = (ms = 10) => { try { navigator.vibrate?.(ms); } catch {} };
@@ -108,6 +110,10 @@ export default function App() {
   const play = (name, arg) => { if (soundOn) { try { sounds[name](arg); } catch {} } };
   const mapRef = useRef(null);
   const playRef = useRef(play);
+  const tapCountRef = useRef({});
+  const placesRef = useRef([]);
+  const shuffleRef = useRef(() => {});
+  const focusRef = useRef(() => {});
   playRef.current = play;
   const markersRef = useRef({});
 
@@ -137,6 +143,23 @@ export default function App() {
   useEffect(() => {
     try { localStorage.setItem('boku-map-sound', soundOn ? 'on' : 'off'); } catch {}
   }, [soundOn]);
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
+      if (e.key === ' ') { e.preventDefault(); shuffleRef.current(); }
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        const list = placesRef.current;
+        if (!list.length) return;
+        const i = list.findIndex((p) => p.id === selectedId);
+        const next = list[(i + (e.key === 'ArrowRight' ? 1 : -1) + list.length) % list.length];
+        focusRef.current(next);
+      }
+      if (e.key === 'Escape') setSelectedId(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selectedId]);
 
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -183,11 +206,24 @@ export default function App() {
     places.forEach((place, idx) => {
       const el = document.createElement('button');
       el.className = `boku-pin${place.id === selectedId ? ' active' : ''}`;
-      el.innerHTML = `<span class="boku-pin-dot">${place.name.charAt(0)}</span><span class="boku-pin-label">${place.name}</span>`;
-      el.style.animationDelay = `${Math.min(idx, 10) * 45}ms, ${idx * 0.37}s`;
+      el.innerHTML = `<span class="boku-pin-shadow"></span><span class="boku-pin-dot">${place.name.charAt(0)}</span><span class="boku-pin-label">${place.name}</span>`;
+      el.style.animationDelay = `${Math.min(idx, 10) * 45}ms`;
       el.setAttribute('aria-label', place.name);
-      el.addEventListener('click', (e) => { e.stopPropagation(); play('place', PLACES.indexOf(place)); buzz(12); setSelectedId(place.id); });
-      markersRef.current[place.id] = new Marker({ element: el })
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        play('place', PLACES.indexOf(place)); buzz(12); setSelectedId(place.id);
+        const now = Date.now();
+        const rec = tapCountRef.current[place.id] || { n: 0, t: 0 };
+        rec.n = now - rec.t < 900 ? rec.n + 1 : 1; rec.t = now;
+        tapCountRef.current[place.id] = rec;
+        if (rec.n >= 3) {
+          rec.n = 0;
+          el.classList.remove('boku-spin'); void el.offsetWidth; el.classList.add('boku-spin');
+          play('fanfare'); buzz([12, 40, 12, 40, 24]);
+          confetti(e.clientX, e.clientY, 30);
+        }
+      });
+      markersRef.current[place.id] = new Marker({ element: el, anchor: 'center' })
         .setLngLat([place.lng, place.lat])
         .addTo(map);
     });
@@ -206,8 +242,9 @@ setSelectedId(place.id);
 const map = mapRef.current;
 if (map) {
 const bearing = Math.random() * 24 - 12;
-map.flyTo({ center: [place.lng, place.lat], zoom: 12, duration: 1100, curve: 1.6, bearing, essential: true });
-map.once('moveend', () => map.easeTo({ bearing: 0, duration: 650, easing: (t) => 1 - Math.pow(1 - t, 3) }));
+play('whoosh');
+map.flyTo({ center: [place.lng, place.lat], zoom: 12.5, duration: 1100, curve: 1.6, bearing, pitch: 38, essential: true });
+map.once('moveend', () => map.easeTo({ bearing: 0, pitch: 24, duration: 650, easing: (t) => 1 - Math.pow(1 - t, 3) }));
 }
 };
 
@@ -271,6 +308,10 @@ await navigator.clipboard.writeText(`${text}\n${url}`);
 }
 };
 
+placesRef.current = places;
+shuffleRef.current = shuffle;
+focusRef.current = focusPlace;
+
 const chip = (active) =>
 `shrink-0 rounded-full px-3.5 py-1.5 text-sm font-bold transition ${
 active
@@ -332,7 +373,8 @@ KYUSHU PEOPLE &amp; SHOPS
 九州の人と店のマップ
 </h1>
 <p className="mt-1 text-sm text-neutral-500">
-BOKUが取材した、九州のつくり手と店。{PLACES.length}件掲載中。
+{(() => { const h = new Date().getHours(); return h < 5 ? '夜更かしの九州散歩。' : h < 11 ? 'おはよう、九州。' : h < 17 ? '今日の九州、どこ行く？' : h < 22 ? '夕方の九州もいい。' : '夜の九州、静かだね。'; })()}
+BOKUが取材したつくり手と店、{PLACES.length}件掲載中。
 </p>
 <div className="mt-3 flex flex-wrap gap-2">
 <label className="flex flex-1 items-center gap-2 rounded-full border border-neutral-300 bg-white px-3.5 py-2">
@@ -353,7 +395,8 @@ play('chip'); buzz(8);
 setPrefecture(pref);
 setSelectedId(null);
 const dest = PREF_CENTER[pref];
-if (dest) mapRef.current?.flyTo({ ...dest, duration: 1200, curve: 1.5, essential: true });
+if (dest) { play('whoosh'); mapRef.current?.flyTo({ ...dest, pitch: 0, bearing: 0, duration: 1200, curve: 1.5, essential: true }); }
+places.forEach((_, i) => setTimeout(() => play('land', i), 350 + i * 70));
 }}
 className={chip(prefecture === pref)}
 >
@@ -402,6 +445,7 @@ aria-label="閉じる"
 <span className="inline-block rounded-full bg-neutral-100 px-2.5 py-0.5 text-[11px] font-bold text-neutral-600">
 {selected.prefecture}・{selected.city} / {selected.category}
 </span>
+<span className="boku-stamp" aria-hidden="true">BOKU</span>
 <h2 className="mt-2 text-xl font-extrabold tracking-tight">{selected.name}</h2>
 {selected.person && (
 <p className="mt-0.5 text-sm font-bold text-neutral-500">{selected.person}</p>
