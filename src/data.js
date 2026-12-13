@@ -1,5 +1,5 @@
 // BOKUが取材・紹介した九州の人と店。
-// lat/lng はおおよその位置。正確な住所が分かったらここを直すだけでOK。
+// lat/lng・住所は2026-12-13に各店の公開情報で確認した最新のもの。
 export const PREFECTURES = ['すべて', '福岡', '佐賀', '長崎', '熊本', '大分', '宮崎', '鹿児島', '番外編'];
 
 export const PLACES = [
@@ -13,8 +13,9 @@ export const PLACES = [
     hours: '12:00–18:00 / 水・木曜定休',
     note: '自家焙煎のコーヒー専門店。上野焼のオリジナルマグで飲む一杯がいい。',
     instagram: 'coffee_tamu',
-    lat: 33.6455,
-    lng: 130.6917,
+    address: '福岡県飯塚市西町1-14',
+    lat: 33.640153,
+    lng: 130.681648,
   },
   {
     id: 'markt-schole',
@@ -26,8 +27,9 @@ export const PLACES = [
     hours: '11:00–17:00 / 土〜火曜営業',
     note: '手仕事のうつわと暮らしの道具のセレクトショップ。土〜火曜だけ開く。',
     instagram: 'markt_schole',
-    lat: 33.5519,
-    lng: 130.1642,
+    address: '福岡県糸島市二丈深江8-3-10',
+    lat: 33.516881,
+    lng: 130.149742,
   },
   {
     id: 'yuragi-coffee',
@@ -38,9 +40,10 @@ export const PLACES = [
     category: 'コーヒー',
     hours: '11:30–16:00 / 水〜土曜営業',
     note: '水〜土曜の昼だけ開く、小さな珈琲舎。',
-    instagram: '',
-    lat: 33.5318,
-    lng: 131.3497,
+    instagram: 'yuragicoffeehut',
+    address: '大分県宇佐市安心院町妻垣261',
+    lat: 33.427639,
+    lng: 131.35822,
   },
   {
     id: 'yorokobi',
@@ -50,9 +53,10 @@ export const PLACES = [
     city: '熊本市',
     category: 'カフェ',
     note: '朝と昼で顔が変わる、熊本のカフェ。',
-    instagram: '',
-    lat: 32.8031,
-    lng: 130.7079,
+    instagram: 'yorokobi.suizenji',
+    address: '熊本県熊本市中央区水前寺1-12-3 ニジアパートメント1F',
+    lat: 32.794055,
+    lng: 130.728885,
   },
   {
     id: 'tender-brown',
@@ -64,8 +68,9 @@ export const PLACES = [
     hours: '11:30–18:00（日・祝〜17:00）/ 木曜定休',
     note: '大きなスピーカーからジャズが流れるレコードカフェ。自家製スイーツも。',
     instagram: 'tender_brown_',
-    lat: 31.9111,
-    lng: 131.4239,
+    address: '宮崎県宮崎市広島1-4-21 1F',
+    lat: 31.91558,
+    lng: 131.425515,
   },
   {
     id: 'chilk',
@@ -75,9 +80,11 @@ export const PLACES = [
     city: '小林市',
     category: '古着',
     note: '小林の古着屋。轟木さんのインタビューは反響が大きかった。',
-    instagram: '',
-    lat: 31.9958,
-    lng: 130.9722,
+    hours: '12:00–19:00 / 水曜・不定休',
+    instagram: 'chilk2021',
+    address: '宮崎県小林市本町32-7',
+    lat: 31.992672,
+    lng: 130.975223,
   },
   {
     id: 'iconiq-coffee',
@@ -86,10 +93,11 @@ export const PLACES = [
     prefecture: '番外編',
     city: '嘉手納町（沖縄）',
     category: 'コーヒー',
-    hours: '8:00–17:00 / 木曜定休',
+    hours: '平日11:00–17:00 / 土日祝8:00–17:00 / 木曜定休',
     note: '番外編・沖縄。朝8時から開くコーヒースタンド。',
     instagram: 'iconiq_coffee_okinawa',
-    lat: 26.3565,
-    lng: 127.7446,
+    address: '沖縄県中頭郡嘉手納町水釜484-1',
+    lat: 26.361021,
+    lng: 127.748419,
   },
 ];

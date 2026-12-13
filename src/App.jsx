@@ -3,7 +3,7 @@ import { Map as MapLibreMap, Marker, NavigationControl, setWorkerUrl } from 'map
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 
 setWorkerUrl(workerUrl);
-import { Bookmark, Check, Clock, Copy, Instagram, LocateFixed, MapPin, Navigation, Plus, Search, Share2, Shuffle, Volume2, VolumeX, X } from 'lucide-react';
+import { Bookmark, Check, Clock, Copy, Instagram, LocateFixed, MapPin, Navigation, Plus, Search, Moon, Route, Share2, Shuffle, Stamp, Sun, Volume2, VolumeX, X } from 'lucide-react';
 import { PLACES, PREFECTURES } from './data.js';
 
 const KYUSHU_CENTER = [130.9, 32.6]; // [lng, lat]
@@ -107,6 +107,12 @@ export default function App() {
   const [showRequest, setShowRequest] = useState(false);
   const [soundOn, setSoundOn] = useState(() => localStorage.getItem('boku-map-sound') !== 'off');
   const [shuffling, setShuffling] = useState(false);
+  const [started, setStarted] = useState(false);
+  const [night, setNight] = useState(false);
+  const [showRoute, setShowRoute] = useState(false);
+  const [visited, setVisited] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('boku-map-visited') || '[]'); } catch { return []; }
+  });
   const play = (name, arg) => { if (soundOn) { try { sounds[name](arg); } catch {} } };
   const mapRef = useRef(null);
   const playRef = useRef(play);
@@ -137,12 +143,57 @@ export default function App() {
   const selected = PLACES.find((p) => p.id === selectedId) || null;
 
   useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const draw = () => {
+      if (!map.isStyleLoaded()) return;
+      if (map.getLayer('boku-route')) map.removeLayer('boku-route');
+      if (map.getSource('boku-route')) map.removeSource('boku-route');
+      const pts = PLACES.filter((p) => saved.includes(p.id));
+      if (!showRoute || pts.length < 2) return;
+      map.addSource('boku-route', {
+        type: 'geojson',
+        data: { type: 'Feature', geometry: { type: 'LineString', coordinates: pts.map((p) => [p.lng, p.lat]) } },
+      });
+      map.addLayer({
+        id: 'boku-route', type: 'line', source: 'boku-route',
+        paint: { 'line-color': night ? '#ffffff' : '#0a0a0a', 'line-width': 2.5, 'line-dasharray': [1.6, 1.6] },
+      });
+    };
+    draw();
+    map.on('styledata', draw);
+    return () => map.off('styledata', draw);
+  }, [showRoute, saved, night]);
+
+  useEffect(() => {
     try { localStorage.setItem('boku-map-saved', JSON.stringify(saved)); } catch {}
   }, [saved]);
 
   useEffect(() => {
     try { localStorage.setItem('boku-map-sound', soundOn ? 'on' : 'off'); } catch {}
   }, [soundOn]);
+
+  useEffect(() => {
+    try { localStorage.setItem('boku-map-visited', JSON.stringify(visited)); } catch {}
+  }, [visited]);
+
+  const toggleVisited = (place, e) => {
+    const adding = !visited.includes(place.id);
+    if (adding) {
+      play('fanfare'); buzz([15, 50, 15]);
+      confetti(e?.clientX, e?.clientY, visited.length + 1 >= PLACES.length ? 70 : 30);
+    } else { play('unsave'); buzz(8); }
+    setVisited((prev) => (adding ? [...prev, place.id] : prev.filter((x) => x !== place.id)));
+  };
+
+  const toggleNight = () => {
+    const next = !night;
+    setNight(next);
+    play(next ? 'close' : 'chip'); buzz(10);
+    mapRef.current?.setStyle(next
+      ? 'https://tiles.openfreemap.org/styles/dark'
+      : 'https://tiles.openfreemap.org/styles/positron');
+  };
 
   useEffect(() => {
     const onKey = (e) => {
@@ -320,7 +371,23 @@ active
 }`;
 
 return (
-<div className="flex h-full flex-col bg-[#fafafa] text-[#0a0a0a]">
+<div className={`flex h-full flex-col text-[#0a0a0a] ${night ? 'bg-neutral-950' : 'bg-[#fafafa]'}`}>
+{!started && (
+<button
+onClick={(e) => { setStarted(true); play('fanfare'); buzz([12, 40, 12]); confetti(e.clientX, e.clientY, 36); }}
+className="boku-splash fixed inset-0 z-[3000] flex flex-col items-center justify-center bg-[#0a0a0a] text-white"
+>
+<span className="text-[11px] font-bold tracking-[0.35em] text-neutral-400">KYUSHU PEOPLE &amp; SHOPS</span>
+<span className="mt-3 text-5xl font-extrabold tracking-tight">
+{'BOKU MAP'.split('').map((ch, i) => (
+<span key={i} className="boku-letter boku-splash-letter" style={{ animationDelay: `${i * 70}ms` }}>{ch === ' ' ? '\u00A0' : ch}</span>
+))}
+</span>
+<span className="mt-4 text-sm text-neutral-400">九州の人と店のマップ</span>
+<span className="boku-splash-cta mt-10 rounded-full bg-white px-6 py-3 text-sm font-extrabold text-[#0a0a0a]">タップしてはじめる</span>
+<span className="mt-3 text-[11px] text-neutral-500">音が出るよ</span>
+</button>
+)}
 <header className="flex items-center justify-between bg-[#0a0a0a] px-5 py-3 text-white">
 <button
 onClick={(e) => {
@@ -338,6 +405,13 @@ aria-label="BOKU MAP"
 ))}
 </button>
 <div className="flex items-center gap-2">
+<button
+onClick={toggleNight}
+aria-label={night ? '昼の地図にする' : '夜の地図にする'}
+className="inline-flex items-center rounded-full border border-white/40 p-2"
+>
+{night ? <Sun size={14} /> : <Moon size={14} />}
+</button>
 <button
 onClick={() => { setSoundOn((v) => !v); if (!soundOn) setTimeout(() => sounds.chip(), 30); }}
 aria-label={soundOn ? '音を消す' : '音を出す'}
@@ -376,7 +450,25 @@ KYUSHU PEOPLE &amp; SHOPS
 {(() => { const h = new Date().getHours(); return h < 5 ? '夜更かしの九州散歩。' : h < 11 ? 'おはよう、九州。' : h < 17 ? '今日の九州、どこ行く？' : h < 22 ? '夕方の九州もいい。' : '夜の九州、静かだね。'; })()}
 BOKUが取材したつくり手と店、{PLACES.length}件掲載中。
 </p>
-<div className="mt-3 flex flex-wrap gap-2">
+<div className="mt-3 flex items-center gap-2">
+<div className="flex items-center gap-1.5" aria-label={`スタンプ ${visited.length}/${PLACES.length}`}>
+{PLACES.map((p) => (
+<span key={p.id} title={p.name} className={`flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-extrabold transition-all duration-300 ${visited.includes(p.id) ? 'rotate-[-8deg] bg-[#0a0a0a] text-white' : 'border border-dashed border-neutral-300 text-neutral-300'}`}>
+{p.name.charAt(0)}
+</span>
+))}
+</div>
+<span className="text-[11px] font-bold text-neutral-400">
+{visited.length >= PLACES.length ? '全店制覇！' : `スタンプ ${visited.length}/${PLACES.length}`}
+</span>
+<button
+onClick={() => { play('chip'); setShowRoute((v) => !v); }}
+className={`ml-auto inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold ${showRoute ? 'bg-[#0a0a0a] text-white' : 'border border-neutral-300 bg-white text-neutral-500'}`}
+>
+<Route size={13} /> 保存ルート
+</button>
+</div>
+<div className="mt-3 flex gap-2">
 <label className="flex flex-1 items-center gap-2 rounded-full border border-neutral-300 bg-white px-3.5 py-2">
 <Search size={15} className="shrink-0 text-neutral-400" />
 <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="店名・人・市で探す" className="w-full bg-transparent text-sm outline-none" />
@@ -434,6 +526,14 @@ const ry = ((e.clientX - r.left) / r.width - 0.5) * 9;
 e.currentTarget.style.transform = `perspective(700px) rotateX(${rx}deg) rotateY(${ry}deg)`;
 }}
 onPointerLeave={(e) => { e.currentTarget.style.transform = ''; }}
+onTouchStart={(e) => { e.currentTarget.dataset.swipeX = e.touches[0].clientX; }}
+onTouchEnd={(e) => {
+const dx = e.changedTouches[0].clientX - Number(e.currentTarget.dataset.swipeX || 0);
+if (Math.abs(dx) < 55) return;
+const list = places.length ? places : PLACES;
+const i = list.findIndex((p) => p.id === selected.id);
+focusPlace(list[(i + (dx < 0 ? 1 : -1) + list.length) % list.length]);
+}}
 className="boku-card absolute right-3 bottom-3 left-3 z-[500] rounded-2xl bg-white p-4 shadow-xl sm:right-auto sm:w-80">
 <button
 onClick={() => { play('close'); setSelectedId(null); }}
@@ -451,12 +551,17 @@ aria-label="閉じる"
 <p className="mt-0.5 text-sm font-bold text-neutral-500">{selected.person}</p>
 )}
 <p className="mt-2 text-sm leading-relaxed text-neutral-600">{selected.note}</p>
+{selected.address && (
+<p className="mt-1.5 flex items-center gap-1.5 text-xs text-neutral-500">
+<MapPin size={13} className="shrink-0" /> {selected.address}
+</p>
+)}
 {selected.hours && (
 <p className="mt-1.5 flex items-center gap-1.5 text-xs font-bold text-neutral-500">
 <Clock size={13} /> {selected.hours}
 </p>
 )}
-<div className="mt-3 flex gap-2">
+<div className="mt-3 flex flex-wrap gap-2">
 {selected.instagram && (
 <a
 href={`https://www.instagram.com/${selected.instagram}/`}
@@ -481,6 +586,12 @@ className="inline-flex items-center gap-1.5 rounded-full border border-neutral-3
 >
 <Navigation size={14} /> 行く
 </a>
+<button
+onClick={(e) => toggleVisited(selected, e)}
+className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold ${visited.includes(selected.id) ? 'bg-[#0a0a0a] text-white' : 'border border-dashed border-neutral-400'}`}
+>
+<Stamp size={14} /> {visited.includes(selected.id) ? '行った！' : '行ったら押す'}
+</button>
 <button
 onClick={() => share(selected)}
 className="inline-flex items-center gap-1.5 rounded-full border border-neutral-300 px-3.5 py-1.5 text-xs font-bold"
@@ -542,7 +653,7 @@ className="mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-[#
 <Plus size={16} /> おすすめの店・人をリクエストする
 </button>
 <p className="pt-3 pb-4 text-center text-[11px] text-neutral-400">
-ピンの位置はおおよその目安です
+住所・座標・営業時間は2026年12月13日確認。最新は各店のInstagramで
 </p>
 </section>
 

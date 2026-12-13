@@ -98,3 +98,10 @@ button:active { transform: scale(.94); }
 @media (prefers-reduced-motion: reduce) {
   .boku-pin-dot, .boku-pin-shadow, .boku-stamp { animation: none; }
 }
+
+.boku-splash { animation: boku-fade .3s ease both; }
+.boku-splash-letter { animation: boku-splash-in .7s cubic-bezier(.34,1.56,.64,1) both; }
+@keyframes boku-splash-in { 0% { transform: translateY(34px) rotate(-8deg) scale(.6); opacity: 0; } 100% { transform: translateY(0) rotate(0) scale(1); opacity: 1; } }
+.boku-splash-cta { animation: boku-cta 1.6s ease-in-out infinite; }
+@keyframes boku-cta { 0%,100% { transform: scale(1); } 50% { transform: scale(1.07); } }
+@media (prefers-reduced-motion: reduce) { .boku-splash-letter, .boku-splash-cta { animation: none; } }
