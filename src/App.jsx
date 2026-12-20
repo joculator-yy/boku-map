@@ -9,21 +9,6 @@ import { BOKU_LOGO } from './boku-logo-data.js';
 
 const KYUSHU_CENTER = [130.68, 32.59]; // [lng, lat] 11軒の中心付近
 
-// 無料アクセス解析（Hits: 登録不要・Cookieなし）。
-// ページビュー／店詳細表示／リクエスト押下を別カウンターで数える。
-// ダッシュボード: https://hits.sh/joculator-yy.github.io/boku-map/pageview/ など（公開）
-const ANALYTICS_BASE = 'https://hits.sh/joculator-yy.github.io/boku-map';
-function trackAnalytics(event) {
-  try {
-    if (window.location.hostname !== 'joculator-yy.github.io') return;
-    if (navigator.doNotTrack === '1') return;
-    if (localStorage.getItem('boku-map-analytics-off') === '1') return;
-    const img = new Image();
-    img.referrerPolicy = 'no-referrer';
-    img.src = `${ANALYTICS_BASE}/${event}.svg?t=${Date.now()}`;
-  } catch {}
-}
-
 // カテゴリ別のお店アイコン（絵文字ではなくSVG線画）。24x24 / stroke。
 const svgIcon = (paths) =>
   `<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
@@ -211,15 +196,6 @@ export default function App() {
   }, [prefecture, category, myPos, nearSort, query, savedOnly, saved]);
 
   const selected = PLACES.find((p) => p.id === selectedId) || null;
-  const analyticsSentRef = useRef(false);
-  useEffect(() => {
-    if (analyticsSentRef.current) return;
-    analyticsSentRef.current = true;
-    trackAnalytics('pageview');
-    if (selectedId) trackAnalytics('event-shop-detail');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -361,7 +337,7 @@ export default function App() {
       el.setAttribute('aria-label', place.name);
       el.addEventListener('click', (e) => {
         e.stopPropagation();
-        play('place', PLACES.indexOf(place)); buzz(12); trackAnalytics('event-shop-detail'); setSelectedId(place.id);
+        play('place', PLACES.indexOf(place)); buzz(12); setSelectedId(place.id);
         map.easeTo({ center: [place.lng, place.lat], offset: [0, -56], duration: 650, essential: true });
         const now = Date.now();
         const rec = tapCountRef.current[place.id] || { n: 0, t: 0 };
@@ -389,7 +365,6 @@ export default function App() {
 
   const focusPlace = (place, silent = false) => {
 if (!silent) { play('place', PLACES.indexOf(place)); buzz(12); }
-trackAnalytics('event-shop-detail');
 setSelectedId(place.id);
 const map = mapRef.current;
 if (map) {
@@ -828,7 +803,7 @@ dangerouslySetInnerHTML={{ __html: CATEGORY_ICONS[place.category] || FALLBACK_IC
 </ul>
 )}
 <button
-onClick={() => { play('pop'); buzz(10); trackAnalytics('event-request-click'); setShowRequest(true); }}
+onClick={() => { play('pop'); buzz(10); setShowRequest(true); }}
 className="mt-4 flex w-full flex-col items-center justify-center gap-0.5 rounded-3xl bg-[#0a0a0a] px-5 py-5 text-white shadow-md"
 >
 <span className="inline-flex items-center gap-2 text-base font-extrabold tracking-tight">
@@ -843,7 +818,7 @@ BETA版 — 掲載店・店主・住所はすべて架空です
 
 {!showRequest && !selected && (
 <button
-onClick={() => { play('pop'); buzz(10); trackAnalytics('event-request-click'); setShowRequest(true); }}
+onClick={() => { play('pop'); buzz(10); setShowRequest(true); }}
 aria-label="お店をリクエスト。あなたの街のお店・人、教えて"
 className="boku-request-fab fixed right-3 bottom-[max(0.85rem,env(safe-area-inset-bottom))] left-3 z-[900] flex min-h-[60px] items-center gap-3 rounded-full bg-[#0a0a0a] py-2.5 pr-5 pl-3 text-left text-white shadow-[0_10px_28px_rgba(10,10,10,0.38)] ring-1 ring-white/70 sm:right-5 sm:left-auto sm:min-w-[320px]"
 >
