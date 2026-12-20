@@ -3,7 +3,7 @@ import { Map as MapLibreMap, Marker, NavigationControl, setWorkerUrl } from 'map
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 
 setWorkerUrl(workerUrl);
-import { Bookmark, Check, Clock, Copy, Instagram, LocateFixed, MapPin, Navigation, Plus, Search, Moon, Route, Share2, Shuffle, Stamp, Sun, Volume2, VolumeX, X } from 'lucide-react';
+import { Bookmark, Check, Clock, Copy, Instagram, LocateFixed, MapPin, Navigation, Plus, Search, Moon, Route, Share2, Shuffle, Stamp, Sun, Volume2, VolumeX, X, ChevronUp, ChevronDown } from 'lucide-react';
 import { PLACES, PREFECTURES } from './data.js';
 import { BOKU_LOGO } from './boku-logo-data.js';
 
@@ -162,6 +162,8 @@ export default function App() {
   const [shuffling, setShuffling] = useState(false);
   const [started, setStarted] = useState(false);
   const [listCompact, setListCompact] = useState(false);
+  const [sheetExpanded, setSheetExpanded] = useState(false);
+  const sheetDragRef = useRef(null);
   const [night, setNight] = useState(false);
   const [showRoute, setShowRoute] = useState(false);
   const [visited, setVisited] = useState(() => {
@@ -271,6 +273,8 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [selectedId]);
 
+  useEffect(() => { setSheetExpanded(false); }, [selectedId]);
+
   useEffect(() => {
     if (!selectedId) return;
     document.querySelector(`[data-place-card="${selectedId}"]`)
@@ -335,6 +339,7 @@ export default function App() {
       el.addEventListener('click', (e) => {
         e.stopPropagation();
         play('place', PLACES.indexOf(place)); buzz(12); setSelectedId(place.id);
+        map.easeTo({ center: [place.lng, place.lat], offset: [0, -56], duration: 650, essential: true });
         const now = Date.now();
         const rec = tapCountRef.current[place.id] || { n: 0, t: 0 };
         rec.n = now - rec.t < 900 ? rec.n + 1 : 1; rec.t = now;
@@ -366,8 +371,8 @@ const map = mapRef.current;
 if (map) {
 const bearing = Math.random() * 24 - 12;
 play('whoosh');
-map.flyTo({ center: [place.lng, place.lat], zoom: 12.5, duration: 1100, curve: 1.6, bearing, pitch: 38, essential: true });
-map.once('moveend', () => map.easeTo({ bearing: 0, pitch: 24, duration: 650, easing: (t) => 1 - Math.pow(1 - t, 3) }));
+map.flyTo({ center: [place.lng, place.lat], zoom: 12.5, duration: 1100, curve: 1.6, bearing, pitch: 38, offset: [0, -56], essential: true });
+map.once('moveend', () => map.easeTo({ center: [place.lng, place.lat], offset: [0, -56], bearing: 0, pitch: 24, duration: 650, easing: (t) => 1 - Math.pow(1 - t, 3) }));
 }
 };
 
@@ -622,39 +627,62 @@ className={`ml-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap 
 {selected && (
 <div
 key={selected.id}
-onPointerMove={(e) => {
-const r = e.currentTarget.getBoundingClientRect();
-const rx = ((e.clientY - r.top) / r.height - 0.5) * -7;
-const ry = ((e.clientX - r.left) / r.width - 0.5) * 9;
-e.currentTarget.style.transform = `perspective(700px) rotateX(${rx}deg) rotateY(${ry}deg)`;
-}}
-onPointerLeave={(e) => { e.currentTarget.style.transform = ''; }}
-onTouchStart={(e) => { e.currentTarget.dataset.swipeX = e.touches[0].clientX; }}
+onTouchStart={(e) => { e.currentTarget.dataset.swipeX = e.touches[0].clientX; e.currentTarget.dataset.swipeY = e.touches[0].clientY; }}
 onTouchEnd={(e) => {
 const dx = e.changedTouches[0].clientX - Number(e.currentTarget.dataset.swipeX || 0);
-if (Math.abs(dx) < 55) return;
+const dy = e.changedTouches[0].clientY - Number(e.currentTarget.dataset.swipeY || 0);
+if (Math.abs(dx) < 55 || Math.abs(dx) < Math.abs(dy)) return;
 const list = places.length ? places : PLACES;
 const i = list.findIndex((p) => p.id === selected.id);
 focusPlace(list[(i + (dx < 0 ? 1 : -1) + list.length) % list.length]);
 }}
-className="boku-card absolute right-3 bottom-3 left-3 z-[500] rounded-2xl bg-white p-4 shadow-xl sm:right-auto sm:w-80">
+className="boku-sheet fixed inset-x-0 bottom-0 z-[950] sm:right-5 sm:bottom-5 sm:left-auto sm:w-96"
+role="dialog"
+aria-label={`${selected.name}の詳細`}
+>
+<div className={`overflow-y-auto rounded-t-3xl bg-white px-4 pt-1.5 shadow-[0_-8px_36px_rgba(10,10,10,0.28)] ring-1 ring-neutral-200 transition-[max-height] duration-300 ease-out sm:rounded-3xl ${sheetExpanded ? 'max-h-[64dvh]' : 'max-h-[248px]'}`} style={{ paddingBottom: 'max(0.9rem, env(safe-area-inset-bottom))' }}>
+<button
+type="button"
+aria-label={sheetExpanded ? '詳細をたたむ' : '詳細を広げる'}
+aria-expanded={sheetExpanded}
+onPointerDown={(e) => { sheetDragRef.current = e.clientY; }}
+onPointerUp={(e) => {
+const startY = sheetDragRef.current;
+sheetDragRef.current = null;
+if (startY == null) return;
+const dy = e.clientY - startY;
+if (dy < -28) setSheetExpanded(true);
+else if (dy > 48 && !sheetExpanded) { play('close'); setSelectedId(null); }
+else if (dy > 28) setSheetExpanded(false);
+else setSheetExpanded((v) => !v);
+}}
+className="flex w-full touch-none flex-col items-center gap-1 py-1.5"
+>
+<span className="h-1.5 w-11 rounded-full bg-neutral-300" />
+<span className="inline-flex items-center gap-0.5 text-[11px] font-extrabold text-neutral-400">
+{sheetExpanded ? <>たたむ <ChevronDown size={13} /></> : <>引っ張って詳しく <ChevronUp size={13} /></>}
+</span>
+</button>
+<div className="relative">
 <button
 onClick={() => { play('close'); setSelectedId(null); }}
-className="absolute top-3 right-3 text-neutral-400"
-aria-label="閉じる"
+className="absolute -top-1 right-0 flex h-9 w-9 items-center justify-center rounded-full bg-[#0a0a0a] text-white shadow-md"
+aria-label="詳細を閉じる"
 >
-<X size={18} />
+<X size={18} strokeWidth={2.75} />
 </button>
-<span className="inline-block rounded-full bg-neutral-100 px-2.5 py-0.5 text-[11px] font-bold text-neutral-600">
+<span className="inline-block max-w-[calc(100%-7rem)] truncate rounded-full bg-neutral-100 px-2.5 py-0.5 text-[11px] font-bold text-neutral-600">
 {selected.prefecture}・{selected.city} / {selected.category}
 </span>
-<span className="boku-stamp" aria-hidden="true">BOKU</span>
-<h2 className="mt-2 text-xl font-extrabold tracking-tight">{selected.name}</h2>
+<span className="boku-stamp" aria-hidden="true" style={{ right: '46px', top: '2px' }}>BOKU</span>
+<h2 className="mt-1.5 pr-10 text-xl leading-tight font-extrabold tracking-tight">{selected.name}</h2>
 {selected.person && (
 <p className="mt-0.5 text-sm font-bold text-neutral-500">{selected.person}</p>
 )}
-{selected.quote && (<p className="mt-2 border-l-2 border-[#0a0a0a] pl-3 text-sm font-bold leading-relaxed">「{selected.quote}」<span className="mt-0.5 block text-[11px] font-bold text-neutral-400">— {selected.person}</span></p>)}
-<p className="mt-2 text-sm leading-relaxed text-neutral-600">{selected.note}</p>
+{selected.quote && (<p className={`mt-1.5 border-l-2 border-[#0a0a0a] pl-3 text-sm leading-snug font-bold ${sheetExpanded ? '' : 'line-clamp-2'}`}>「{selected.quote}」{sheetExpanded && <span className="mt-0.5 block text-[11px] font-bold text-neutral-400">— {selected.person}</span>}</p>)}
+{sheetExpanded && (
+<>
+<p className="mt-2.5 text-sm leading-relaxed text-neutral-600">{selected.note}</p>
 {selected.address && (
 <p className="mt-1.5 flex items-center gap-1.5 text-xs text-neutral-500">
 <MapPin size={13} className="shrink-0" /> {selected.address}
@@ -665,20 +693,22 @@ aria-label="閉じる"
 <Clock size={13} /> {selected.hours}
 </p>
 )}
-<div className="mt-3 flex flex-wrap gap-2">
-{selected.instagram && (
+</>
+)}
+<div className="mt-2.5 flex gap-2 overflow-x-auto pb-0.5 [-webkit-overflow-scrolling:touch]">
+{sheetExpanded && selected.instagram && (
 <a
 href={`https://www.instagram.com/${selected.instagram}/`}
 target="_blank"
 rel="noreferrer"
-className="inline-flex items-center gap-1.5 rounded-full bg-[#0a0a0a] px-3.5 py-1.5 text-xs font-bold text-white"
+className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#0a0a0a] px-3.5 py-2 text-xs font-bold whitespace-nowrap text-white"
 >
 <Instagram size={14} /> @{selected.instagram} →
 </a>
 )}
 <button
 onClick={(e) => toggleSave(selected.id, e)}
-className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold ${saved.includes(selected.id) ? 'bg-[#0a0a0a] text-white' : 'border border-neutral-300'}`}
+className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold whitespace-nowrap ${saved.includes(selected.id) ? 'bg-[#0a0a0a] text-white' : 'border border-neutral-300'}`}
 >
 <Bookmark size={14} /> {saved.includes(selected.id) ? '保存済み' : '保存'}
 </button>
@@ -686,28 +716,30 @@ className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs 
 href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${selected.name} ${selected.city}`)}`}
 target="_blank"
 rel="noreferrer"
-className="inline-flex items-center gap-1.5 rounded-full border border-neutral-300 px-3.5 py-1.5 text-xs font-bold"
+className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-neutral-300 px-3.5 py-2 text-xs font-bold whitespace-nowrap"
 >
 <Navigation size={14} /> 行く
 </a>
 <button
 onClick={(e) => toggleVisited(selected, e)}
-className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold ${visited.includes(selected.id) ? 'bg-[#0a0a0a] text-white' : 'border border-dashed border-neutral-400'}`}
+className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold whitespace-nowrap ${visited.includes(selected.id) ? 'bg-[#0a0a0a] text-white' : 'border border-dashed border-neutral-400'}`}
 >
 <Stamp size={14} /> {visited.includes(selected.id) ? '行った！' : '行ったら押す'}
 </button>
 <button
 onClick={() => share(selected)}
-className="inline-flex items-center gap-1.5 rounded-full border border-neutral-300 px-3.5 py-1.5 text-xs font-bold"
+className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-neutral-300 px-3.5 py-2 text-xs font-bold whitespace-nowrap"
 >
 <Share2 size={14} /> シェア
 </button>
 </div>
 </div>
+</div>
+</div>
 )}
 </div>
 
-<section onScroll={(e) => { const y = e.currentTarget.scrollTop; setListCompact((v) => (y > 28 ? true : y < 6 ? false : v)); }} className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain bg-neutral-100 px-3 pt-2 pb-28 [-webkit-overflow-scrolling:touch] sm:px-5 sm:pt-3 sm:pb-28">
+<section onScroll={(e) => { const y = e.currentTarget.scrollTop; setListCompact((v) => (y > 28 ? true : y < 6 ? false : v)); }} className={`min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain bg-neutral-100 px-3 pt-2 [-webkit-overflow-scrolling:touch] sm:px-5 sm:pt-3 ${selected ? 'pb-[264px] sm:pb-28' : 'pb-28'}`}>
 <div className="sticky top-0 z-10 -mx-3 flex items-baseline gap-2 bg-neutral-100/95 px-3 py-2 backdrop-blur sm:-mx-5 sm:px-5">
 <h2 className="text-sm font-extrabold tracking-tight">お店リスト</h2>
 <span className="text-xs font-bold text-neutral-400">{places.length}件{nearSort ? '・近い順' : ''}</span>
@@ -785,7 +817,7 @@ BETA版 — 掲載店・店主・住所はすべて架空です
 </p>
 </section>
 
-{!showRequest && (
+{!showRequest && !selected && (
 <button
 onClick={() => { play('pop'); buzz(10); setShowRequest(true); }}
 aria-label="お店をリクエスト。あなたの街のお店・人、教えて"

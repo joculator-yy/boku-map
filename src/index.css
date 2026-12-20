@@ -233,3 +233,12 @@ button, input, select, textarea { font-family: inherit; font-weight: inherit; }
 @media (min-width: 640px) {
   .boku-request-fab { left: auto; right: 1.25rem; }
 }
+
+/* --- 2026-12-20 detail bottom sheet ---
+   Detail used to cover most of the map. Now it rises from the screen
+   bottom as a compact sheet (name/person/quote/buttons), expandable by
+   dragging/tapping the handle; the map stays visible above it and the
+   request FAB hides while the sheet is open. */
+.boku-sheet { animation: boku-sheet-in .38s cubic-bezier(.22,1.15,.36,1) both; }
+@keyframes boku-sheet-in { 0% { transform: translateY(56px); opacity: 0; } 100% { transform: translateY(0); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .boku-sheet { animation: none; } }
