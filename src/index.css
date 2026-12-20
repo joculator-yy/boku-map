@@ -709,3 +709,26 @@ header :focus-visible { outline-color: #fff; }
 
 /* Shuffle primary button stays readable in night mode */
 .boku-night .boku-shuffle.boku-chip-active { background: #fafafa; color: #0a0a0a; }
+
+/* --- 2026-12-21 list-first redesign ---
+   Shop list is the hero: controls compressed to 3 slim rows, map 27dvh
+   (19dvh once the list scrolls), and the bottom dock is ONE row
+   (next-step + request side by side) instead of two stacked pills. */
+@media (max-width: 639px) {
+  .boku-photo-frame { width: 56px; height: 56px; border-radius: 16px; }
+  .boku-photo-frame svg { width: 26px; height: 26px; }
+  .boku-next-action {
+    left: 0.75rem; right: auto;
+    width: calc(50% - 0.95rem);
+    bottom: max(0.75rem, env(safe-area-inset-bottom));
+    min-height: 52px; padding: 6px 10px 6px 6px; font-size: 12px; gap: 7px;
+  }
+  .boku-next-action-tag { padding: 4px 7px; font-size: 9px; letter-spacing: .08em; }
+  .boku-request-fab { left: 0.75rem; right: 0.75rem; }
+  div:has(> .boku-next-action) > .boku-request-fab {
+    left: auto; right: 0.75rem;
+    width: calc(50% - 0.95rem);
+  }
+  div:has(> .boku-next-action) > .boku-request-fab .text-neutral-300 { display: none; }
+}
+.boku-night .boku-controls .bg-neutral-300 { background: #3f3f46; }

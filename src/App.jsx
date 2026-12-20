@@ -393,6 +393,7 @@ export default function App() {
   const [shuffling, setShuffling] = useState(false);
   const [started, setStarted] = useState(false);
   const [listCompact, setListCompact] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [sheetExpanded, setSheetExpanded] = useState(false);
   const sheetDragRef = useRef(null);
   const [now, setNow] = useState(() => new Date());
@@ -753,6 +754,11 @@ export default function App() {
   }, [selectedId, showMoods, showRequest, showBadges]);
 
   useEffect(() => { setSheetExpanded(false); }, [selectedId]);
+  // 地図の高さが変わる（スクロールで畳む）たびに MapLibre に追従させる
+  useEffect(() => {
+    const t = setTimeout(() => mapRef.current?.resize(), 330);
+    return () => clearTimeout(t);
+  }, [listCompact]);
 
   useEffect(() => {
     if (!selectedId) return;
@@ -1008,7 +1014,7 @@ shuffleRef.current = shuffle;
 focusRef.current = focusPlace;
 
 const chip = (active) =>
-`shrink-0 rounded-full font-bold transition-all duration-300 ${listCompact ? 'px-2.5 py-1 text-xs' : 'px-3.5 py-2 text-sm'} ${
+`shrink-0 rounded-full font-bold whitespace-nowrap transition-all duration-300 ${listCompact ? 'px-2.5 py-1 text-xs' : 'px-3 py-1.5 text-[13px]'} ${
 active
 ? 'boku-chip-active bg-[#0a0a0a] text-white'
 : 'boku-chip border border-neutral-300 bg-white text-neutral-500'
@@ -1049,7 +1055,7 @@ className="boku-splash fixed inset-0 z-[3000] flex flex-col items-center justify
 <span className="boku-splash-cta mt-12 rounded-full bg-white px-6 py-3 text-sm font-extrabold text-[#0a0a0a]">タップしてはじめる</span>
 </button>
 )}
-<header className="flex items-center gap-2 bg-[#0a0a0a] px-3 py-2.5 text-white sm:px-5 sm:py-3">
+<header className="flex items-center gap-2 bg-[#0a0a0a] px-3 py-1.5 text-white sm:px-5 sm:py-2.5">
 <button
 onClick={(e) => {
 play('fanfare'); buzz([10, 40, 10]);
@@ -1061,7 +1067,7 @@ e.currentTarget.classList.add('boku-wave');
 className="flex shrink-0 items-center gap-2 whitespace-nowrap text-base font-extrabold tracking-tight sm:text-lg"
 aria-label="BOKU MAP"
 >
-<img src={BOKU_LOGO} alt="BOKU" className="h-9 w-9 shrink-0 rounded-lg bg-white object-cover" />
+<img src={BOKU_LOGO} alt="BOKU" className="h-8 w-8 shrink-0 rounded-lg bg-white object-cover sm:h-9 sm:w-9" />
 <span className="whitespace-nowrap">{'BOKU MAP'.split('').map((ch, i) => (
 <span key={i} className="boku-letter" style={{ animationDelay: `${i * 55}ms` }}>{ch === ' ' ? '\u00A0' : ch}</span>
 ))}</span>
@@ -1073,14 +1079,14 @@ onClick={toggleNight}
 aria-label={night ? '昼の地図にする' : '夜の地図にする'}
 aria-pressed={night}
 title={manualNight == null ? '夜モード（18時〜5時に自動）' : '夜モード（手動）'}
-className="inline-flex items-center rounded-full border border-white/40 p-2.5"
+className="inline-flex items-center rounded-full border border-white/40 p-2"
 >
 {night ? <Sun size={14} /> : <Moon size={14} />}
 </button>
 <button
 onClick={() => { setSoundOn((v) => !v); if (!soundOn) setTimeout(() => sounds.chip(), 30); }}
 aria-label={soundOn ? '音を消す' : '音を出す'}
-className="inline-flex items-center rounded-full border border-white/40 p-2.5"
+className="inline-flex items-center rounded-full border border-white/40 p-2"
 >
 {soundOn ? <Volume2 size={14} /> : <VolumeX size={14} />}
 </button>
@@ -1101,107 +1107,79 @@ className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-f
 </div>
 </header>
 
-<div className={`boku-controls px-4 transition-all duration-300 ease-out sm:px-5 ${listCompact ? 'pt-1.5 pb-1.5' : 'pt-3 pb-3'}`}>
-<p className={`overflow-hidden text-sm text-neutral-500 transition-all duration-300 ${listCompact ? 'max-h-0 opacity-0' : 'max-h-14 opacity-100'}`}>
+<div className={`boku-controls shrink-0 px-3 transition-all duration-300 ease-out sm:px-5 ${listCompact ? 'pt-1.5 pb-1.5' : 'pt-1.5 pb-1.5'}`}>
+{/* 1行目: 天気＋進捗＋称号＋季節を一行に統合（リストを圧迫しない） */}
+<div className={`flex items-center gap-2 overflow-hidden transition-all duration-300 ${listCompact ? 'max-h-0 opacity-0' : 'max-h-8 opacity-100'}`}>
+<p className="min-w-0 flex-1 truncate text-xs text-neutral-500" title="気になる店をタップして巡ろう。保存・スタンプ・称号も。ベータ版・架空の店">
 {weather ? (
 <span className="boku-weather-line font-bold text-neutral-600">
-{(() => { const Icon = WEATHER_ICON[weather.kind] || CloudSun; return <Icon size={14} className="mr-1 inline -translate-y-px" />; })()}
+{(() => { const Icon = WEATHER_ICON[weather.kind] || CloudSun; return <Icon size={13} className="mr-1 inline -translate-y-px" />; })()}
 {weatherLine(weather)}
 </span>
 ) : (
-<>{(() => { const h = new Date().getHours(); return h < 5 ? '夜更かしの九州散歩。' : h < 11 ? 'おはよう、九州。' : h < 17 ? '今日の九州、どこ行く？' : h < 22 ? '夕方の九州もいい。' : '夜の九州、静かだね。'; })()}</>
+<span className="font-bold text-neutral-600">{(() => { const h = new Date().getHours(); return h < 5 ? '夜更かしの九州散歩。' : h < 11 ? 'おはよう、九州。' : h < 17 ? '今日の九州、どこ行く？' : h < 22 ? '夕方の九州もいい。' : '夜の九州、静かだね。'; })()}</span>
 )}
-<span className="mt-0.5 block text-[11px] font-bold text-neutral-400">気になる店をタップして巡ろう。保存・スタンプ・称号も。ベータ版・架空の店 {PLACES.length}件</span>
 </p>
-<div className={`flex flex-wrap items-center gap-x-2 gap-y-1.5 overflow-hidden transition-all duration-300 ${listCompact ? 'mt-0 max-h-0 opacity-0' : 'mt-2.5 max-h-12 opacity-100'}`}>
-<span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-extrabold text-neutral-600" aria-label={`スタンプ ${visited.length}/${PLACES.length}`}>
-<Stamp size={14} /> {visited.length >= PLACES.length ? '全店制覇！' : `スタンプ ${visited.length}/${PLACES.length}`}
+<span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[11px] font-extrabold text-neutral-600" aria-label={`スタンプ ${visited.length}/${PLACES.length}`}>
+<Stamp size={13} /> {visited.length >= PLACES.length ? '全店制覇！' : `${visited.length}/${PLACES.length}`}
 </span>
+<button
+onClick={() => { play('pop'); buzz(10); setShowBadges(true); }}
+className="boku-badge-strip inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-neutral-300 bg-white py-1 pr-2.5 pl-1 text-[11px] font-extrabold shadow-sm"
+aria-label={`称号バッジ ${unlockedBadges.length}/${BADGE_DEFS.length} 解放済み。一覧を開く`}
+>
+<span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-white" style={{ background: titleBadge ? titleBadge.color : '#a3a3a3' }}>
+{titleBadge ? (() => { const Icon = titleBadge.icon; return <Icon size={12} />; })() : <Award size={12} />}
+</span>
+<span className="hidden max-w-24 truncate min-[420px]:inline">{titleBadge ? titleBadge.name : '称号'}</span>
+<span className="text-neutral-400">{unlockedBadges.length}/{BADGE_DEFS.length}</span>
+</button>
 {(() => { const SeasonIcon = SEASONS[season].icon; return (
 <button
 onClick={() => { play('chip'); buzz(8); setSeasonOn((v) => !v); }}
 aria-pressed={seasonOn}
-title="季節の演出のON/OFF"
-className={`ml-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold ${seasonOn ? 'boku-chip-active bg-[#0a0a0a] text-white' : 'boku-chip border border-neutral-300 bg-white text-neutral-500'}`}
+aria-label={`${SEASONS[season].label}の演出 ${seasonOn ? 'ON' : 'OFF'}`}
+title={`${SEASONS[season].label}の演出 ${seasonOn ? 'ON' : 'OFF'}`}
+className={`inline-flex shrink-0 items-center rounded-full p-1.5 ${seasonOn ? 'boku-chip-active bg-[#0a0a0a] text-white' : 'boku-chip border border-neutral-300 bg-white text-neutral-500'}`}
 >
-<SeasonIcon size={13} /> {SEASONS[season].label}の演出 {seasonOn ? 'ON' : 'OFF'}
+<SeasonIcon size={14} />
 </button>
 ); })()}
-{(saved.length >= 2 || showRoute) && (
-<button
-onClick={() => { play('chip'); setShowRoute((v) => !v); }}
-className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold ${showRoute ? 'boku-chip-active bg-[#0a0a0a] text-white' : 'boku-chip border border-neutral-300 bg-white text-neutral-500'}`}
->
-<Route size={13} /> 保存ルート
-</button>
-)}
 </div>
-{(() => {
-const visitedPrefs = new Set(PLACES.filter((pl) => visited.includes(pl.id)).map((pl) => pl.prefecture));
-const prefLeft = 7 - visitedPrefs.size;
-const milestone = [3, 5, 8, 11].find((m) => visited.length < m);
-const savedUnvisited = PLACES.filter((pl) => saved.includes(pl.id) && !visited.includes(pl.id));
-return (
-<div className={`overflow-hidden transition-all duration-300 ${listCompact ? 'mt-0 max-h-0 opacity-0' : 'mt-2.5 max-h-36 opacity-100'}`}>
-<div className="flex items-center gap-2.5">
-<div className="boku-progress-track h-2 flex-1 overflow-hidden rounded-full bg-neutral-200" role="progressbar" aria-valuenow={visited.length} aria-valuemin={0} aria-valuemax={PLACES.length} aria-label={`スタンプ ${visited.length}/${PLACES.length}`}>
+<div className={`boku-progress-track overflow-hidden rounded-full bg-neutral-200 transition-all duration-300 ${listCompact ? 'mt-0 h-0 opacity-0' : 'mt-1.5 h-[3px] opacity-100'}`} role="progressbar" aria-valuenow={visited.length} aria-valuemin={0} aria-valuemax={PLACES.length} aria-label={`スタンプ ${visited.length}/${PLACES.length}。${(() => { const vp = new Set(PLACES.filter((pl) => visited.includes(pl.id)).map((pl) => pl.prefecture)); return vp.size >= 7 ? '7県制覇' : `県制覇まであと${7 - vp.size}県`; })()}`}>
 <div className="boku-progress-fill h-full rounded-full bg-[#0a0a0a] transition-all duration-700" style={{ width: `${(visited.length / PLACES.length) * 100}%` }} />
 </div>
-<span className="shrink-0 text-[11px] font-extrabold text-neutral-500">
-{prefLeft > 0 ? `県制覇まであと${prefLeft}県` : '7県制覇！'}
-{milestone && visited.length > 0 ? ` ・ 次の節目まであと${milestone - visited.length}軒` : ''}
-</span>
-</div>
-<div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
-{savedUnvisited.length > 0 && (
-<button
-onClick={() => { play('chip'); buzz(8); setSavedOnly(true); }}
-className="text-[11px] font-extrabold text-neutral-600 underline decoration-dotted underline-offset-4"
->
-保存したのに未訪問が{savedUnvisited.length}軒 →
-</button>
-)}
-</div>
-<button
-onClick={() => { play('pop'); buzz(10); setShowBadges(true); }}
-className="boku-badge-strip mt-2 flex w-full items-center gap-2.5 rounded-2xl border border-neutral-300 bg-white px-3 py-1.5 text-left shadow-sm"
-aria-label={`称号バッジ ${unlockedBadges.length}/${BADGE_DEFS.length} 解放済み。一覧を開く`}
->
-<span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white" style={{ background: titleBadge ? titleBadge.color : '#a3a3a3' }}>
-{titleBadge ? (() => { const Icon = titleBadge.icon; return <Icon size={16} />; })() : <Award size={16} />}
-</span>
-<span className="min-w-0 flex-1 leading-tight">
-<span className="block truncate text-[13px] font-extrabold tracking-tight">
-{titleBadge ? `称号「${titleBadge.name}」` : '称号はまだない'}
-</span>
-<span className="block truncate text-[11px] font-bold text-neutral-500">
-バッジ {unlockedBadges.length}/{BADGE_DEFS.length} 解放{(() => { const next = badgeList.find((b) => !b.unlocked); return next ? ` ・ 次は「${next.name}」あと${next.target - next.current}${next.unit}` : ' ・ 全称号制覇！'; })()}
-</span>
-</span>
-<span aria-hidden="true" className="shrink-0 text-sm font-extrabold text-neutral-400">›</span>
-</button>
-</div>
-);
-})()}
-<div className={`transition-all duration-300 ${listCompact ? 'mt-0' : 'mt-3'}`}>
-<label className={`boku-search flex w-full min-w-0 items-center gap-2 rounded-full border border-neutral-300 bg-white px-4 transition-all duration-300 ${listCompact ? 'py-1.5' : 'py-2.5'}`}>
+{/* 2行目: 検索はアイコン化。主役は「一軒」と「気分コース」 */}
+<div className={`flex gap-2 transition-all duration-300 ${listCompact ? 'mt-0' : 'mt-2'}`}>
+{(searchOpen || query) ? (
+<label className="boku-search flex min-w-0 flex-1 items-center gap-2 rounded-full border border-neutral-300 bg-white px-4 py-2">
 <Search size={16} className="shrink-0 text-neutral-400" />
-<input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="店名・人・市で探す" aria-label="店名・人・市で探す" className="w-full min-w-0 bg-transparent outline-none" />
-{query && <button onClick={() => setQuery('')} aria-label="検索をクリア" className="shrink-0 rounded-full p-1"><X size={16} className="text-neutral-400" /></button>}
+<input autoFocus={searchOpen && !query} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="店名・人・市で探す" aria-label="店名・人・市で探す" className="w-full min-w-0 bg-transparent outline-none" />
+<button onClick={() => { setQuery(''); setSearchOpen(false); }} aria-label="検索を閉じる" className="shrink-0 rounded-full p-1"><X size={16} className="text-neutral-400" /></button>
 </label>
-<div className={`grid grid-cols-2 gap-2 transition-all duration-300 ${listCompact ? 'mt-1.5' : 'mt-2'}`}>
-<button onClick={shuffle} disabled={shuffling} className={`boku-shuffle boku-chip-active inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#0a0a0a] px-3.5 text-sm font-extrabold text-white transition-all duration-300 ${listCompact ? 'py-1.5' : 'py-2.5'} ${shuffling ? 'opacity-70' : ''}`}>
+) : (
+<>
+<button
+onClick={() => { play('chip'); buzz(8); setSearchOpen(true); }}
+aria-label="店名・人・市で探す"
+className="boku-chip inline-flex w-11 shrink-0 items-center justify-center rounded-full border border-neutral-300 bg-white text-neutral-600"
+>
+<Search size={17} />
+</button>
+<button onClick={shuffle} disabled={shuffling} className={`boku-shuffle boku-chip-active inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#0a0a0a] px-3 text-sm font-extrabold text-white transition-all duration-300 ${listCompact ? 'py-2' : 'py-2'} ${shuffling ? 'opacity-70' : ''}`}>
 <Shuffle size={15} className={shuffling ? 'animate-spin' : ''} /> {shuffling ? '選んでる…' : SLOT_LABEL[timeSlot()]}
 </button>
 <button
 onClick={() => { play('pop'); buzz(10); setShowMoods(true); }}
-className={`boku-course-btn inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-sm font-bold transition-all duration-300 ${listCompact ? 'py-1.5' : 'py-2.5'} ${course ? 'boku-chip-active bg-[#0a0a0a] text-white' : 'border border-[#0a0a0a]'}`}
+className={`boku-course-btn inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 text-sm font-bold transition-all duration-300 ${listCompact ? 'py-2' : 'py-2'} ${course ? 'boku-chip-active bg-[#0a0a0a] text-white' : 'border border-[#0a0a0a]'}`}
 >
 <Heart size={15} /> 気分コース
 </button>
+</>
+)}
 </div>
-</div>
-<div className={`boku-chip-row flex gap-2 overflow-x-auto pb-1 transition-all duration-300 ${listCompact ? 'mt-1.5' : 'mt-2.5'}`}>
+{/* 3行目: 県・カテゴリ・保存を1行に統合 */}
+<div className={`boku-chip-row flex items-center gap-1.5 overflow-x-auto transition-all duration-300 ${listCompact ? 'mt-1.5' : 'mt-2'}`}>
 {PREFECTURES.map((pref) => (
 <button
 key={pref}
@@ -1218,20 +1196,32 @@ className={chip(prefecture === pref)}
 {pref}{pref !== 'すべて' && <span className="ml-1 opacity-50">{PLACES.filter((p) => p.prefecture === pref).length}</span>}
 </button>
 ))}
-</div>
-<div className={`boku-chip-row flex items-center gap-2 overflow-x-auto pb-1 transition-all duration-300 ${listCompact ? 'mt-1' : 'mt-1.5'}`}>
-{CATEGORIES.map((cat) => (
-<button key={cat} onClick={() => { play('chip'); buzz(8); setCategory(cat); }} className={chip(category === cat)}>
+<span aria-hidden="true" className="mx-0.5 h-5 w-px shrink-0 bg-neutral-300" />
+{CATEGORIES.filter((cat) => cat !== 'すべて').map((cat) => (
+<button key={cat} onClick={() => { play('chip'); buzz(8); setCategory(category === cat ? 'すべて' : cat); }} aria-pressed={category === cat} className={chip(category === cat)}>
 {cat}
 </button>
 ))}
-<button onClick={() => { play('chip'); buzz(8); setSavedOnly((v) => !v); }} className={chip(savedOnly)}>
+<button onClick={() => { play('chip'); buzz(8); setSavedOnly((v) => !v); }} aria-pressed={savedOnly} className={chip(savedOnly)}>
 <Bookmark size={13} className="mr-1 inline" />保存{saved.length ? ` ${saved.length}` : ''}
 </button>
+{(() => {
+const savedUnvisited = PLACES.filter((pl) => saved.includes(pl.id) && !visited.includes(pl.id));
+return savedUnvisited.length > 0 ? (
+<button onClick={() => { play('chip'); buzz(8); setSavedOnly(true); }} className={chip(false)}>
+保存したのに未訪問 {savedUnvisited.length}軒 →
+</button>
+) : null;
+})()}
+{(saved.length >= 2 || showRoute) && (
+<button onClick={() => { play('chip'); setShowRoute((v) => !v); }} aria-pressed={showRoute} className={chip(showRoute)}>
+<Route size={13} className="mr-1 inline" />保存ルート
+</button>
+)}
 </div>
 </div>
 
-<div className="relative h-[34dvh] shrink-0 sm:h-[42dvh]">
+<div className={`relative shrink-0 transition-[height] duration-300 ease-out ${listCompact ? 'h-[18dvh]' : 'h-[25dvh]'} sm:h-[42dvh]`}>
 <div id="boku-map" className="h-full w-full" />
 {seasonOn && <div className={`boku-season-tint boku-tint-${season}`} aria-hidden="true" />}
 {(shuffling || decidedId) && (() => {
@@ -1383,8 +1373,8 @@ className="boku-chip-active inline-flex shrink-0 items-center gap-1.5 rounded-fu
 )}
 </div>
 
-<section ref={listRef} onScroll={(e) => { const y = e.currentTarget.scrollTop; setListCompact((v) => (y > 28 ? true : y < 6 ? false : v)); }} className={`boku-list min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain bg-neutral-100 px-3 pt-2 [-webkit-overflow-scrolling:touch] sm:px-5 sm:pt-3 ${selected ? 'pb-[264px] sm:pb-28' : 'pb-[164px] sm:pb-40'}`}>
-<div className="boku-list-head sticky top-0 z-10 -mx-3 flex items-center gap-2 bg-neutral-100 px-3 py-2 sm:-mx-5 sm:px-5">
+<section ref={listRef} onScroll={(e) => { const y = e.currentTarget.scrollTop; setListCompact((v) => (y > 28 ? true : y < 6 ? false : v)); }} className={`boku-list relative z-10 -mt-8 min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain rounded-t-3xl bg-neutral-100 px-3 pt-1 shadow-[0_-10px_28px_rgba(10,10,10,0.18)] sm:mt-0 sm:rounded-none sm:shadow-none [-webkit-overflow-scrolling:touch] sm:px-5 sm:pt-3 ${selected ? 'pb-[264px] sm:pb-28' : 'pb-[92px] sm:pb-28'}`}>
+<div className="boku-list-head sticky top-0 z-10 -mx-3 flex items-center gap-2 bg-neutral-100 px-3 py-1.5 sm:-mx-5 sm:px-5">
 <h2 className="text-sm font-extrabold tracking-tight">お店リスト</h2>
 <span className="text-xs font-bold text-neutral-400">{places.length}件{nearSort ? '・近い順' : ''}</span>
 <button
@@ -1457,7 +1447,7 @@ className="boku-chip mt-3 rounded-full border border-neutral-300 bg-white px-4 p
 </button>
 </div>
 ): (
-<ul key={`${prefecture}-${category}-${savedOnly}-${query}-${nearSort}`} className="flex flex-col gap-2.5 sm:grid sm:grid-cols-2 sm:gap-3 lg:grid-cols-3">
+<ul key={`${prefecture}-${category}-${savedOnly}-${query}-${nearSort}`} className="flex flex-col gap-2 sm:grid sm:grid-cols-2 sm:gap-3 lg:grid-cols-3">
 {places.map((place, idx) => {
 const active = place.id === selectedId;
 return (
@@ -1467,7 +1457,7 @@ data-place-card={place.id}
 onClick={() => focusPlace(place)}
 aria-pressed={active}
 style={catVars(place.category)}
-className={`relative flex min-h-[88px] w-full items-center gap-3.5 rounded-2xl border p-3.5 text-left shadow-sm transition sm:min-h-[96px] sm:p-4 ${
+className={`relative flex min-h-[76px] w-full items-center gap-3 rounded-2xl border p-2.5 text-left shadow-sm transition sm:min-h-[96px] sm:p-4 ${
 active
 ? 'border-[#0a0a0a] bg-[#0a0a0a] text-white shadow-md'
 : 'border-neutral-200 bg-white text-[#0a0a0a] active:bg-neutral-50'
@@ -1484,7 +1474,7 @@ className="boku-photo-frame"
 dangerouslySetInnerHTML={{ __html: CATEGORY_ICONS[place.category] || FALLBACK_ICON }}
 />
 <span className="min-w-0 flex-1">
-<span className="block truncate text-[17px] leading-snug font-extrabold tracking-tight">
+<span className="block truncate text-base leading-snug font-extrabold tracking-tight">
 {place.name}
 </span>
 <span className={`boku-card-meta mt-0.5 block truncate text-[11px] font-bold tracking-wide ${active ? 'text-neutral-300' : 'text-neutral-500'}`}>
@@ -1543,7 +1533,7 @@ className="boku-request-card mt-4 flex w-full flex-col items-center justify-cent
 <span className="text-xs font-bold text-neutral-300">あなたの街のお店・人、教えて。自薦も歓迎。</span>
 </button>
 <p className="pt-3 pb-4 text-center text-[11px] text-neutral-400">
-BETA版 — 掲載店・店主・住所はすべて架空です
+気になる店をタップして巡ろう。保存・スタンプ・称号も。<br />BETA版 — 掲載店・店主・住所はすべて架空です
 </p>
 </section>
 
@@ -1585,7 +1575,7 @@ return (
 <button
 onClick={() => { play('pop'); buzz(10); setShowRequest(true); }}
 aria-label="お店をリクエスト。あなたの街のお店・人、教えて"
-className="boku-request-fab fixed right-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-3 z-[900] flex min-h-[54px] items-center gap-3 rounded-full bg-[#0a0a0a] py-2 pr-5 pl-2.5 text-left text-white shadow-[0_10px_28px_rgba(10,10,10,0.38)] ring-1 ring-white/70 sm:right-5 sm:left-auto sm:min-w-[320px]"
+className="boku-request-fab fixed z-[900] flex min-h-[52px] items-center gap-2.5 rounded-full bg-[#0a0a0a] py-2 pr-4 pl-2 text-left text-white shadow-[0_10px_28px_rgba(10,10,10,0.38)] ring-1 ring-white/70 sm:min-w-[320px]"
 >
 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[#0a0a0a]">
 <Plus size={22} strokeWidth={2.75} />
