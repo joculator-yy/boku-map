@@ -78,6 +78,8 @@ function confetti(x = window.innerWidth / 2, y = window.innerHeight / 2, n = 26)
     ).onfinish = () => el.remove();
   }
 }
+function timeSlot(h=new Date().getHours()){ return h<11?'morning':h<17?'day':'night'; }
+const SLOT_LABEL={morning:'朝の一軒',day:'昼の一軒',night:'夜の一軒'};
 const CATEGORIES = ['すべて', ...new Set(PLACES.map((p) => p.category))];
 
 function distanceKm(a, b) {
@@ -301,7 +303,9 @@ map.once('moveend', () => map.easeTo({ bearing: 0, pitch: 24, duration: 650, eas
 
 const shuffle = () => {
 if (shuffling) return;
-const pool = places.length ? places : PLACES;
+const basePool = places.length ? places : PLACES;
+const slotPool = basePool.filter((p)=>(p.slots||[]).includes(timeSlot()));
+const pool = slotPool.length ? slotPool : basePool;
 const final = pool[Math.floor(Math.random() * pool.length)];
 setShuffling(true);
 mapRef.current?.easeTo({ bearing: (mapRef.current?.getBearing() || 0) + 160, duration: 1400 });
@@ -404,6 +408,7 @@ aria-label="BOKU MAP"
 <span key={i} className="boku-letter" style={{ animationDelay: `${i * 55}ms` }}>{ch === ' ' ? '\u00A0' : ch}</span>
 ))}
 </button>
+<span className="rounded-full border border-white/50 px-2.5 py-1 text-[10px] font-extrabold tracking-[0.2em]">BETA</span>
 <div className="flex items-center gap-2">
 <button
 onClick={toggleNight}
@@ -448,7 +453,7 @@ KYUSHU PEOPLE &amp; SHOPS
 </h1>
 <p className="mt-1 text-sm text-neutral-500">
 {(() => { const h = new Date().getHours(); return h < 5 ? '夜更かしの九州散歩。' : h < 11 ? 'おはよう、九州。' : h < 17 ? '今日の九州、どこ行く？' : h < 22 ? '夕方の九州もいい。' : '夜の九州、静かだね。'; })()}
-BOKUが取材したつくり手と店、{PLACES.length}件掲載中。
+BETA版につき掲載店は架空です。{PLACES.length}件掲載中。
 </p>
 <div className="mt-3 flex items-center gap-2">
 <div className="flex items-center gap-1.5" aria-label={`スタンプ ${visited.length}/${PLACES.length}`}>
@@ -475,7 +480,7 @@ className={`ml-auto inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 te
 {query && <button onClick={() => setQuery('')} aria-label="検索をクリア"><X size={15} className="text-neutral-400" /></button>}
 </label>
 <button onClick={shuffle} disabled={shuffling} className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#0a0a0a] px-3.5 py-2 text-sm font-bold ${shuffling ? 'bg-[#0a0a0a] text-white' : ''}`}>
-<Shuffle size={15} className={shuffling ? 'animate-spin' : ''} /> {shuffling ? '選んでる…' : '今日の一軒'}
+<Shuffle size={15} className={shuffling ? 'animate-spin' : ''} /> {shuffling ? '選んでる…' : SLOT_LABEL[timeSlot()]}
 </button>
 </div>
 <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
@@ -550,6 +555,7 @@ aria-label="閉じる"
 {selected.person && (
 <p className="mt-0.5 text-sm font-bold text-neutral-500">{selected.person}</p>
 )}
+{selected.quote && (<p className="mt-2 border-l-2 border-[#0a0a0a] pl-3 text-sm font-bold leading-relaxed">「{selected.quote}」<span className="mt-0.5 block text-[11px] font-bold text-neutral-400">— {selected.person}</span></p>)}
 <p className="mt-2 text-sm leading-relaxed text-neutral-600">{selected.note}</p>
 {selected.address && (
 <p className="mt-1.5 flex items-center gap-1.5 text-xs text-neutral-500">
@@ -653,7 +659,7 @@ className="mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-[#
 <Plus size={16} /> おすすめの店・人をリクエストする
 </button>
 <p className="pt-3 pb-4 text-center text-[11px] text-neutral-400">
-住所・座標・営業時間は2026年12月13日確認。最新は各店のInstagramで
+BETA版 — 掲載店・店主・住所はすべて架空です
 </p>
 </section>
 
