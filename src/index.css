@@ -651,3 +651,61 @@ button:active { transform: scale(.965); }
   .boku-badge-strip, .boku-badge-card { transition: none; }
   .boku-badge-card:not(:disabled):hover { transform: none; }
 }
+
+/* --- 2026-12-21 UI/UX brush-up (polish only, no new features) --- */
+
+/* Small text contrast: neutral-400 was too light on white for 11px text */
+body .text-neutral-400 { color: #737373; }
+.boku-night .text-neutral-400 { color: #a3a3a3; }
+.boku-night .boku-list .text-neutral-400 { color: #a3a3a3; }
+
+/* Keyboard focus is visible everywhere */
+:focus-visible { outline: 2px solid #0a0a0a; outline-offset: 2px; border-radius: 6px; }
+.boku-night :focus-visible { outline-color: #fafafa; }
+header :focus-visible { outline-color: #fff; }
+
+/* Inputs at 16px so iOS does not zoom the page on focus */
+.boku-search input { font-size: 16px; }
+.boku-modal input, .boku-modal select, .boku-modal textarea { font-size: 16px; }
+.boku-search input::placeholder { color: #8a8a8a; font-weight: 700; }
+
+/* Chip rows: fade the right edge to hint horizontal scroll, hide scrollbar */
+.boku-chip-row {
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+  padding-right: 28px;
+}
+.boku-chip-row::-webkit-scrollbar { display: none; }
+
+/* Sticky list heading: solid, separated, never see-through over cards */
+.boku-list-head {
+  box-shadow: 0 1px 0 rgba(10,10,10,.08), 0 6px 14px -10px rgba(10,10,10,.35);
+}
+.boku-night .boku-list-head { background: #101012; box-shadow: 0 1px 0 rgba(255,255,255,.1); }
+
+/* Consistent circular close buttons in every modal */
+.boku-close-btn {
+  flex: none; width: 36px; height: 36px; border-radius: 9999px;
+  display: flex; align-items: center; justify-content: center;
+  background: #0a0a0a; color: #fff;
+}
+.boku-night .boku-close-btn { background: #fafafa; color: #0a0a0a; }
+
+/* Faster, snappier motion (waits feel shorter) */
+.boku-sheet { animation-duration: .32s; }
+.boku-modal { animation-duration: .34s; }
+.boku-backdrop { animation-duration: .18s; }
+.boku-row { animation-duration: .34s; }
+.boku-course-banner { animation-duration: .34s; }
+.boku-celebration { animation-duration: .4s; }
+
+/* Slimmer next-step pill so the bottom dock covers less of the list */
+.boku-next-action {
+  min-height: 40px; padding: 6px 14px 6px 6px; font-size: 12.5px;
+  bottom: calc(max(0.75rem, env(safe-area-inset-bottom)) + 62px);
+}
+.boku-request-fab { bottom: max(0.75rem, env(safe-area-inset-bottom)); }
+
+/* Shuffle primary button stays readable in night mode */
+.boku-night .boku-shuffle.boku-chip-active { background: #fafafa; color: #0a0a0a; }
