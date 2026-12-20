@@ -154,7 +154,9 @@ export default function App() {
     try { return JSON.parse(localStorage.getItem('boku-map-saved') || '[]'); } catch { return []; }
   });
   const [myPos, setMyPos] = useState(null);
+  const [nearSort, setNearSort] = useState(false);
   const [locating, setLocating] = useState(false);
+  const [locateMsg, setLocateMsg] = useState('');
   const [showRequest, setShowRequest] = useState(false);
   const [soundOn, setSoundOn] = useState(() => localStorage.getItem('boku-map-sound') !== 'off');
   const [shuffling, setShuffling] = useState(false);
@@ -185,12 +187,11 @@ export default function App() {
         (!q || `${p.name} ${p.person} ${p.city} ${p.prefecture} ${p.category}`.toLowerCase().includes(q))
     );
     if (myPos) {
-      list = [...list]
-        .map((p) => ({ ...p, dist: distanceKm(myPos, p) }))
-        .sort((a, b) => a.dist - b.dist);
+      list = list.map((p) => ({ ...p, dist: distanceKm(myPos, p) }));
+      if (nearSort) list = [...list].sort((a, b) => a.dist - b.dist);
     }
     return list;
-  }, [prefecture, category, myPos, query, savedOnly, saved]);
+  }, [prefecture, category, myPos, nearSort, query, savedOnly, saved]);
 
   const selected = PLACES.find((p) => p.id === selectedId) || null;
 
@@ -228,6 +229,12 @@ export default function App() {
   useEffect(() => {
     try { localStorage.setItem('boku-map-visited', JSON.stringify(visited)); } catch {}
   }, [visited]);
+
+  useEffect(() => {
+    if (!locateMsg) return;
+    const t = setTimeout(() => setLocateMsg(''), 4500);
+    return () => clearTimeout(t);
+  }, [locateMsg]);
 
   const toggleVisited = (place, e) => {
     const adding = !visited.includes(place.id);
@@ -392,18 +399,48 @@ spin();
 };
 
 const locate = () => {
-if (!navigator.geolocation) return;
+if (locating) return;
+if (nearSort) {
+  // もう一度押したら通常順に戻す（現在地マーカーと距離表示は残す）
+  setNearSort(false);
+  setLocateMsg('');
+  play('chip'); buzz(8);
+  return;
+}
+if (!navigator.geolocation) {
+  setLocateMsg('この端末では位置情報が使えないみたい。通常順のまま表示中。');
+  play('close'); buzz(8);
+  return;
+}
 setLocating(true);
+setLocateMsg('');
 play('sonar');
 navigator.geolocation.getCurrentPosition(
 (pos) => {
 const here = { lat: pos.coords.latitude, lng: pos.coords.longitude};
 setMyPos(here);
+setNearSort(true);
 setLocating(false);
-mapRef.current?.flyTo({ center: [here.lng, here.lat], zoom: 10, duration: 800 });
+play('pop'); buzz(10);
+const nearest = [...PLACES].sort((a, b) => distanceKm(here, a) - distanceKm(here, b))[0];
+const map = mapRef.current;
+if (map && nearest) {
+  map.fitBounds(
+    [[Math.min(here.lng, nearest.lng), Math.min(here.lat, nearest.lat)],
+     [Math.max(here.lng, nearest.lng), Math.max(here.lat, nearest.lat)]],
+    { padding: 64, maxZoom: 11, duration: 900, essential: true }
+  );
+}
 },
-() => { setLocating(false); play('close'); },
-{ timeout: 8000}
+(err) => {
+setLocating(false);
+setNearSort(false);
+play('close'); buzz(8);
+setLocateMsg(err?.code === 1
+  ? '位置情報が許可されなかった。通常順のまま表示中。'
+  : '現在地を取得できなかった。通常順のまま表示中。');
+},
+{ timeout: 8000, maximumAge: 60000 }
 );
 };
 
@@ -565,11 +602,19 @@ className={chip(prefecture === pref)}
 </button>
 <button
 onClick={locate}
-className={`ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-full bg-neutral-200 font-bold text-[#0a0a0a] transition-all duration-300 ${listCompact ? 'px-2.5 py-0.5 text-xs' : 'px-3.5 py-1.5 text-sm'}`}
+aria-pressed={nearSort}
+disabled={locating}
+title={nearSort ? '通常順に戻す' : '現在地から近い順に並べる'}
+className={`ml-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full font-bold transition-all duration-300 ${listCompact ? 'px-2.5 py-0.5 text-xs' : 'px-3.5 py-1.5 text-sm'} ${nearSort ? 'bg-[#0a0a0a] text-white' : 'bg-neutral-200 text-[#0a0a0a]'} ${locating ? 'opacity-60' : ''}`}
 >
-<LocateFixed size={15} /> {locating? '取得中…': myPos? '近い順': '現在地から近い順'}
+<LocateFixed size={15} className={locating ? 'animate-pulse' : ''} /> {locating ? '取得中…' : nearSort ? '近い順 ✓' : '現在地から近い順'}
 </button>
 </div>
+{locateMsg && (
+<p role="status" className="mt-2 rounded-full bg-neutral-200 px-3.5 py-1.5 text-center text-xs font-bold text-neutral-600">
+{locateMsg}
+</p>
+)}
 </div>
 
 <div className="relative h-[34dvh] shrink-0 sm:h-[42dvh]">
@@ -665,7 +710,7 @@ className="inline-flex items-center gap-1.5 rounded-full border border-neutral-3
 <section onScroll={(e) => { const y = e.currentTarget.scrollTop; setListCompact((v) => (y > 28 ? true : y < 6 ? false : v)); }} className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain bg-neutral-100 px-3 pt-2 pb-28 [-webkit-overflow-scrolling:touch] sm:px-5 sm:pt-3 sm:pb-28">
 <div className="sticky top-0 z-10 -mx-3 flex items-baseline gap-2 bg-neutral-100/95 px-3 py-2 backdrop-blur sm:-mx-5 sm:px-5">
 <h2 className="text-sm font-extrabold tracking-tight">お店リスト</h2>
-<span className="text-xs font-bold text-neutral-400">{places.length}件</span>
+<span className="text-xs font-bold text-neutral-400">{places.length}件{nearSort ? '・近い順' : ''}</span>
 <span className="ml-auto text-[11px] font-bold text-neutral-400">タップで地図が寄る</span>
 </div>
 {places.length === 0? (
@@ -673,7 +718,7 @@ className="inline-flex items-center gap-1.5 rounded-full border border-neutral-3
 {savedOnly ? '保存した店はまだない。気になる店を保存してみて。' : prefecture !== 'すべて' && PLACES.every((p) => p.prefecture !== prefecture) ? `${prefecture}はまだ取材前。これから増やしていく。` : '条件に合う店はまだない。これから増やしていく。'}
 </p>
 ): (
-<ul key={`${prefecture}-${category}-${savedOnly}-${query}`} className="flex flex-col gap-2.5 sm:grid sm:grid-cols-2 sm:gap-3 lg:grid-cols-3">
+<ul key={`${prefecture}-${category}-${savedOnly}-${query}-${nearSort}`} className="flex flex-col gap-2.5 sm:grid sm:grid-cols-2 sm:gap-3 lg:grid-cols-3">
 {places.map((place, idx) => {
 const active = place.id === selectedId;
 return (
