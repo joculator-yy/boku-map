@@ -129,7 +129,7 @@ function confetti(x = window.innerWidth / 2, y = window.innerHeight / 2, n = 26)
   for (let i = 0; i < n; i++) {
     const el = document.createElement('div');
     const size = 5 + Math.random() * 7;
-    el.style.cssText = `position:fixed;left:${x}px;top:${y}px;width:${size}px;height:${Math.random() < 0.4 ? size * 0.35 : size}px;background:${['#0a0a0a', '#737373', '#d4d4d4', '#fff'][i % 4]};border:${i % 4 === 3 ? '1px solid #a3a3a3' : 'none'};border-radius:${Math.random() < 0.5 ? '50%' : '2px'};z-index:2000;pointer-events:none;`;
+    el.style.cssText = `position:fixed;left:${x}px;top:${y}px;width:${size}px;height:${Math.random() < 0.4 ? size * 0.35 : size}px;background:${['#0a0a0a', '#737373', '#d4d4d4', '#fff', '#e8a94e'][i % 5]};border:${i % 5 === 3 ? '1px solid #a3a3a3' : 'none'};border-radius:${Math.random() < 0.5 ? '50%' : '2px'};z-index:2000;pointer-events:none;`;
     document.body.appendChild(el);
     const angle = Math.random() * Math.PI * 2;
     const dist = 60 + Math.random() * 150;
@@ -373,6 +373,14 @@ export default function App() {
     } catch { return null; }
   });
   const [showMoods, setShowMoods] = useState(false);
+  const [celebration, setCelebration] = useState('');
+  const [rarePick, setRarePick] = useState(false);
+  const celebrationTimerRef = useRef(null);
+  const celebrate = (text) => {
+    setCelebration(text);
+    clearTimeout(celebrationTimerRef.current);
+    celebrationTimerRef.current = setTimeout(() => setCelebration(''), 2400);
+  };
   const courseSeedRef = useRef(Date.now() % 100000);
   const listRef = useRef(null);
   const sheetRef = useRef(null);
@@ -577,8 +585,21 @@ export default function App() {
   const toggleVisited = (place, e) => {
     const adding = !visited.includes(place.id);
     if (adding) {
+      const next = [...visited, place.id];
       play('fanfare'); buzz([15, 50, 15]);
-      confetti(e?.clientX, e?.clientY, visited.length + 1 >= PLACES.length ? 70 : 30);
+      confetti(e?.clientX, e?.clientY, next.length >= PLACES.length ? 90 : 30);
+      // 小さな達成を祝う: 節目・県制覇・コース制覇
+      const prefPlaces = PLACES.filter((pl) => pl.prefecture === place.prefecture);
+      const prefDone = prefPlaces.every((pl) => next.includes(pl.id));
+      const courseDone = course && course.ids.every((id) => next.includes(id));
+      if (next.length >= PLACES.length) celebrate('全店制覇！九州を巡りきった');
+      else if (courseDone) celebrate('コース制覇！いいデートだった？');
+      else if (prefDone) celebrate(`${place.prefecture}制覇！`);
+      else if ([3, 5, 8].includes(next.length)) celebrate(`${next.length}軒達成！この調子`);
+      else if (course && course.ids.includes(place.id)) {
+        const left = course.ids.filter((id) => !next.includes(id)).length;
+        if (left === 1) celebrate('あと1軒でコース制覇');
+      }
     } else { play('unsave'); buzz(8); }
     setVisited((prev) => (adding ? [...prev, place.id] : prev.filter((x) => x !== place.id)));
   };
@@ -766,6 +787,8 @@ let final = pool[pool.length - 1];
 for (let i = 0; i < pool.length; i++) { r -= weights[i]; if (r <= 0) { final = pool[i]; break; } }
 setShuffling(true);
 setDecidedId(null);
+const rare = Math.random() < 0.08; // たまにレア演出（変動報酬）
+setRarePick(rare);
 setSelectedId(null);
 play('whoosh'); buzz(10);
 mapRef.current?.easeTo({ bearing: (mapRef.current?.getBearing() || 0) + 160, pitch: 30, duration: 1500, essential: true });
@@ -786,7 +809,8 @@ setSpinId(final.id);
 setDecidedId(final.id);
 play('fanfare');
 buzz([15, 50, 15, 50, 30]);
-confetti(window.innerWidth / 2, window.innerHeight * 0.42, 42);
+confetti(window.innerWidth / 2, window.innerHeight * 0.42, rare ? 95 : 42);
+if (rare) setTimeout(() => play('save'), 220);
 setTimeout(() => {
 setShuffling(false);
 setSpinId(null);
@@ -1001,6 +1025,36 @@ className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-
 <Route size={13} /> 保存ルート
 </button>
 </div>
+{(() => {
+const visitedPrefs = new Set(PLACES.filter((pl) => visited.includes(pl.id)).map((pl) => pl.prefecture));
+const prefLeft = 7 - visitedPrefs.size;
+const milestone = [3, 5, 8, 11].find((m) => visited.length < m);
+const savedUnvisited = PLACES.filter((pl) => saved.includes(pl.id) && !visited.includes(pl.id));
+return (
+<div className={`overflow-hidden transition-all duration-300 ${listCompact ? 'mt-0 max-h-0 opacity-0' : 'mt-2.5 max-h-24 opacity-100'}`}>
+<div className="flex items-center gap-2.5">
+<div className="boku-progress-track h-2 flex-1 overflow-hidden rounded-full bg-neutral-200" role="progressbar" aria-valuenow={visited.length} aria-valuemin={0} aria-valuemax={PLACES.length} aria-label={`スタンプ ${visited.length}/${PLACES.length}`}>
+<div className="boku-progress-fill h-full rounded-full bg-[#0a0a0a] transition-all duration-700" style={{ width: `${(visited.length / PLACES.length) * 100}%` }} />
+</div>
+<span className="shrink-0 text-[11px] font-extrabold text-neutral-500">
+{prefLeft > 0 ? `県制覇まであと${prefLeft}県` : '7県制覇！'}
+{milestone && visited.length > 0 ? ` ・ 次の節目まであと${milestone - visited.length}軒` : ''}
+</span>
+</div>
+<div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+{savedUnvisited.length > 0 && (
+<button
+onClick={() => { play('chip'); buzz(8); setSavedOnly(true); }}
+className="text-[11px] font-extrabold text-neutral-600 underline decoration-dotted underline-offset-4"
+>
+保存したのに未訪問が{savedUnvisited.length}軒 →
+</button>
+)}
+<span className="text-[11px] font-bold text-neutral-400">みんなのリクエストで育つマップ</span>
+</div>
+</div>
+);
+})()}
 <div className={`flex gap-2 transition-all duration-300 ${listCompact ? 'mt-0' : 'mt-3'}`}>
 <label className={`boku-search flex min-w-0 flex-1 items-center gap-2 rounded-full border border-neutral-300 bg-white px-3.5 transition-all duration-300 ${listCompact ? 'py-1' : 'py-2'}`}>
 <Search size={15} className="shrink-0 text-neutral-400" />
@@ -1069,8 +1123,8 @@ const cand = PLACES.find((p) => p.id === (decidedId || spinId));
 if (!cand) return null;
 return (
 <div className="boku-shuffle-overlay" aria-live="polite">
-<div key={`${cand.id}-${decidedId ? 'decided' : 'spin'}`} className={`boku-shuffle-card ${decidedId ? 'decided' : ''}`}>
-<p className="boku-shuffle-meta">{decidedId ? '決まった！' : SLOT_LABEL[timeSlot()] + ' を選んでる…'}</p>
+<div key={`${cand.id}-${decidedId ? 'decided' : 'spin'}`} className={`boku-shuffle-card ${decidedId ? 'decided' : ''} ${decidedId && rarePick ? 'rare' : ''}`}>
+<p className="boku-shuffle-meta">{decidedId ? (rarePick ? '★ レアな一軒！' : '決まった！') : SLOT_LABEL[timeSlot()] + ' を選んでる…'}</p>
 <p className="boku-shuffle-name">{cand.name}</p>
 <p className="boku-shuffle-meta">{cand.prefecture}・{cand.city} / {cand.category}</p>
 </div>
@@ -1213,7 +1267,7 @@ className="boku-chip-active inline-flex shrink-0 items-center gap-1.5 rounded-fu
 )}
 </div>
 
-<section ref={listRef} onScroll={(e) => { const y = e.currentTarget.scrollTop; setListCompact((v) => (y > 28 ? true : y < 6 ? false : v)); }} className={`boku-list min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain bg-neutral-100 px-3 pt-2 [-webkit-overflow-scrolling:touch] sm:px-5 sm:pt-3 ${selected ? 'pb-[264px] sm:pb-28' : 'pb-28'}`}>
+<section ref={listRef} onScroll={(e) => { const y = e.currentTarget.scrollTop; setListCompact((v) => (y > 28 ? true : y < 6 ? false : v)); }} className={`boku-list min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain bg-neutral-100 px-3 pt-2 [-webkit-overflow-scrolling:touch] sm:px-5 sm:pt-3 ${selected ? 'pb-[264px] sm:pb-28' : 'pb-[178px] sm:pb-44'}`}>
 <div className="sticky top-0 z-10 -mx-3 flex items-baseline gap-2 bg-neutral-100/95 px-3 py-2 backdrop-blur sm:-mx-5 sm:px-5">
 <h2 className="text-sm font-extrabold tracking-tight">お店リスト</h2>
 <span className="text-xs font-bold text-neutral-400">{places.length}件{nearSort ? '・近い順' : ''}</span>
@@ -1232,6 +1286,15 @@ return (
 <X size={14} />
 </button>
 </div>
+{(() => {
+const done = course.ids.filter((id) => visited.includes(id)).length;
+const left = course.ids.length - done;
+return (
+<p className="mt-1.5 text-[11px] font-extrabold text-amber-300">
+{left === 0 ? 'コース制覇！' : done > 0 ? `あと${left}軒でコース制覇（${done}/${course.ids.length}）` : '順番に巡ってみて'}
+</p>
+);
+})()}
 <p className="mt-1 text-[11px] font-bold text-neutral-300">
 {course.ids.map((id, i) => {
 const pl = PLACES.find((x) => x.id === id);
@@ -1303,6 +1366,15 @@ dangerouslySetInnerHTML={{ __html: CATEGORY_ICONS[place.category] || FALLBACK_IC
 夜も開いてる
 </span>
 )}
+{visited.includes(place.id) ? (
+<span className={`rounded-full border px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap ${active ? 'border-white/60 text-white' : 'border-neutral-800 bg-neutral-800 text-white'}`}>
+行った ✓
+</span>
+) : saved.includes(place.id) ? (
+<span className={`rounded-full border border-dashed px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap ${active ? 'border-white/60 text-white' : 'border-neutral-400 text-neutral-500'}`}>
+保存中・未訪問
+</span>
+) : null}
 {weatherBadge(place, weather) && (
 <span className={`rounded-full border px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap ${active ? 'border-white/60 text-white' : 'border-neutral-300 text-neutral-500'}`}>
 {weatherBadge(place, weather)}
@@ -1337,6 +1409,40 @@ className="boku-request-card mt-4 flex w-full flex-col items-center justify-cent
 BETA版 — 掲載店・店主・住所はすべて架空です
 </p>
 </section>
+
+{celebration && (
+<div className="boku-celebration" role="status">
+<span aria-hidden="true">✦</span> {celebration}
+</div>
+)}
+
+{started && !showRequest && !showMoods && !selected && !shuffling && (() => {
+let label; let action;
+const courseNext = course?.ids.map((id) => PLACES.find((pl) => pl.id === id)).find((pl) => pl && !visited.includes(pl.id));
+const savedNext = PLACES.find((pl) => saved.includes(pl.id) && !visited.includes(pl.id));
+const visitedPrefs = new Set(PLACES.filter((pl) => visited.includes(pl.id)).map((pl) => pl.prefecture));
+const nextPref = PREFECTURES.filter((pf) => pf !== 'すべて').find((pf) => !visitedPrefs.has(pf));
+if (courseNext) {
+label = `次は「${courseNext.name}」へ`;
+action = () => focusPlace(courseNext);
+} else if (savedNext) {
+label = `保存した「${savedNext.name}」、行ってみる？`;
+action = () => focusPlace(savedNext);
+} else if (visited.length > 0 && nextPref) {
+label = `あと${7 - visitedPrefs.size}県で制覇。${nextPref}の店を見る`;
+action = () => { play('chip'); buzz(8); setPrefecture(nextPref); fitPlaces(mapRef.current, PLACES.filter((pl) => pl.prefecture === nextPref), { duration: 1100, maxZoom: 9.2 }); };
+} else {
+label = '気分コースを作ってみる';
+action = () => { play('pop'); buzz(10); setShowMoods(true); };
+}
+return (
+<button onClick={action} className="boku-next-action" aria-label={`次の一手: ${label}`}>
+<span className="boku-next-action-tag">次の一手</span>
+<span className="min-w-0 flex-1 truncate text-left">{label}</span>
+<span aria-hidden="true" className="shrink-0 font-extrabold">→</span>
+</button>
+);
+})()}
 
 {!showRequest && !selected && (
 <button
