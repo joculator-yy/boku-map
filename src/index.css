@@ -207,3 +207,8 @@ button, input, select, textarea { font-family: inherit; font-weight: inherit; }
 .boku-pin:hover .boku-pin-label.pos-tr { transform: translate(14px, calc(-100% - 16px)); }
 .boku-pin:hover .boku-pin-label.pos-bl { transform: translate(calc(-100% - 14px), 16px); }
 .boku-pin:hover .boku-pin-label.pos-br { transform: translate(14px, 16px); }
+
+/* --- 2026-12-20 mobile shop list ---
+   Full-width vertical cards filling the remaining height (was a 34%-high
+   strip of thin rows, hard to swipe on phones). Category icon matches pins. */
+.boku-list-icon svg { width: 24px; height: 24px; display: block; }

@@ -264,6 +264,12 @@ export default function App() {
   }, [selectedId]);
 
   useEffect(() => {
+    if (!selectedId) return;
+    document.querySelector(`[data-place-card="${selectedId}"]`)
+      ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [selectedId]);
+
+  useEffect(() => {
     const url = new URL(window.location.href);
     if (selectedId) url.searchParams.set('place', selectedId);
     else url.searchParams.delete('place');
@@ -565,7 +571,7 @@ className="ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-full bg-neu
 </div>
 </div>
 
-<div className="relative h-[42dvh] shrink-0">
+<div className="relative h-[34dvh] shrink-0 sm:h-[42dvh]">
 <div id="boku-map" className="h-full w-full" />
 {selected && (
 <div
@@ -655,52 +661,73 @@ className="inline-flex items-center gap-1.5 rounded-full border border-neutral-3
 )}
 </div>
 
-<section className="max-h-[34%] overflow-y-auto bg-neutral-100 px-4 py-3 sm:px-5">
+<section className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain bg-neutral-100 px-3 pt-2 pb-3 [-webkit-overflow-scrolling:touch] sm:px-5 sm:py-3">
+<div className="sticky top-0 z-10 -mx-3 flex items-baseline gap-2 bg-neutral-100/95 px-3 py-2 backdrop-blur sm:-mx-5 sm:px-5">
+<h2 className="text-sm font-extrabold tracking-tight">お店リスト</h2>
+<span className="text-xs font-bold text-neutral-400">{places.length}件</span>
+<span className="ml-auto text-[11px] font-bold text-neutral-400">タップで地図が寄る</span>
+</div>
 {places.length === 0? (
 <p className="py-6 text-center text-sm font-bold text-neutral-500">
 {savedOnly ? '保存した店はまだない。気になる店を保存してみて。' : prefecture !== 'すべて' && PLACES.every((p) => p.prefecture !== prefecture) ? `${prefecture}はまだ取材前。これから増やしていく。` : '条件に合う店はまだない。これから増やしていく。'}
 </p>
 ): (
-<ul key={`${prefecture}-${category}-${savedOnly}-${query}`} className="divide-y divide-neutral-200">
-{places.map((place, idx) => (
+<ul key={`${prefecture}-${category}-${savedOnly}-${query}`} className="flex flex-col gap-2.5 sm:grid sm:grid-cols-2 sm:gap-3 lg:grid-cols-3">
+{places.map((place, idx) => {
+const active = place.id === selectedId;
+return (
 <li key={place.id} className="boku-row" style={{ animationDelay: `${Math.min(idx, 12) * 40}ms` }}>
 <button
+data-place-card={place.id}
 onClick={() => focusPlace(place)}
-className="flex w-full items-center gap-3 py-3 text-left"
->
-<span
-className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[13px] font-bold text-white ${
-place.id === selectedId? 'bg-neutral-500': 'bg-[#0a0a0a]'
+aria-pressed={active}
+className={`flex min-h-[80px] w-full items-center gap-3.5 rounded-2xl border p-3.5 text-left shadow-sm transition sm:min-h-[88px] sm:p-4 ${
+active
+? 'border-[#0a0a0a] bg-[#0a0a0a] text-white shadow-md'
+: 'border-neutral-200 bg-white text-[#0a0a0a] active:bg-neutral-50'
 }`}
 >
-{place.name.charAt(0)}
-</span>
-<span className="min-w-0">
-<span className="block truncate font-extrabold tracking-tight">
+<span
+aria-hidden="true"
+className={`boku-list-icon flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-[2.5px] ${
+active ? 'border-white bg-white text-[#0a0a0a]' : 'border-[#0a0a0a] bg-white text-[#0a0a0a]'
+}`}
+dangerouslySetInnerHTML={{ __html: CATEGORY_ICONS[place.category] || FALLBACK_ICON }}
+/>
+<span className="min-w-0 flex-1">
+<span className="block truncate text-base font-extrabold tracking-tight">
 {place.name}
 </span>
-<span className="block text-xs text-neutral-500">
+<span className={`mt-0.5 block truncate text-xs font-bold ${active ? 'text-neutral-300' : 'text-neutral-500'}`}>
 {place.prefecture}・{place.city}
 {place.person? ` / ${place.person}`: ''} / {place.category}
 </span>
+{place.quote && (
+<span className={`mt-1 block truncate text-[13px] font-bold ${active ? 'text-neutral-200' : 'text-neutral-600'}`}>
+「{place.quote}」
 </span>
+)}
+</span>
+<span className="flex shrink-0 flex-col items-end gap-1.5">
 {place.dist!= null && (
-<span className="ml-auto shrink-0 text-xs font-bold text-neutral-500">
+<span className={`text-xs font-extrabold ${active ? 'text-neutral-300' : 'text-neutral-500'}`}>
 {place.dist < 1
 ? `${Math.round(place.dist * 1000)}m`
 : `${place.dist.toFixed(1)}km`}
 </span>
 )}
-{saved.includes(place.id) && <Bookmark size={15} className="shrink-0 fill-[#0a0a0a] text-[#0a0a0a]" />}
-<MapPin size={16} className="shrink-0 text-neutral-400" />
+{saved.includes(place.id) && <Bookmark size={16} className={active ? 'fill-white text-white' : 'fill-[#0a0a0a] text-[#0a0a0a]'} />}
+<MapPin size={18} className={active ? 'text-white' : 'text-neutral-400'} />
+</span>
 </button>
 </li>
-))}
+);
+})}
 </ul>
 )}
 <button
 onClick={() => { play('pop'); buzz(10); setShowRequest(true); }}
-className="mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-[#0a0a0a] py-3 text-sm font-bold text-white"
+className="mt-3 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#0a0a0a] py-3 text-sm font-bold text-white"
 >
 <Plus size={16} /> おすすめの店・人をリクエストする
 </button>
