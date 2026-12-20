@@ -174,3 +174,36 @@ button, input, select, textarea { font-family: inherit; font-weight: inherit; }
 .boku-splash-cta { animation: boku-cta 2.2s ease-in-out infinite; }
 @keyframes boku-cta { 0%,100% { transform: scale(1); opacity: .92; } 50% { transform: scale(1.03); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .boku-splash-logo { animation: none; } }
+
+/* --- 2026-12-20 label de-overlap ---
+   Labels sit in 8 directions around the fixed 40x40 marker box
+   (centre = geographic point; labels never move the anchor).
+   Far zoom (initial view): short names, smaller. Near zoom: full names. */
+.boku-pin-label {
+  left: 50%; top: 50%; right: auto; bottom: auto;
+  font-size: 10.5px; padding: 2.5px 8px;
+  transform: translate(-50%, calc(-50% + 32px));
+}
+.boku-pin-label .label-short { display: none; }
+.boku-zoom-far .boku-pin-label { font-size: 9.5px; padding: 2px 6.5px; }
+.boku-zoom-far .boku-pin-label .label-short { display: inline; }
+.boku-zoom-far .boku-pin-label .label-full { display: none; }
+.boku-pin-label.pos-t  { transform: translate(-50%, calc(-50% - 32px)); }
+.boku-pin-label.pos-b  { transform: translate(-50%, calc(-50% + 32px)); }
+.boku-pin-label.pos-l  { transform: translate(calc(-100% - 23px), -50%); }
+.boku-pin-label.pos-r  { transform: translate(23px, -50%); }
+.boku-pin-label.pos-tl { transform: translate(calc(-100% - 14px), calc(-100% - 16px)); }
+.boku-pin-label.pos-tr { transform: translate(14px, calc(-100% - 16px)); }
+.boku-pin-label.pos-bl { transform: translate(calc(-100% - 14px), 16px); }
+.boku-pin-label.pos-br { transform: translate(14px, 16px); }
+.boku-pin:hover .boku-pin-label,
+.boku-pin:hover .boku-pin-label.label-l,
+.boku-pin:hover .boku-pin-label.label-r { transform: translate(-50%, calc(-50% + 32px)); }
+.boku-pin:hover .boku-pin-label.pos-t  { transform: translate(-50%, calc(-50% - 32px)); }
+.boku-pin:hover .boku-pin-label.pos-b  { transform: translate(-50%, calc(-50% + 32px)); }
+.boku-pin:hover .boku-pin-label.pos-l  { transform: translate(calc(-100% - 23px), -50%); }
+.boku-pin:hover .boku-pin-label.pos-r  { transform: translate(23px, -50%); }
+.boku-pin:hover .boku-pin-label.pos-tl { transform: translate(calc(-100% - 14px), calc(-100% - 16px)); }
+.boku-pin:hover .boku-pin-label.pos-tr { transform: translate(14px, calc(-100% - 16px)); }
+.boku-pin:hover .boku-pin-label.pos-bl { transform: translate(calc(-100% - 14px), 16px); }
+.boku-pin:hover .boku-pin-label.pos-br { transform: translate(14px, 16px); }

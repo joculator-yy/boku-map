@@ -23,19 +23,21 @@ const CATEGORY_ICONS = {
   'お菓子': svgIcon('<path d="M20.5 12.5a8.5 8.5 0 1 1-8-9.9 3.2 3.2 0 0 0 3 3.4 3.2 3.2 0 0 0 3.1 3.1 3.2 3.2 0 0 0 1.9 3.4z"/><circle cx="9" cy="10" r="0.7" fill="currentColor"/><circle cx="13.5" cy="14.5" r="0.7" fill="currentColor"/><circle cx="8.5" cy="15.5" r="0.7" fill="currentColor"/>'),
 };
 const FALLBACK_ICON = svgIcon('<path d="M4 10.5 5.5 4h13L20 10.5a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-4 .4z"/><path d="M5.5 13.5V20h13v-6.5"/><path d="M9.5 20v-4h5v4"/>');
-// スマホ初期表示でも重ならない短い店名ラベルと、ラベルの寄せ方向。
+// 店名ラベル: 初期表示（ズーム遠）では短縮名、ズームインで正式名。
+// pos はピンの周囲8方向。近いペアは上下左右・斜めに振り分けて重なりを避ける
+// （スマホ幅402px・地図高約340pxの初期表示で位置を検算済み）。
 const PIN_LABELS = {
-  'hikari-no': { text: 'ヒカリノ珈琲', side: 'l' },
-  'yoru-no-oto': { text: 'ヨルノオト', side: 'r' },
-  'tsuchi-no-wa': { text: '陶房つちのわ', side: 'l' },
-  'umi-to-cha': { text: '海と茶', side: 'r' },
-  'saka-no-ie': { text: '坂の家 喫茶', side: 'c' },
-  'asa-kuma': { text: 'あさくま食堂', side: 'l' },
-  'yoru-kuma': { text: '夜の本屋', side: 'r' },
-  'beppu-furugi': { text: 'ユゲ', side: 'c' },
-  'miyazaki-record': { text: '南のレコード食堂', side: 'c' },
-  'kago-asa': { text: 'かごしま朝珈琲', side: 'l' },
-  'kirishima-kashi': { text: 'モリノ', side: 'r' },
+  'hikari-no': { short: 'ヒカリノ', pos: 'tl' },
+  'yoru-no-oto': { short: 'ヨルノオト', pos: 'tr' },
+  'tsuchi-no-wa': { short: 'つちのわ', pos: 'l' },
+  'umi-to-cha': { short: '海と茶', pos: 'l' },
+  'saka-no-ie': { short: '坂の家', pos: 'l' },
+  'asa-kuma': { short: 'あさくま', pos: 'b' },
+  'yoru-kuma': { short: '夜の本屋', pos: 'r' },
+  'beppu-furugi': { short: 'ユゲ', pos: 'r' },
+  'miyazaki-record': { short: '南のレコード', pos: 'r' },
+  'kago-asa': { short: 'かごしま珈琲', pos: 'l' },
+  'kirishima-kashi': { short: 'モリノ', pos: 't' },
 };
 
 // 全ピン（または対象ピン）が帰属表示バー等に隠れず収まる初期表示。
@@ -49,8 +51,9 @@ function fitPlaces(map, list, { duration = 0, maxZoom = 7.4 } = {}) {
   const lats = list.map((p) => p.lat);
   map.fitBounds(
     [[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]],
-    // 下は帰属表示バー＋ラベル分を多めに空ける（鹿児島ピン対策）
-    { padding: { top: 34, bottom: 64, left: 40, right: 40 }, maxZoom, duration, essential: true }
+    // 下は帰属表示バー＋ラベル分を多めに空ける（鹿児島ラベル対策）。
+    // 上・左右もラベル分を確保し、初期表示で全ラベルが地図内に収まるようにする。
+    { padding: { top: 40, bottom: 88, left: 48, right: 48 }, maxZoom, duration, essential: true }
   );
 }
 const PREF_CENTER = {
@@ -285,7 +288,13 @@ export default function App() {
       attributionControl: { compact: true },
     });
     map.addControl(new NavigationControl({ showCompass: false }), 'bottom-right');
-    map.on('load', () => { map.resize(); if (!selected) fitPlaces(map, PLACES); });
+    // ズームが遠い間は短縮ラベル＋小さめ、寄ったら正式名ラベルに切り替える。
+    const syncZoomClass = () => {
+      document.getElementById('boku-map')?.classList.toggle('boku-zoom-far', map.getZoom() < 6.9);
+    };
+    map.on('zoom', syncZoomClass);
+    syncZoomClass();
+    map.on('load', () => { map.resize(); if (!selected) fitPlaces(map, PLACES); syncZoomClass(); });
     map.on('click', (e) => {
       playRef.current('ripple', e.lngLat.lng);
       const el = document.createElement('div');
@@ -305,8 +314,8 @@ export default function App() {
     places.forEach((place, idx) => {
       const el = document.createElement('button');
       el.className = `boku-pin${place.id === selectedId ? ' active' : ''}`;
-      const label = PIN_LABELS[place.id] || { text: place.name, side: 'c' };
-      el.innerHTML = `<span class="boku-pin-shadow"></span><span class="boku-pin-dot">${CATEGORY_ICONS[place.category] || FALLBACK_ICON}</span><span class="boku-pin-label label-${label.side}">${label.text}</span>`;
+      const label = PIN_LABELS[place.id] || { short: place.name, pos: 'b' };
+      el.innerHTML = `<span class="boku-pin-shadow"></span><span class="boku-pin-dot">${CATEGORY_ICONS[place.category] || FALLBACK_ICON}</span><span class="boku-pin-label pos-${label.pos}"><span class="label-short">${label.short}</span><span class="label-full">${place.name}</span></span>`;
       el.style.animationDelay = `${Math.min(idx, 10) * 45}ms`;
       el.setAttribute('aria-label', place.name);
       el.addEventListener('click', (e) => {
