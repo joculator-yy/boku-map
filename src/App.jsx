@@ -159,6 +159,7 @@ export default function App() {
   const [soundOn, setSoundOn] = useState(() => localStorage.getItem('boku-map-sound') !== 'off');
   const [shuffling, setShuffling] = useState(false);
   const [started, setStarted] = useState(false);
+  const [listCompact, setListCompact] = useState(false);
   const [night, setNight] = useState(false);
   const [showRoute, setShowRoute] = useState(false);
   const [visited, setVisited] = useState(() => {
@@ -430,7 +431,7 @@ shuffleRef.current = shuffle;
 focusRef.current = focusPlace;
 
 const chip = (active) =>
-`shrink-0 rounded-full px-3.5 py-1.5 text-sm font-bold transition ${
+`shrink-0 rounded-full font-bold transition-all duration-300 ${listCompact ? 'px-2.5 py-0.5 text-xs' : 'px-3.5 py-1.5 text-sm'} ${
 active
 ? 'bg-[#0a0a0a] text-white'
 : 'border border-neutral-300 bg-white text-neutral-500'
@@ -502,12 +503,12 @@ className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-f
 </div>
 </header>
 
-<div className="px-4 pt-3 pb-3 sm:px-5">
-<p className="text-sm text-neutral-500">
+<div className={`px-4 transition-all duration-300 ease-out sm:px-5 ${listCompact ? 'pt-1.5 pb-1.5' : 'pt-3 pb-3'}`}>
+<p className={`overflow-hidden text-sm text-neutral-500 transition-all duration-300 ${listCompact ? 'max-h-0 opacity-0' : 'max-h-10 opacity-100'}`}>
 {(() => { const h = new Date().getHours(); return h < 5 ? '夜更かしの九州散歩。' : h < 11 ? 'おはよう、九州。' : h < 17 ? '今日の九州、どこ行く？' : h < 22 ? '夕方の九州もいい。' : '夜の九州、静かだね。'; })()}
 BETA版につき掲載店は架空です。{PLACES.length}件掲載中。
 </p>
-<div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5">
+<div className={`flex flex-wrap items-center gap-x-2 gap-y-1.5 overflow-hidden transition-all duration-300 ${listCompact ? 'mt-0 max-h-0 opacity-0' : 'mt-3 max-h-16 opacity-100'}`}>
 <div className="flex flex-wrap items-center gap-1 sm:gap-1.5" aria-label={`スタンプ ${visited.length}/${PLACES.length}`}>
 {PLACES.map((p) => (
 <span key={p.id} title={p.name} className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[9px] sm:h-6 sm:w-6 sm:text-[10px] font-extrabold transition-all duration-300 ${visited.includes(p.id) ? 'rotate-[-8deg] bg-[#0a0a0a] text-white' : 'border border-dashed border-neutral-300 text-neutral-300'}`}>
@@ -525,17 +526,17 @@ className={`ml-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap 
 <Route size={13} /> 保存ルート
 </button>
 </div>
-<div className="mt-3 flex gap-2">
-<label className="flex min-w-0 flex-1 items-center gap-2 rounded-full border border-neutral-300 bg-white px-3.5 py-2">
+<div className={`flex gap-2 transition-all duration-300 ${listCompact ? 'mt-0' : 'mt-3'}`}>
+<label className={`flex min-w-0 flex-1 items-center gap-2 rounded-full border border-neutral-300 bg-white px-3.5 transition-all duration-300 ${listCompact ? 'py-1' : 'py-2'}`}>
 <Search size={15} className="shrink-0 text-neutral-400" />
 <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="店名・人・市で探す" className="w-full min-w-0 bg-transparent text-sm outline-none" />
 {query && <button onClick={() => setQuery('')} aria-label="検索をクリア"><X size={15} className="text-neutral-400" /></button>}
 </label>
-<button onClick={shuffle} disabled={shuffling} className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#0a0a0a] px-3.5 py-2 text-sm font-bold ${shuffling ? 'bg-[#0a0a0a] text-white' : ''}`}>
+<button onClick={shuffle} disabled={shuffling} className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#0a0a0a] px-3.5 text-sm font-bold transition-all duration-300 ${listCompact ? 'py-1' : 'py-2'} ${shuffling ? 'bg-[#0a0a0a] text-white' : ''}`}>
 <Shuffle size={15} className={shuffling ? 'animate-spin' : ''} /> {shuffling ? '選んでる…' : SLOT_LABEL[timeSlot()]}
 </button>
 </div>
-<div className="mt-3 flex gap-2 overflow-x-auto pb-1">
+<div className={`flex gap-2 overflow-x-auto pb-1 transition-all duration-300 ${listCompact ? 'mt-1.5' : 'mt-3'}`}>
 {PREFECTURES.map((pref) => (
 <button
 key={pref}
@@ -553,7 +554,7 @@ className={chip(prefecture === pref)}
 </button>
 ))}
 </div>
-<div className="mt-2 flex items-center gap-2 overflow-x-auto pb-1">
+<div className={`flex items-center gap-2 overflow-x-auto pb-1 transition-all duration-300 ${listCompact ? 'mt-1' : 'mt-2'}`}>
 {CATEGORIES.map((cat) => (
 <button key={cat} onClick={() => { play('chip'); buzz(8); setCategory(cat); }} className={chip(category === cat)}>
 {cat}
@@ -564,7 +565,7 @@ className={chip(prefecture === pref)}
 </button>
 <button
 onClick={locate}
-className="ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-full bg-neutral-200 px-3.5 py-1.5 text-sm font-bold text-[#0a0a0a]"
+className={`ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-full bg-neutral-200 font-bold text-[#0a0a0a] transition-all duration-300 ${listCompact ? 'px-2.5 py-0.5 text-xs' : 'px-3.5 py-1.5 text-sm'}`}
 >
 <LocateFixed size={15} /> {locating? '取得中…': myPos? '近い順': '現在地から近い順'}
 </button>
@@ -661,7 +662,7 @@ className="inline-flex items-center gap-1.5 rounded-full border border-neutral-3
 )}
 </div>
 
-<section className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain bg-neutral-100 px-3 pt-2 pb-28 [-webkit-overflow-scrolling:touch] sm:px-5 sm:pt-3 sm:pb-28">
+<section onScroll={(e) => { const y = e.currentTarget.scrollTop; setListCompact((v) => (y > 28 ? true : y < 6 ? false : v)); }} className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain bg-neutral-100 px-3 pt-2 pb-28 [-webkit-overflow-scrolling:touch] sm:px-5 sm:pt-3 sm:pb-28">
 <div className="sticky top-0 z-10 -mx-3 flex items-baseline gap-2 bg-neutral-100/95 px-3 py-2 backdrop-blur sm:-mx-5 sm:px-5">
 <h2 className="text-sm font-extrabold tracking-tight">お店リスト</h2>
 <span className="text-xs font-bold text-neutral-400">{places.length}件</span>
@@ -739,7 +740,7 @@ BETA版 — 掲載店・店主・住所はすべて架空です
 </p>
 </section>
 
-{started && !showRequest && (
+{!showRequest && (
 <button
 onClick={() => { play('pop'); buzz(10); setShowRequest(true); }}
 aria-label="お店をリクエスト。あなたの街のお店・人、教えて"

@@ -220,3 +220,16 @@ button, input, select, textarea { font-family: inherit; font-weight: inherit; }
 .boku-request-fab { animation: boku-fab-in .5s cubic-bezier(.22,1.2,.36,1) both; }
 @keyframes boku-fab-in { 0% { transform: translateY(24px); opacity: 0; } 100% { transform: translateY(0); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .boku-request-fab { animation: none; } }
+
+/* FAB visibility hardening: explicit fixed positioning so no utility
+   conflict can hide it; splash (z-3000) covers it until start. */
+.boku-request-fab {
+  position: fixed !important;
+  left: 0.75rem; right: 0.75rem;
+  bottom: max(0.85rem, env(safe-area-inset-bottom));
+  z-index: 900;
+  opacity: 1;
+}
+@media (min-width: 640px) {
+  .boku-request-fab { left: auto; right: 1.25rem; }
+}
