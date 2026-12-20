@@ -5,6 +5,7 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 setWorkerUrl(workerUrl);
 import { Bookmark, Check, Clock, Copy, Instagram, LocateFixed, MapPin, Navigation, Plus, Search, Moon, Route, Share2, Shuffle, Stamp, Sun, Volume2, VolumeX, X } from 'lucide-react';
 import { PLACES, PREFECTURES } from './data.js';
+import { BOKU_LOGO } from './boku-logo-data.js';
 
 const KYUSHU_CENTER = [130.9, 32.6]; // [lng, lat]
 const PREF_CENTER = {
@@ -392,7 +393,7 @@ className="boku-splash fixed inset-0 z-[3000] flex flex-col items-center justify
 <span className="mt-3 text-[11px] text-neutral-500">音が出るよ</span>
 </button>
 )}
-<header className="flex items-center justify-between bg-[#0a0a0a] px-5 py-3 text-white">
+<header className="flex items-center gap-2 bg-[#0a0a0a] px-3 py-2.5 text-white sm:px-5 sm:py-3">
 <button
 onClick={(e) => {
 play('fanfare'); buzz([10, 40, 10]);
@@ -401,15 +402,16 @@ e.currentTarget.classList.remove('boku-wave');
 void e.currentTarget.offsetWidth;
 e.currentTarget.classList.add('boku-wave');
 }}
-className="text-lg font-extrabold tracking-tight"
+className="flex shrink-0 items-center gap-2 whitespace-nowrap text-base font-extrabold tracking-tight sm:text-lg"
 aria-label="BOKU MAP"
 >
-{'BOKU MAP'.split('').map((ch, i) => (
+<img src={BOKU_LOGO} alt="BOKU" className="h-9 w-9 shrink-0 rounded-lg bg-white object-cover" />
+<span className="whitespace-nowrap">{'BOKU MAP'.split('').map((ch, i) => (
 <span key={i} className="boku-letter" style={{ animationDelay: `${i * 55}ms` }}>{ch === ' ' ? '\u00A0' : ch}</span>
-))}
+))}</span>
 </button>
-<span className="rounded-full border border-white/50 px-2.5 py-1 text-[10px] font-extrabold tracking-[0.2em]">BETA</span>
-<div className="flex items-center gap-2">
+<span className="shrink-0 whitespace-nowrap rounded-full border border-white/50 px-2 py-0.5 text-[9px] font-extrabold tracking-[0.15em] sm:px-2.5 sm:py-1 sm:text-[10px]">BETA</span>
+<div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
 <button
 onClick={toggleNight}
 aria-label={night ? '昼の地図にする' : '夜の地図にする'}
@@ -426,22 +428,22 @@ className="inline-flex items-center rounded-full border border-white/40 p-2"
 </button>
 <button
 onClick={() => share(null)}
-className="inline-flex items-center gap-1.5 rounded-full border border-white/40 px-3.5 py-1.5 text-xs font-bold"
+className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/40 px-2.5 py-1.5 text-xs font-bold sm:px-3.5"
 >
-<Share2 size={14} /> シェア
+<Share2 size={14} /> <span className="hidden min-[420px]:inline">シェア</span>
 </button>
 <a
 href="https://www.instagram.com/boku_magazine/"
 target="_blank"
 rel="noreferrer"
-className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-xs font-bold text-[#0a0a0a]"
+className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-white px-2.5 py-1.5 text-xs font-bold text-[#0a0a0a] sm:px-3.5"
 >
-<Instagram size={14} /> @boku_magazine
+<Instagram size={14} /> <span className="hidden sm:inline">@boku_magazine</span>
 </a>
 </div>
 </header>
 
-<div className="px-5 pt-4 pb-3">
+<div className="px-4 pt-4 pb-3 sm:px-5">
 <div className="flex items-center gap-2">
 <span className="h-[3px] w-6 rounded bg-[#0a0a0a]" />
 <p className="text-[11px] font-bold tracking-[0.25em] text-neutral-500">
@@ -455,31 +457,31 @@ KYUSHU PEOPLE &amp; SHOPS
 {(() => { const h = new Date().getHours(); return h < 5 ? '夜更かしの九州散歩。' : h < 11 ? 'おはよう、九州。' : h < 17 ? '今日の九州、どこ行く？' : h < 22 ? '夕方の九州もいい。' : '夜の九州、静かだね。'; })()}
 BETA版につき掲載店は架空です。{PLACES.length}件掲載中。
 </p>
-<div className="mt-3 flex items-center gap-2">
-<div className="flex items-center gap-1.5" aria-label={`スタンプ ${visited.length}/${PLACES.length}`}>
+<div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5">
+<div className="flex flex-wrap items-center gap-1 sm:gap-1.5" aria-label={`スタンプ ${visited.length}/${PLACES.length}`}>
 {PLACES.map((p) => (
-<span key={p.id} title={p.name} className={`flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-extrabold transition-all duration-300 ${visited.includes(p.id) ? 'rotate-[-8deg] bg-[#0a0a0a] text-white' : 'border border-dashed border-neutral-300 text-neutral-300'}`}>
+<span key={p.id} title={p.name} className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[9px] sm:h-6 sm:w-6 sm:text-[10px] font-extrabold transition-all duration-300 ${visited.includes(p.id) ? 'rotate-[-8deg] bg-[#0a0a0a] text-white' : 'border border-dashed border-neutral-300 text-neutral-300'}`}>
 {p.name.charAt(0)}
 </span>
 ))}
 </div>
-<span className="text-[11px] font-bold text-neutral-400">
+<span className="whitespace-nowrap text-[11px] font-bold text-neutral-400">
 {visited.length >= PLACES.length ? '全店制覇！' : `スタンプ ${visited.length}/${PLACES.length}`}
 </span>
 <button
 onClick={() => { play('chip'); setShowRoute((v) => !v); }}
-className={`ml-auto inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold ${showRoute ? 'bg-[#0a0a0a] text-white' : 'border border-neutral-300 bg-white text-neutral-500'}`}
+className={`ml-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold ${showRoute ? 'bg-[#0a0a0a] text-white' : 'border border-neutral-300 bg-white text-neutral-500'}`}
 >
 <Route size={13} /> 保存ルート
 </button>
 </div>
 <div className="mt-3 flex gap-2">
-<label className="flex flex-1 items-center gap-2 rounded-full border border-neutral-300 bg-white px-3.5 py-2">
+<label className="flex min-w-0 flex-1 items-center gap-2 rounded-full border border-neutral-300 bg-white px-3.5 py-2">
 <Search size={15} className="shrink-0 text-neutral-400" />
-<input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="店名・人・市で探す" className="w-full bg-transparent text-sm outline-none" />
+<input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="店名・人・市で探す" className="w-full min-w-0 bg-transparent text-sm outline-none" />
 {query && <button onClick={() => setQuery('')} aria-label="検索をクリア"><X size={15} className="text-neutral-400" /></button>}
 </label>
-<button onClick={shuffle} disabled={shuffling} className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#0a0a0a] px-3.5 py-2 text-sm font-bold ${shuffling ? 'bg-[#0a0a0a] text-white' : ''}`}>
+<button onClick={shuffle} disabled={shuffling} className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#0a0a0a] px-3.5 py-2 text-sm font-bold ${shuffling ? 'bg-[#0a0a0a] text-white' : ''}`}>
 <Shuffle size={15} className={shuffling ? 'animate-spin' : ''} /> {shuffling ? '選んでる…' : SLOT_LABEL[timeSlot()]}
 </button>
 </div>
@@ -609,7 +611,7 @@ className="inline-flex items-center gap-1.5 rounded-full border border-neutral-3
 )}
 </div>
 
-<section className="max-h-[34%] overflow-y-auto bg-neutral-100 px-5 py-3">
+<section className="max-h-[34%] overflow-y-auto bg-neutral-100 px-4 py-3 sm:px-5">
 {places.length === 0? (
 <p className="py-6 text-center text-sm font-bold text-neutral-500">
 {savedOnly ? '保存した店はまだない。気になる店を保存してみて。' : prefecture !== 'すべて' && PLACES.every((p) => p.prefecture !== prefecture) ? `${prefecture}はまだ取材前。これから増やしていく。` : '条件に合う店はまだない。これから増やしていく。'}

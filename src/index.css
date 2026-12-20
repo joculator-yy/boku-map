@@ -105,3 +105,16 @@ button:active { transform: scale(.94); }
 .boku-splash-cta { animation: boku-cta 1.6s ease-in-out infinite; }
 @keyframes boku-cta { 0%,100% { transform: scale(1); } 50% { transform: scale(1.07); } }
 @media (prefers-reduced-motion: reduce) { .boku-splash-letter, .boku-splash-cta { animation: none; } }
+
+/* --- 2026-12-20 mobile layout fix ---
+   MapLibre positions markers via inline transform on the marker element.
+   Any transform animation / :active transform on .boku-pin overrides that
+   positioning and dumps every pin at the map origin. Keep transforms off
+   the marker element itself; animate the inner dot instead. */
+html, body { max-width: 100%; overflow-x: hidden; }
+.maplibregl-marker { position: absolute; top: 0; left: 0; will-change: transform; }
+.boku-pin, .boku-pin.active { animation: none; }
+.boku-pin:active { transform: none; }
+.boku-pin .boku-pin-dot { animation: boku-pop .45s cubic-bezier(.34,1.56,.64,1) both, boku-bob 2.8s ease-in-out .45s infinite; }
+.boku-pin.active .boku-pin-dot { animation: boku-pulse 1.6s ease-out infinite; }
+@media (prefers-reduced-motion: reduce) { .boku-pin .boku-pin-dot { animation: none; } }
