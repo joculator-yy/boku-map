@@ -3,7 +3,7 @@ import { Map as MapLibreMap, Marker, NavigationControl, setWorkerUrl } from 'map
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 
 setWorkerUrl(workerUrl);
-import { Bookmark, Check, Clock, Cloud, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Copy, Instagram, LocateFixed, MapPin, Navigation, Plus, Search, Moon, Route, Share2, Shuffle, Stamp, Sun, Volume2, VolumeX, X, ChevronUp, ChevronDown, Snowflake, Flower2, Leaf, Heart, Sparkles, RotateCcw } from 'lucide-react';
+import { Bookmark, Check, Clock, Cloud, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Copy, Instagram, LocateFixed, MapPin, Navigation, Plus, Search, Moon, Route, Share2, Shuffle, Stamp, Sun, Volume2, VolumeX, X, ChevronUp, ChevronDown, Snowflake, Flower2, Leaf, Heart, Sparkles, RotateCcw, Award, Sunrise, MoonStar, Coffee, Crown, Compass, Route as RouteIcon, Dices, Send, Umbrella, Trophy, Footprints, Map as MapIcon, Palette } from 'lucide-react';
 import { PLACES, PREFECTURES } from './data.js';
 import { BOKU_LOGO } from './boku-logo-data.js';
 
@@ -320,6 +320,46 @@ function buildCourse(moodId, weather, seed, avoidIds = []) {
   return ordered.map((pl) => pl.id);
 }
 
+
+// 称号バッジ: 行動で解放。進捗は visited/saved とイベント統計から計算し、
+// 解放済みは localStorage に残す（訪問を取り消しても称号は消えない）。
+const BADGE_DEFS = [
+  { id: 'first-step', name: 'はじめの一歩', icon: Footprints, color: '#8a5a3b', soft: '#f3e7db', target: 1, unit: '軒', hint: 'どこか1軒に「行った」を押す', get: (c) => c.visited.length },
+  { id: 'morning', name: '朝型', icon: Sunrise, color: '#b45309', soft: '#fdeeda', target: 3, unit: '軒', hint: '朝開く店を3軒訪れる', get: (c) => c.visitedPlaces.filter((pl) => (pl.slots || []).includes('morning')).length },
+  { id: 'night-owl', name: '夜の住人', icon: MoonStar, color: '#4a4e7a', soft: '#e4e5f2', target: 3, unit: '軒', hint: '夜の店を3軒訪れる', get: (c) => c.visitedPlaces.filter((pl) => (pl.slots || []).includes('night')).length },
+  { id: 'utsuwa', name: 'うつわ好き', icon: Palette, color: '#6f7d5c', soft: '#e9eddf', target: 1, unit: '軒', hint: 'うつわの店を訪れる', get: (c) => c.visitedPlaces.filter((pl) => pl.category === 'うつわ・暮らし').length },
+  { id: 'coffee', name: 'コーヒー通', icon: Coffee, color: '#7c4a2d', soft: '#f1e3d3', target: 3, unit: '軒', hint: 'コーヒー・カフェを3軒訪れる', get: (c) => c.visitedPlaces.filter((pl) => ['コーヒー', 'カフェ'].includes(pl.category)).length },
+  { id: 'pref-master', name: '県制覇者', icon: MapIcon, color: '#3f6b6b', soft: '#dfecea', target: 2, unit: '県', hint: '2つの県の掲載店をすべて訪れる', get: (c) => c.completePrefs },
+  { id: 'kyushu-round', name: '九州一周', icon: Compass, color: '#0f766e', soft: '#d9f0ec', target: 7, unit: '県', hint: '九州7県すべてで1軒以上訪れる', get: (c) => c.visitedPrefs.size },
+  { id: 'saver', name: '保存マスター', icon: Bookmark, color: '#97762a', soft: '#f4ecd4', target: 5, unit: '軒', hint: '気になる店を5軒保存する', get: (c) => c.saved.length },
+  { id: 'course-clear', name: 'コース制覇', icon: RouteIcon, color: '#b05c6e', soft: '#f8e3e8', target: 1, unit: '回', hint: '気分コースの3軒をすべて訪れる', get: (c) => c.stats.completedCourses.length },
+  { id: 'mood-maker', name: '気分屋', icon: Heart, color: '#be185d', soft: '#fce7f1', target: 3, unit: '回', hint: '気分コースを3回作る', get: (c) => c.stats.coursesMade },
+  { id: 'rare', name: 'レア引き', icon: Dices, color: '#b45309', soft: '#fef3c7', target: 1, unit: '回', hint: '抽選で「レアな一軒」を引く', get: (c) => c.stats.rare },
+  { id: 'requester', name: 'リクエストした人', icon: Send, color: '#2563eb', soft: '#dbeafe', target: 1, unit: '回', hint: 'お店をリクエストする', get: (c) => c.stats.requests },
+  { id: 'weather', name: '天気マスター', icon: Umbrella, color: '#0369a1', soft: '#e0f2fe', target: 1, unit: '軒', hint: '雨・雪・霧の日に店を訪れる', get: (c) => c.stats.rainyIds.length },
+  { id: 'complete', name: '全店制覇', icon: Crown, color: '#92400e', soft: '#fef3c7', target: PLACES.length, unit: '軒', hint: '掲載店すべてを訪れる', get: (c) => c.visited.length },
+];
+const BADGE_STORAGE_KEY = 'boku-map-badges-v1';
+function loadBadgeState() {
+  const fallback = { unlocked: [], title: null, stats: { rare: 0, requests: 0, coursesMade: 0, rainyIds: [], completedCourses: [] } };
+  try {
+    const raw = JSON.parse(localStorage.getItem(BADGE_STORAGE_KEY) || 'null');
+    if (!raw || typeof raw !== 'object') return fallback;
+    const ids = new Set(BADGE_DEFS.map((b) => b.id));
+    return {
+      unlocked: Array.isArray(raw.unlocked) ? raw.unlocked.filter((id) => ids.has(id)) : [],
+      title: ids.has(raw.title) ? raw.title : null,
+      stats: {
+        rare: Number(raw.stats?.rare) || 0,
+        requests: Number(raw.stats?.requests) || 0,
+        coursesMade: Number(raw.stats?.coursesMade) || 0,
+        rainyIds: Array.isArray(raw.stats?.rainyIds) ? raw.stats.rainyIds : [],
+        completedCourses: Array.isArray(raw.stats?.completedCourses) ? raw.stats.completedCourses : [],
+      },
+    };
+  } catch { return fallback; }
+}
+
 function distanceKm(a, b) {
   const rad = (d) => (d * Math.PI) / 180;
   const dLat = rad(b.lat - a.lat);
@@ -391,6 +431,31 @@ export default function App() {
   const [visited, setVisited] = useState(() => {
     try { return JSON.parse(localStorage.getItem('boku-map-visited') || '[]'); } catch { return []; }
   });
+  const [badgeState, setBadgeState] = useState(loadBadgeState);
+  const [showBadges, setShowBadges] = useState(false);
+  const pendingBadgeCelebrationRef = useRef([]);
+  const bumpBadgeStats = (patch) => {
+    setBadgeState((prev) => ({
+      ...prev,
+      stats: {
+        ...prev.stats,
+        ...(typeof patch === 'function' ? patch(prev.stats) : patch),
+      },
+    }));
+  };
+  const badgeCtx = useMemo(() => {
+    const visitedPlaces = PLACES.filter((pl) => visited.includes(pl.id));
+    const visitedPrefs = new Set(visitedPlaces.map((pl) => pl.prefecture));
+    const completePrefs = PREFECTURES.filter((pf) => pf !== 'すべて')
+      .filter((pf) => PLACES.filter((pl) => pl.prefecture === pf).every((pl) => visited.includes(pl.id))).length;
+    return { visited, visitedPlaces, visitedPrefs, completePrefs, saved, stats: badgeState.stats };
+  }, [visited, saved, badgeState.stats]);
+  const badgeList = useMemo(() => BADGE_DEFS.map((def) => {
+    const current = Math.min(def.get(badgeCtx), def.target);
+    return { ...def, current, unlocked: badgeState.unlocked.includes(def.id) || current >= def.target };
+  }), [badgeCtx, badgeState.unlocked]);
+  const unlockedBadges = badgeList.filter((b) => b.unlocked);
+  const titleBadge = badgeList.find((b) => b.id === badgeState.title && b.unlocked) || unlockedBadges[0] || null;
   const play = (name, arg) => { if (soundOn) { try { sounds[name](arg); } catch {} } };
   const mapRef = useRef(null);
   const playRef = useRef(play);
@@ -486,6 +551,7 @@ export default function App() {
   const makeCourse = (moodId, avoidIds = []) => {
     courseSeedRef.current += 7919;
     const ids = buildCourse(moodId, weather, courseSeedRef.current, avoidIds);
+    bumpBadgeStats((st) => ({ coursesMade: st.coursesMade + 1 }));
     setCourse({ mood: moodId, ids });
     setShowMoods(false);
     setSelectedId(null);
@@ -526,6 +592,38 @@ export default function App() {
   useEffect(() => {
     try { localStorage.setItem('boku-map-season', seasonOn ? 'on' : 'off'); } catch {}
   }, [seasonOn]);
+
+  useEffect(() => {
+    try { localStorage.setItem(BADGE_STORAGE_KEY, JSON.stringify(badgeState)); } catch {}
+  }, [badgeState]);
+
+  // 条件を満たした称号を解放し、開始後にトースト＋紙吹雪で祝う。
+  useEffect(() => {
+    const newly = badgeList.filter((b) => b.current >= b.target && !badgeState.unlocked.includes(b.id));
+    if (newly.length) {
+      pendingBadgeCelebrationRef.current = [...pendingBadgeCelebrationRef.current, ...newly.map((b) => b.id)];
+      setBadgeState((prev) => ({
+        ...prev,
+        unlocked: [...new Set([...prev.unlocked, ...newly.map((b) => b.id)])],
+        title: prev.title || newly[0].id,
+      }));
+      return;
+    }
+    if (started && pendingBadgeCelebrationRef.current.length) {
+      const ids = pendingBadgeCelebrationRef.current;
+      pendingBadgeCelebrationRef.current = [];
+      const first = BADGE_DEFS.find((b) => b.id === ids[0]);
+      const text = ids.length === 1
+        ? `称号「${first?.name}」を解放！`
+        : `称号を${ids.length}つ解放！「${first?.name}」ほか`;
+      const t = setTimeout(() => {
+        celebrate(text);
+        play('fanfare'); buzz([15, 50, 15, 50, 30]);
+        confetti(window.innerWidth / 2, window.innerHeight * 0.32, 70);
+      }, 450);
+      return () => clearTimeout(t);
+    }
+  }, [badgeList, badgeState.unlocked, started]);
 
   // 1分ごとに時刻を見直し、夜モードと季節を自動で切り替える。
   useEffect(() => {
@@ -592,6 +690,18 @@ export default function App() {
       const prefPlaces = PLACES.filter((pl) => pl.prefecture === place.prefecture);
       const prefDone = prefPlaces.every((pl) => next.includes(pl.id));
       const courseDone = course && course.ids.every((id) => next.includes(id));
+      // 称号用のイベント記録（雨の日の訪問・コース制覇は店/コースごとに1回だけ）
+      bumpBadgeStats((st) => {
+        const patch = {};
+        if (weather && ['rain', 'snow', 'thunder', 'fog'].includes(weather.kind) && !st.rainyIds.includes(place.id)) {
+          patch.rainyIds = [...st.rainyIds, place.id];
+        }
+        if (courseDone) {
+          const key = `${course.mood}:${[...course.ids].sort().join(',')}`;
+          if (!st.completedCourses.includes(key)) patch.completedCourses = [...st.completedCourses, key];
+        }
+        return patch;
+      });
       if (next.length >= PLACES.length) celebrate('全店制覇！九州を巡りきった');
       else if (courseDone) celebrate('コース制覇！いいデートだった？');
       else if (prefDone) celebrate(`${place.prefecture}制覇！`);
@@ -807,6 +917,7 @@ setTimeout(spin, 60 + step * step * 2.4);
 } else {
 setSpinId(final.id);
 setDecidedId(final.id);
+if (rare) bumpBadgeStats((st) => ({ rare: st.rare + 1 }));
 play('fanfare');
 buzz([15, 50, 15, 50, 30]);
 confetti(window.innerWidth / 2, window.innerHeight * 0.42, rare ? 95 : 42);
@@ -1031,7 +1142,7 @@ const prefLeft = 7 - visitedPrefs.size;
 const milestone = [3, 5, 8, 11].find((m) => visited.length < m);
 const savedUnvisited = PLACES.filter((pl) => saved.includes(pl.id) && !visited.includes(pl.id));
 return (
-<div className={`overflow-hidden transition-all duration-300 ${listCompact ? 'mt-0 max-h-0 opacity-0' : 'mt-2.5 max-h-24 opacity-100'}`}>
+<div className={`overflow-hidden transition-all duration-300 ${listCompact ? 'mt-0 max-h-0 opacity-0' : 'mt-2.5 max-h-36 opacity-100'}`}>
 <div className="flex items-center gap-2.5">
 <div className="boku-progress-track h-2 flex-1 overflow-hidden rounded-full bg-neutral-200" role="progressbar" aria-valuenow={visited.length} aria-valuemin={0} aria-valuemax={PLACES.length} aria-label={`スタンプ ${visited.length}/${PLACES.length}`}>
 <div className="boku-progress-fill h-full rounded-full bg-[#0a0a0a] transition-all duration-700" style={{ width: `${(visited.length / PLACES.length) * 100}%` }} />
@@ -1052,6 +1163,34 @@ className="text-[11px] font-extrabold text-neutral-600 underline decoration-dott
 )}
 <span className="text-[11px] font-bold text-neutral-400">みんなのリクエストで育つマップ</span>
 </div>
+<button
+onClick={() => { play('pop'); buzz(10); setShowBadges(true); }}
+className="boku-badge-strip mt-2 flex w-full items-center gap-2.5 rounded-2xl border border-neutral-300 bg-white px-3 py-2 text-left shadow-sm"
+aria-label={`称号バッジ ${unlockedBadges.length}/${BADGE_DEFS.length} 解放済み。一覧を開く`}
+>
+<span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white" style={{ background: titleBadge ? titleBadge.color : '#a3a3a3' }}>
+{titleBadge ? (() => { const Icon = titleBadge.icon; return <Icon size={16} />; })() : <Award size={16} />}
+</span>
+<span className="min-w-0 flex-1 leading-tight">
+<span className="block truncate text-[13px] font-extrabold tracking-tight">
+{titleBadge ? `称号「${titleBadge.name}」` : '称号はまだない'}
+</span>
+<span className="block truncate text-[11px] font-bold text-neutral-500">
+バッジ {unlockedBadges.length}/{BADGE_DEFS.length} 解放{(() => { const next = badgeList.find((b) => !b.unlocked); return next ? ` ・ 次は「${next.name}」あと${next.target - next.current}${next.unit}` : ' ・ 全称号制覇！'; })()}
+</span>
+</span>
+<span className="flex shrink-0 -space-x-1.5" aria-hidden="true">
+{badgeList.slice(0, 7).map((b) => {
+const Icon = b.icon;
+return (
+<span key={b.id} className="flex h-6 w-6 items-center justify-center rounded-full ring-2 ring-white" style={{ background: b.unlocked ? b.soft : '#f5f5f5', color: b.unlocked ? b.color : '#d4d4d4' }}>
+<Icon size={12} />
+</span>
+);
+})}
+</span>
+<span aria-hidden="true" className="shrink-0 text-sm font-extrabold text-neutral-400">›</span>
+</button>
 </div>
 );
 })()}
@@ -1416,7 +1555,7 @@ BETA版 — 掲載店・店主・住所はすべて架空です
 </div>
 )}
 
-{started && !showRequest && !showMoods && !selected && !shuffling && (() => {
+{started && !showRequest && !showMoods && !showBadges && !selected && !shuffling && (() => {
 let label; let action;
 const courseNext = course?.ids.map((id) => PLACES.find((pl) => pl.id === id)).find((pl) => pl && !visited.includes(pl.id));
 const savedNext = PLACES.find((pl) => saved.includes(pl.id) && !visited.includes(pl.id));
@@ -1444,7 +1583,7 @@ return (
 );
 })()}
 
-{!showRequest && !selected && (
+{!showRequest && !showBadges && !selected && (
 <button
 onClick={() => { play('pop'); buzz(10); setShowRequest(true); }}
 aria-label="お店をリクエスト。あなたの街のお店・人、教えて"
@@ -1461,7 +1600,15 @@ className="boku-request-fab fixed right-3 bottom-[max(0.85rem,env(safe-area-inse
 </button>
 )}
 
-{showRequest && <RequestModal onClose={() => setShowRequest(false)} />}
+{showRequest && <RequestModal onClose={() => setShowRequest(false)} onRequest={() => bumpBadgeStats((st) => ({ requests: st.requests + 1 }))} />}
+{showBadges && (
+<BadgeModal
+badges={badgeList}
+titleId={titleBadge?.id || null}
+onClose={() => setShowBadges(false)}
+onSelectTitle={(id) => { play('save'); buzz([10, 40, 10]); setBadgeState((prev) => ({ ...prev, title: id })); }}
+/>
+)}
 {showMoods && (
 <MoodModal
 weather={weather}
@@ -1471,6 +1618,85 @@ onPick={(moodId) => makeCourse(moodId)}
 )}
 </div>
 );
+}
+
+
+function BadgeModal({ badges, titleId, onClose, onSelectTitle }) {
+  const unlockedCount = badges.filter((b) => b.unlocked).length;
+  return (
+    <div className="boku-backdrop fixed inset-0 z-[1000] flex items-end justify-center bg-black/50 sm:items-center" onClick={onClose}>
+      <div
+        className="boku-modal max-h-[92%] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-[#fafafa] p-5 sm:rounded-3xl"
+        role="dialog"
+        aria-label="称号バッジ一覧"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-start justify-between">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="h-[3px] w-6 rounded bg-[#0a0a0a]" />
+              <p className="text-[11px] font-bold tracking-[0.25em] text-neutral-500">TITLES</p>
+            </div>
+            <h2 className="mt-1.5 text-xl font-extrabold tracking-tight">称号バッジ</h2>
+            <p className="mt-1 text-sm text-neutral-500">
+              {unlockedCount}/{badges.length} 解放。解放した称号はタップで代表称号にできます。
+            </p>
+          </div>
+          <button onClick={onClose} className="text-neutral-400" aria-label="閉じる">
+            <X size={20} />
+          </button>
+        </div>
+        <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+          {badges.map((badge) => {
+            const Icon = badge.icon;
+            const isTitle = badge.id === titleId;
+            const pct = Math.round((badge.current / badge.target) * 100);
+            return (
+              <button
+                key={badge.id}
+                disabled={!badge.unlocked}
+                onClick={() => onSelectTitle(badge.id)}
+                aria-pressed={isTitle}
+                className={`boku-badge-card relative flex flex-col items-center rounded-2xl border p-3.5 text-center shadow-sm ${badge.unlocked ? 'bg-white' : 'boku-badge-locked bg-neutral-50'} ${isTitle ? 'boku-badge-title' : 'border-neutral-200'}`}
+                style={badge.unlocked ? { borderColor: isTitle ? badge.color : undefined } : undefined}
+              >
+                {isTitle && (
+                  <span className="absolute top-2 right-2 rounded-full px-2 py-0.5 text-[9px] font-extrabold text-white" style={{ background: badge.color }}>
+                    代表
+                  </span>
+                )}
+                <span
+                  className="flex h-12 w-12 items-center justify-center rounded-full"
+                  style={badge.unlocked
+                    ? { background: badge.soft, color: badge.color, boxShadow: `inset 0 0 0 2px ${badge.color}33` }
+                    : { background: '#ececec', color: '#c9c9c9' }}
+                >
+                  <Icon size={22} />
+                </span>
+                <span className={`mt-2 text-sm leading-tight font-extrabold tracking-tight ${badge.unlocked ? '' : 'text-neutral-400'}`}>
+                  {badge.name}
+                </span>
+                <span className="mt-1 text-[11px] leading-snug font-bold text-neutral-500">
+                  {badge.hint}
+                </span>
+                <span className="boku-badge-progress mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-neutral-200" role="progressbar" aria-valuenow={badge.current} aria-valuemin={0} aria-valuemax={badge.target} aria-label={`${badge.name} ${badge.current}/${badge.target}`}>
+                  <span className="block h-full rounded-full transition-all duration-500" style={{ width: `${pct}%`, background: badge.unlocked ? badge.color : '#a3a3a3' }} />
+                </span>
+                <span className={`mt-1.5 text-[11px] font-extrabold ${badge.unlocked ? '' : 'text-neutral-400'}`} style={badge.unlocked ? { color: badge.color } : undefined}>
+                  {badge.unlocked
+                    ? (isTitle ? '代表称号に設定中' : '解放済み ・ タップで代表に')
+                    : `あと${badge.target - badge.current}${badge.unit}（${badge.current}/${badge.target}）`}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        <p className="mt-3 text-center text-[11px] text-neutral-400">
+          称号はこの端末に保存されます
+        </p>
+      </div>
+    </div>
+  );
 }
 
 function MoodModal({ weather, onClose, onPick }) {
@@ -1521,7 +1747,7 @@ BETA版につき掲載店は架空です。コースは提案です
 );
 }
 
-function RequestModal({ onClose}) {
+function RequestModal({ onClose, onRequest }) {
 const [name, setName] = useState('');
 const [prefecture, setPrefecture] = useState('福岡');
 const [reason, setReason] = useState('');
@@ -1541,6 +1767,7 @@ from? ` from：${from}`: null,
 const copy = async () => {
 await navigator.clipboard.writeText(text);
 setCopied(true);
+onRequest?.();
 };
 
 const input =
@@ -1629,6 +1856,7 @@ className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full b
 href="https://www.instagram.com/boku_magazine/"
 target="_blank"
 rel="noreferrer"
+onClick={() => onRequest?.()}
 className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-[#0a0a0a] py-3 text-sm font-bold text-white"
 >
 <Instagram size={16} /> DMで送る →
