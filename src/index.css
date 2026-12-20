@@ -118,3 +118,13 @@ html, body { max-width: 100%; overflow-x: hidden; }
 .boku-pin .boku-pin-dot { animation: boku-pop .45s cubic-bezier(.34,1.56,.64,1) both, boku-bob 2.8s ease-in-out .45s infinite; }
 .boku-pin.active .boku-pin-dot { animation: boku-pulse 1.6s ease-out infinite; }
 @media (prefers-reduced-motion: reduce) { .boku-pin .boku-pin-dot { animation: none; } }
+
+/* Font unification (2026-12-20): Futura PT needs an Adobe Fonts licence for
+   web embedding, so Latin uses Jost (geometric sans, Futura-like) and
+   Japanese uses Noto Sans JP (= 源ノ角ゴシックJP). Bold throughout. */
+body {
+  font-family: "Jost", "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Hiragino Sans", sans-serif;
+  font-weight: 700;
+}
+button, input, select, textarea { font-family: inherit; font-weight: inherit; }
+.maplibregl-map { font-family: "Jost", "Noto Sans JP", sans-serif; }
