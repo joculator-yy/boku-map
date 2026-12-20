@@ -3,7 +3,7 @@ import { Map as MapLibreMap, Marker, NavigationControl, setWorkerUrl } from 'map
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 
 setWorkerUrl(workerUrl);
-import { Bookmark, Check, Clock, Cloud, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Copy, Instagram, LocateFixed, MapPin, Navigation, Plus, Search, Moon, Route, Share2, Shuffle, Stamp, Sun, Volume2, VolumeX, X, ChevronUp, ChevronDown } from 'lucide-react';
+import { Bookmark, Check, Clock, Cloud, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Copy, Instagram, LocateFixed, MapPin, Navigation, Plus, Search, Moon, Route, Share2, Shuffle, Stamp, Sun, Volume2, VolumeX, X, ChevronUp, ChevronDown, Snowflake, Flower2, Leaf } from 'lucide-react';
 import { PLACES, PREFECTURES } from './data.js';
 import { BOKU_LOGO } from './boku-logo-data.js';
 
@@ -21,6 +21,21 @@ const CATEGORY_ICONS = {
   '本・雑貨': svgIcon('<path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v16H6.7A1.7 1.7 0 0 0 5 20.7z"/><path d="M5 18.5A1.5 1.5 0 0 1 6.5 17H19"/>'),
   '古着': svgIcon('<path d="M9 4 4 7l2 4 2-1v10h8V10l2 1 2-4-5-3a3 3 0 0 1-6 0z"/>'),
   'お菓子': svgIcon('<path d="M20.5 12.5a8.5 8.5 0 1 1-8-9.9 3.2 3.2 0 0 0 3 3.4 3.2 3.2 0 0 0 3.1 3.1 3.2 3.2 0 0 0 1.9 3.4z"/><circle cx="9" cy="10" r="0.7" fill="currentColor"/><circle cx="13.5" cy="14.5" r="0.7" fill="currentColor"/><circle cx="8.5" cy="15.5" r="0.7" fill="currentColor"/>'),
+};
+// カテゴリの薄い色。モノトーン基調のまま、ピン/カードの差し色だけ。
+const CATEGORY_COLORS = {
+  'コーヒー': { ink: '#8a5a3b', soft: '#f3e7db' },
+  'カフェ': { ink: '#a8664a', soft: '#f6e8df' },
+  'レコードバー': { ink: '#4a4e7a', soft: '#e4e5f2' },
+  'レコードカフェ': { ink: '#5a5e8a', soft: '#e7e8f4' },
+  'うつわ・暮らし': { ink: '#6f7d5c', soft: '#e9eddf' },
+  '本・雑貨': { ink: '#3f6b6b', soft: '#dfecea' },
+  '古着': { ink: '#97762a', soft: '#f4ecd4' },
+  'お菓子': { ink: '#b05c6e', soft: '#f8e3e8' },
+};
+const catVars = (category) => {
+  const c = CATEGORY_COLORS[category] || { ink: '#0a0a0a', soft: '#f5f5f5' };
+  return { '--cat-ink': c.ink, '--cat-soft': c.soft };
 };
 const FALLBACK_ICON = svgIcon('<path d="M4 10.5 5.5 4h13L20 10.5a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-4 .4z"/><path d="M5.5 13.5V20h13v-6.5"/><path d="M9.5 20v-4h5v4"/>');
 // 店名ラベル: 初期表示（ズーム遠）では短縮名、ズームインで正式名。
@@ -204,6 +219,32 @@ function weatherLine(w) {
 }
 const WEATHER_ICON = { clear: Sun, cloudy: Cloud, fog: CloudFog, rain: CloudRain, snow: CloudSnow, thunder: CloudLightning };
 
+// 季節モード: 月で自動切替。粒子は控えめに、色味だけ季節を感じる。
+const SEASONS = {
+  winter: { label: '冬', icon: Snowflake },
+  spring: { label: '春', icon: Flower2 },
+  summer: { label: '夏', icon: Sun },
+  autumn: { label: '秋', icon: Leaf },
+};
+function seasonOf(date = new Date()) {
+  const m = date.getMonth() + 1;
+  return m === 12 || m <= 2 ? 'winter' : m <= 5 ? 'spring' : m <= 8 ? 'summer' : 'autumn';
+}
+// 夜は18時〜5時。手動切替が優先し、再読み込みで自動に戻る。
+const isNightHour = (date = new Date()) => { const h = date.getHours(); return h >= 18 || h < 5; };
+// 粒子の配置は決定的に（再描画で飛ばないように）。
+const SEASON_PARTICLES = Array.from({ length: 24 }, (_, i) => {
+  const rnd = (seed) => { const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+  return {
+    left: rnd(i + 1) * 100,
+    size: 4 + rnd(i + 41) * 7,
+    duration: 10 + rnd(i + 81) * 9,
+    delay: -rnd(i + 121) * 18,
+    sway: 14 + rnd(i + 161) * 34,
+    opacity: 0.35 + rnd(i + 201) * 0.45,
+  };
+});
+
 
 function distanceKm(a, b) {
   const rad = (d) => (d * Math.PI) / 180;
@@ -240,7 +281,19 @@ export default function App() {
   const [listCompact, setListCompact] = useState(false);
   const [sheetExpanded, setSheetExpanded] = useState(false);
   const sheetDragRef = useRef(null);
-  const [night, setNight] = useState(false);
+  const [now, setNow] = useState(() => new Date());
+  const [manualNight, setManualNight] = useState(null); // null=時刻で自動
+  const night = manualNight ?? isNightHour(now);
+  const season = seasonOf(now);
+  const [seasonOn, setSeasonOn] = useState(() => localStorage.getItem('boku-map-season') !== 'off');
+  const [focusId, setFocusId] = useState(null); // リストで見えているカード
+  const [spinId, setSpinId] = useState(null); // 抽選中に光るピン
+  const [decidedId, setDecidedId] = useState(null); // 抽選が決まった瞬間
+  const listRef = useRef(null);
+  const sheetRef = useRef(null);
+  const [reducedMotion, setReducedMotion] = useState(
+    () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
   const [showRoute, setShowRoute] = useState(false);
   const [visited, setVisited] = useState(() => {
     try { return JSON.parse(localStorage.getItem('boku-map-visited') || '[]'); } catch { return []; }
@@ -308,6 +361,23 @@ export default function App() {
   }, [visited]);
 
   useEffect(() => {
+    try { localStorage.setItem('boku-map-season', seasonOn ? 'on' : 'off'); } catch {}
+  }, [seasonOn]);
+
+  // 1分ごとに時刻を見直し、夜モードと季節を自動で切り替える。
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 60000);
+    return () => clearInterval(t);
+  }, []);
+
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const onChange = (e) => setReducedMotion(e.matches);
+    mq.addEventListener?.('change', onChange);
+    return () => mq.removeEventListener?.('change', onChange);
+  }, []);
+
+  useEffect(() => {
     if (!locateMsg) return;
     const t = setTimeout(() => setLocateMsg(''), 4500);
     return () => clearTimeout(t);
@@ -360,12 +430,19 @@ export default function App() {
 
   const toggleNight = () => {
     const next = !night;
-    setNight(next);
+    setManualNight(next);
     play(next ? 'close' : 'chip'); buzz(10);
-    mapRef.current?.setStyle(next
+  };
+
+  // 夜モードに合わせて地図スタイルを切り替える（初回は生成時の指定で足りる）。
+  const prevNightRef = useRef(night);
+  useEffect(() => {
+    if (prevNightRef.current === night) return;
+    prevNightRef.current = night;
+    mapRef.current?.setStyle(night
       ? 'https://tiles.openfreemap.org/styles/dark'
       : 'https://tiles.openfreemap.org/styles/positron');
-  };
+  }, [night]);
 
   useEffect(() => {
     const onKey = (e) => {
@@ -411,7 +488,9 @@ export default function App() {
     if (mapRef.current) return;
     const map = new MapLibreMap({
       container: 'boku-map',
-      style: 'https://tiles.openfreemap.org/styles/positron',
+      style: night
+        ? 'https://tiles.openfreemap.org/styles/dark'
+        : 'https://tiles.openfreemap.org/styles/positron',
       center: selected ? [selected.lng, selected.lat] : KYUSHU_CENTER,
       zoom: selected ? 11 : 6.2,
       attributionControl: { compact: true },
@@ -419,7 +498,12 @@ export default function App() {
     map.addControl(new NavigationControl({ showCompass: false }), 'bottom-right');
     // ズームが遠い間は短縮ラベル＋小さめ、寄ったら正式名ラベルに切り替える。
     const syncZoomClass = () => {
-      document.getElementById('boku-map')?.classList.toggle('boku-zoom-far', map.getZoom() < 6.9);
+      const el = document.getElementById('boku-map');
+      if (!el) return;
+      const z = map.getZoom();
+      el.classList.toggle('boku-zoom-far', z < 6.9);
+      // ズームでピンが少しずつ育つ
+      el.style.setProperty('--pin-scale', String(Math.min(1.3, Math.max(0.88, 0.9 + (z - 6.9) * 0.075))));
     };
     map.on('zoom', syncZoomClass);
     syncZoomClass();
@@ -442,10 +526,13 @@ export default function App() {
     markersRef.current = {};
     places.forEach((place, idx) => {
       const el = document.createElement('button');
-      el.className = `boku-pin${place.id === selectedId ? ' active' : ''}`;
+      el.className = `boku-pin${place.id === selectedId ? ' active' : ''}${(place.slots || []).includes('night') ? ' boku-pin-night-open' : ''}`;
       const label = PIN_LABELS[place.id] || { short: place.name, pos: 'b' };
       el.innerHTML = `<span class="boku-pin-shadow"></span><span class="boku-pin-dot">${CATEGORY_ICONS[place.category] || FALLBACK_ICON}</span><span class="boku-pin-label pos-${label.pos}"><span class="label-short">${label.short}</span><span class="label-full">${place.name}</span></span>`;
       el.style.animationDelay = `${Math.min(idx, 10) * 45}ms`;
+      const cv = catVars(place.category);
+      el.style.setProperty('--cat-ink', cv['--cat-ink']);
+      el.style.setProperty('--cat-soft', cv['--cat-soft']);
       el.setAttribute('aria-label', place.name);
       el.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -475,6 +562,30 @@ export default function App() {
     }
   }, [places, selectedId, myPos]);
 
+  // リストで一番見えているカードのピンを強調する。
+  useEffect(() => {
+    const root = listRef.current;
+    if (!root || !started) return;
+    const ratios = new Map();
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((en) => ratios.set(en.target.dataset.placeCard, en.intersectionRatio));
+      let best = null; let bestRatio = 0.55;
+      ratios.forEach((r, id) => { if (r > bestRatio) { bestRatio = r; best = id; } });
+      setFocusId(best);
+    }, { root, threshold: [0, 0.55, 0.75, 1] });
+    root.querySelectorAll('[data-place-card]').forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [places, started]);
+
+  useEffect(() => {
+    Object.entries(markersRef.current).forEach(([id, marker]) => {
+      const el = marker.getElement?.();
+      if (!el) return;
+      el.classList.toggle('boku-pin-focus', id === focusId && id !== selectedId && !shuffling);
+      el.classList.toggle('boku-pin-spin-glow', id === spinId);
+    });
+  }, [focusId, spinId, selectedId, shuffling, places, myPos]);
+
   const focusPlace = (place, silent = false) => {
 if (!silent) { play('place', PLACES.indexOf(place)); buzz(12); }
 setSelectedId(place.id);
@@ -498,21 +609,34 @@ let r = Math.random() * weights.reduce((a, b) => a + b, 0);
 let final = pool[pool.length - 1];
 for (let i = 0; i < pool.length; i++) { r -= weights[i]; if (r <= 0) { final = pool[i]; break; } }
 setShuffling(true);
-mapRef.current?.easeTo({ bearing: (mapRef.current?.getBearing() || 0) + 160, duration: 1400 });
+setDecidedId(null);
+setSelectedId(null);
+play('whoosh'); buzz(10);
+mapRef.current?.easeTo({ bearing: (mapRef.current?.getBearing() || 0) + 160, pitch: 30, duration: 1500, essential: true });
 let step = 0;
-const total = 12;
+const total = 14;
+let lastId = null;
 const spin = () => {
 step += 1;
 if (step < total) {
 play('tick');
-setSelectedId(pool[Math.floor(Math.random() * pool.length)].id);
-setTimeout(spin, 55 + step * step * 2.2);
+let cand = pool[Math.floor(Math.random() * pool.length)];
+if (pool.length > 1 && cand.id === lastId) cand = pool[(pool.indexOf(cand) + 1) % pool.length];
+lastId = cand.id;
+setSpinId(cand.id);
+setTimeout(spin, 60 + step * step * 2.4);
 } else {
-setShuffling(false);
+setSpinId(final.id);
+setDecidedId(final.id);
 play('fanfare');
 buzz([15, 50, 15, 50, 30]);
 confetti(window.innerWidth / 2, window.innerHeight * 0.42, 42);
+setTimeout(() => {
+setShuffling(false);
+setSpinId(null);
+setDecidedId(null);
 focusPlace(final, true);
+}, 950);
 }
 };
 spin();
@@ -590,12 +714,31 @@ focusRef.current = focusPlace;
 const chip = (active) =>
 `shrink-0 rounded-full font-bold transition-all duration-300 ${listCompact ? 'px-2.5 py-0.5 text-xs' : 'px-3.5 py-1.5 text-sm'} ${
 active
-? 'bg-[#0a0a0a] text-white'
-: 'border border-neutral-300 bg-white text-neutral-500'
+? 'boku-chip-active bg-[#0a0a0a] text-white'
+: 'boku-chip border border-neutral-300 bg-white text-neutral-500'
 }`;
 
 return (
-<div className={`flex h-full flex-col text-[#0a0a0a] ${night ? 'bg-neutral-950' : 'bg-[#fafafa]'}`}>
+<div className={`relative flex h-full flex-col text-[#0a0a0a] season-${season} ${night ? 'boku-night bg-neutral-950 text-neutral-100' : 'bg-[#fafafa]'}`}>
+{seasonOn && !reducedMotion && (
+<div className={`boku-season-layer boku-season-${season}`} aria-hidden="true">
+{SEASON_PARTICLES.map((pt, i) => (
+<span
+key={i}
+className="boku-particle"
+style={{
+left: `${pt.left}%`,
+width: `${pt.size}px`,
+height: `${pt.size}px`,
+opacity: pt.opacity,
+animationDuration: `${pt.duration}s`,
+animationDelay: `${pt.delay}s`,
+'--sway': `${pt.sway}px`,
+}}
+/>
+))}
+</div>
+)}
 {!started && (
 <button
 onClick={(e) => { setStarted(true); play('fanfare'); buzz([12, 40, 12]); confetti(e.clientX, e.clientY, 36); }}
@@ -632,6 +775,8 @@ aria-label="BOKU MAP"
 <button
 onClick={toggleNight}
 aria-label={night ? '昼の地図にする' : '夜の地図にする'}
+aria-pressed={night}
+title={manualNight == null ? '夜モード（18時〜5時に自動）' : '夜モード（手動）'}
 className="inline-flex items-center rounded-full border border-white/40 p-2"
 >
 {night ? <Sun size={14} /> : <Moon size={14} />}
@@ -660,10 +805,10 @@ className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-f
 </div>
 </header>
 
-<div className={`px-4 transition-all duration-300 ease-out sm:px-5 ${listCompact ? 'pt-1.5 pb-1.5' : 'pt-3 pb-3'}`}>
+<div className={`boku-controls px-4 transition-all duration-300 ease-out sm:px-5 ${listCompact ? 'pt-1.5 pb-1.5' : 'pt-3 pb-3'}`}>
 <p className={`overflow-hidden text-sm text-neutral-500 transition-all duration-300 ${listCompact ? 'max-h-0 opacity-0' : 'max-h-10 opacity-100'}`}>
 {weather ? (
-<span className="font-bold text-neutral-600">
+<span className="boku-weather-line font-bold text-neutral-600">
 {(() => { const Icon = WEATHER_ICON[weather.kind] || CloudSun; return <Icon size={14} className="mr-1 inline -translate-y-px" />; })()}
 {weatherLine(weather)}
 </span>
@@ -683,20 +828,30 @@ BETA版につき掲載店は架空です。{PLACES.length}件掲載中。
 <span className="whitespace-nowrap text-[11px] font-bold text-neutral-400">
 {visited.length >= PLACES.length ? '全店制覇！' : `スタンプ ${visited.length}/${PLACES.length}`}
 </span>
+{(() => { const SeasonIcon = SEASONS[season].icon; return (
+<button
+onClick={() => { play('chip'); buzz(8); setSeasonOn((v) => !v); }}
+aria-pressed={seasonOn}
+title="季節の演出のON/OFF"
+className={`ml-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold ${seasonOn ? 'boku-chip-active bg-[#0a0a0a] text-white' : 'boku-chip border border-neutral-300 bg-white text-neutral-500'}`}
+>
+<SeasonIcon size={13} /> {SEASONS[season].label}の演出 {seasonOn ? 'ON' : 'OFF'}
+</button>
+); })()}
 <button
 onClick={() => { play('chip'); setShowRoute((v) => !v); }}
-className={`ml-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold ${showRoute ? 'bg-[#0a0a0a] text-white' : 'border border-neutral-300 bg-white text-neutral-500'}`}
+className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-bold ${showRoute ? 'boku-chip-active bg-[#0a0a0a] text-white' : 'boku-chip border border-neutral-300 bg-white text-neutral-500'}`}
 >
 <Route size={13} /> 保存ルート
 </button>
 </div>
 <div className={`flex gap-2 transition-all duration-300 ${listCompact ? 'mt-0' : 'mt-3'}`}>
-<label className={`flex min-w-0 flex-1 items-center gap-2 rounded-full border border-neutral-300 bg-white px-3.5 transition-all duration-300 ${listCompact ? 'py-1' : 'py-2'}`}>
+<label className={`boku-search flex min-w-0 flex-1 items-center gap-2 rounded-full border border-neutral-300 bg-white px-3.5 transition-all duration-300 ${listCompact ? 'py-1' : 'py-2'}`}>
 <Search size={15} className="shrink-0 text-neutral-400" />
 <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="店名・人・市で探す" className="w-full min-w-0 bg-transparent text-sm outline-none" />
 {query && <button onClick={() => setQuery('')} aria-label="検索をクリア"><X size={15} className="text-neutral-400" /></button>}
 </label>
-<button onClick={shuffle} disabled={shuffling} className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#0a0a0a] px-3.5 text-sm font-bold transition-all duration-300 ${listCompact ? 'py-1' : 'py-2'} ${shuffling ? 'bg-[#0a0a0a] text-white' : ''}`}>
+<button onClick={shuffle} disabled={shuffling} className={`boku-shuffle inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#0a0a0a] px-3.5 text-sm font-bold transition-all duration-300 ${listCompact ? 'py-1' : 'py-2'} ${shuffling ? 'boku-chip-active bg-[#0a0a0a] text-white' : ''}`}>
 <Shuffle size={15} className={shuffling ? 'animate-spin' : ''} /> {shuffling ? '選んでる…' : SLOT_LABEL[timeSlot()]}
 </button>
 </div>
@@ -732,7 +887,7 @@ onClick={locate}
 aria-pressed={nearSort}
 disabled={locating}
 title={nearSort ? '通常順に戻す' : '現在地から近い順に並べる'}
-className={`ml-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full font-bold transition-all duration-300 ${listCompact ? 'px-2.5 py-0.5 text-xs' : 'px-3.5 py-1.5 text-sm'} ${nearSort ? 'bg-[#0a0a0a] text-white' : 'bg-neutral-200 text-[#0a0a0a]'} ${locating ? 'opacity-60' : ''}`}
+className={`ml-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full font-bold transition-all duration-300 ${listCompact ? 'px-2.5 py-0.5 text-xs' : 'px-3.5 py-1.5 text-sm'} ${nearSort ? 'boku-chip-active bg-[#0a0a0a] text-white' : 'boku-chip bg-neutral-200 text-[#0a0a0a]'} ${locating ? 'opacity-60' : ''}`}
 >
 <LocateFixed size={15} className={locating ? 'animate-pulse' : ''} /> {locating ? '取得中…' : nearSort ? '近い順 ✓' : '現在地から近い順'}
 </button>
@@ -746,23 +901,49 @@ className={`ml-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap 
 
 <div className="relative h-[34dvh] shrink-0 sm:h-[42dvh]">
 <div id="boku-map" className="h-full w-full" />
-{selected && (
+{seasonOn && <div className={`boku-season-tint boku-tint-${season}`} aria-hidden="true" />}
+{(shuffling || decidedId) && (() => {
+const cand = PLACES.find((p) => p.id === (decidedId || spinId));
+if (!cand) return null;
+return (
+<div className="boku-shuffle-overlay" aria-live="polite">
+<div key={`${cand.id}-${decidedId ? 'decided' : 'spin'}`} className={`boku-shuffle-card ${decidedId ? 'decided' : ''}`}>
+<p className="boku-shuffle-meta">{decidedId ? '決まった！' : SLOT_LABEL[timeSlot()] + ' を選んでる…'}</p>
+<p className="boku-shuffle-name">{cand.name}</p>
+<p className="boku-shuffle-meta">{cand.prefecture}・{cand.city} / {cand.category}</p>
+</div>
+</div>
+);
+})()}
+{selected && !shuffling && (
 <div
 key={selected.id}
+ref={sheetRef}
 onTouchStart={(e) => { e.currentTarget.dataset.swipeX = e.touches[0].clientX; e.currentTarget.dataset.swipeY = e.touches[0].clientY; }}
+onTouchMove={(e) => {
+const dx = e.touches[0].clientX - Number(e.currentTarget.dataset.swipeX || 0);
+const dy = e.touches[0].clientY - Number(e.currentTarget.dataset.swipeY || 0);
+if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 8) {
+e.currentTarget.style.transition = 'none';
+e.currentTarget.style.transform = `translateX(${dx * 0.32}px)`;
+}
+}}
 onTouchEnd={(e) => {
 const dx = e.changedTouches[0].clientX - Number(e.currentTarget.dataset.swipeX || 0);
 const dy = e.changedTouches[0].clientY - Number(e.currentTarget.dataset.swipeY || 0);
+e.currentTarget.style.transition = 'transform .28s cubic-bezier(.22,1.2,.36,1)';
+e.currentTarget.style.transform = '';
 if (Math.abs(dx) < 55 || Math.abs(dx) < Math.abs(dy)) return;
 const list = places.length ? places : PLACES;
 const i = list.findIndex((p) => p.id === selected.id);
+play('chip'); buzz(10);
 focusPlace(list[(i + (dx < 0 ? 1 : -1) + list.length) % list.length]);
 }}
 className="boku-sheet fixed inset-x-0 bottom-0 z-[950] sm:right-5 sm:bottom-5 sm:left-auto sm:w-96"
 role="dialog"
 aria-label={`${selected.name}の詳細`}
 >
-<div className={`overflow-y-auto rounded-t-3xl bg-white px-4 pt-1.5 shadow-[0_-8px_36px_rgba(10,10,10,0.28)] ring-1 ring-neutral-200 transition-[max-height] duration-300 ease-out sm:rounded-3xl ${sheetExpanded ? 'max-h-[64dvh]' : 'max-h-[248px]'}`} style={{ paddingBottom: 'max(0.9rem, env(safe-area-inset-bottom))' }}>
+<div className={`boku-sheet-inner overflow-y-auto rounded-t-3xl bg-white px-4 pt-1.5 shadow-[0_-8px_36px_rgba(10,10,10,0.28)] ring-1 ring-neutral-200 transition-[max-height] duration-300 ease-out sm:rounded-3xl ${sheetExpanded ? 'max-h-[64dvh]' : 'max-h-[248px]'}`} style={{ paddingBottom: 'max(0.9rem, env(safe-area-inset-bottom))' }}>
 <button
 type="button"
 aria-label={sheetExpanded ? '詳細をたたむ' : '詳細を広げる'}
@@ -823,14 +1004,14 @@ aria-label="詳細を閉じる"
 href={`https://www.instagram.com/${selected.instagram}/`}
 target="_blank"
 rel="noreferrer"
-className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#0a0a0a] px-3.5 py-2 text-xs font-bold whitespace-nowrap text-white"
+className="boku-chip-active inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#0a0a0a] px-3.5 py-2 text-xs font-bold whitespace-nowrap text-white"
 >
 <Instagram size={14} /> @{selected.instagram} →
 </a>
 )}
 <button
 onClick={(e) => toggleSave(selected.id, e)}
-className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold whitespace-nowrap ${saved.includes(selected.id) ? 'bg-[#0a0a0a] text-white' : 'border border-neutral-300'}`}
+className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold whitespace-nowrap ${saved.includes(selected.id) ? 'boku-chip-active bg-[#0a0a0a] text-white' : 'border border-neutral-300'}`}
 >
 <Bookmark size={14} /> {saved.includes(selected.id) ? '保存済み' : '保存'}
 </button>
@@ -844,7 +1025,7 @@ className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-
 </a>
 <button
 onClick={(e) => toggleVisited(selected, e)}
-className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold whitespace-nowrap ${visited.includes(selected.id) ? 'bg-[#0a0a0a] text-white' : 'border border-dashed border-neutral-400'}`}
+className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold whitespace-nowrap ${visited.includes(selected.id) ? 'boku-chip-active bg-[#0a0a0a] text-white' : 'border border-dashed border-neutral-400'}`}
 >
 <Stamp size={14} /> {visited.includes(selected.id) ? '行った！' : '行ったら押す'}
 </button>
@@ -854,14 +1035,23 @@ className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-
 >
 <Share2 size={14} /> シェア
 </button>
+<button
+onClick={shuffle}
+className="boku-chip-active inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#0a0a0a] px-3.5 py-2 text-xs font-bold whitespace-nowrap text-white"
+>
+<Shuffle size={14} /> もう一軒引く
+</button>
 </div>
+{sheetExpanded && (
+<p className="mt-2 text-center text-[11px] font-bold text-neutral-400">左右スワイプで前後の店へ</p>
+)}
 </div>
 </div>
 </div>
 )}
 </div>
 
-<section onScroll={(e) => { const y = e.currentTarget.scrollTop; setListCompact((v) => (y > 28 ? true : y < 6 ? false : v)); }} className={`min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain bg-neutral-100 px-3 pt-2 [-webkit-overflow-scrolling:touch] sm:px-5 sm:pt-3 ${selected ? 'pb-[264px] sm:pb-28' : 'pb-28'}`}>
+<section ref={listRef} onScroll={(e) => { const y = e.currentTarget.scrollTop; setListCompact((v) => (y > 28 ? true : y < 6 ? false : v)); }} className={`boku-list min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain bg-neutral-100 px-3 pt-2 [-webkit-overflow-scrolling:touch] sm:px-5 sm:pt-3 ${selected ? 'pb-[264px] sm:pb-28' : 'pb-28'}`}>
 <div className="sticky top-0 z-10 -mx-3 flex items-baseline gap-2 bg-neutral-100/95 px-3 py-2 backdrop-blur sm:-mx-5 sm:px-5">
 <h2 className="text-sm font-extrabold tracking-tight">お店リスト</h2>
 <span className="text-xs font-bold text-neutral-400">{places.length}件{nearSort ? '・近い順' : ''}</span>
@@ -881,7 +1071,8 @@ return (
 data-place-card={place.id}
 onClick={() => focusPlace(place)}
 aria-pressed={active}
-className={`flex min-h-[80px] w-full items-center gap-3.5 rounded-2xl border p-3.5 text-left shadow-sm transition sm:min-h-[88px] sm:p-4 ${
+style={catVars(place.category)}
+className={`flex min-h-[88px] w-full items-center gap-3.5 rounded-2xl border p-3.5 text-left shadow-sm transition sm:min-h-[96px] sm:p-4 ${
 active
 ? 'border-[#0a0a0a] bg-[#0a0a0a] text-white shadow-md'
 : 'border-neutral-200 bg-white text-[#0a0a0a] active:bg-neutral-50'
@@ -889,26 +1080,29 @@ active
 >
 <span
 aria-hidden="true"
-className={`boku-list-icon flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-[2.5px] ${
-active ? 'border-white bg-white text-[#0a0a0a]' : 'border-[#0a0a0a] bg-white text-[#0a0a0a]'
-}`}
+className="boku-photo-frame"
 dangerouslySetInnerHTML={{ __html: CATEGORY_ICONS[place.category] || FALLBACK_ICON }}
 />
 <span className="min-w-0 flex-1">
-<span className="block truncate text-base font-extrabold tracking-tight">
+<span className="block truncate text-[17px] leading-snug font-extrabold tracking-tight">
 {place.name}
 </span>
-<span className={`mt-0.5 block truncate text-xs font-bold ${active ? 'text-neutral-300' : 'text-neutral-500'}`}>
+<span className={`boku-card-meta mt-0.5 block truncate text-[11px] font-bold tracking-wide ${active ? 'text-neutral-300' : 'text-neutral-500'}`}>
 {place.prefecture}・{place.city}
 {place.person? ` / ${place.person}`: ''} / {place.category}
 </span>
 {place.quote && (
-<span className={`mt-1 block truncate text-[13px] font-bold ${active ? 'text-neutral-200' : 'text-neutral-600'}`}>
+<span className={`boku-card-quote mt-1 block truncate text-[13px] leading-snug font-bold ${active ? 'text-neutral-200' : 'text-neutral-600'}`}>
 「{place.quote}」
 </span>
 )}
 </span>
 <span className="flex shrink-0 flex-col items-end gap-1.5">
+{night && (place.slots || []).includes('night') && (
+<span className={`boku-night-badge rounded-full border px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap ${active ? 'border-amber-300/70 text-amber-200' : 'border-amber-300 bg-amber-50 text-amber-700'}`}>
+夜も開いてる
+</span>
+)}
 {weatherBadge(place, weather) && (
 <span className={`rounded-full border px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap ${active ? 'border-white/60 text-white' : 'border-neutral-300 text-neutral-500'}`}>
 {weatherBadge(place, weather)}
@@ -932,7 +1126,7 @@ dangerouslySetInnerHTML={{ __html: CATEGORY_ICONS[place.category] || FALLBACK_IC
 )}
 <button
 onClick={() => { play('pop'); buzz(10); setShowRequest(true); }}
-className="mt-4 flex w-full flex-col items-center justify-center gap-0.5 rounded-3xl bg-[#0a0a0a] px-5 py-5 text-white shadow-md"
+className="boku-request-card mt-4 flex w-full flex-col items-center justify-center gap-0.5 rounded-3xl bg-[#0a0a0a] px-5 py-5 text-white shadow-md"
 >
 <span className="inline-flex items-center gap-2 text-base font-extrabold tracking-tight">
 <Plus size={18} /> お店をリクエスト

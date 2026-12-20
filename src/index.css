@@ -242,3 +242,295 @@ button, input, select, textarea { font-family: inherit; font-weight: inherit; }
 .boku-sheet { animation: boku-sheet-in .38s cubic-bezier(.22,1.15,.36,1) both; }
 @keyframes boku-sheet-in { 0% { transform: translateY(56px); opacity: 0; } 100% { transform: translateY(0); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .boku-sheet { animation: none; } }
+
+/* --- 2026-12-21 season mode + night mode + UI polish --- */
+
+/* Seasonal base tint (monotone stays the base; only a whisper of colour) */
+.season-winter { background: linear-gradient(180deg, #f2f7fb 0%, #fafafa 42%); }
+.season-spring { background: linear-gradient(180deg, #fff6f7 0%, #fafafa 42%); }
+.season-summer { background: linear-gradient(180deg, #effafc 0%, #fafafa 42%); }
+.season-autumn { background: linear-gradient(180deg, #fff7ec 0%, #fafafa 42%); }
+.season-winter .boku-weather-line { color: #3d5a73; }
+.season-spring .boku-weather-line { color: #9a5560; }
+.season-summer .boku-weather-line { color: #1f6b7a; }
+.season-autumn .boku-weather-line { color: #8a5a24; }
+
+/* Falling particles: snow / petals / sea light / leaves */
+.boku-season-layer {
+  position: fixed; inset: 0; z-index: 850;
+  overflow: hidden; pointer-events: none;
+}
+.boku-particle {
+  position: absolute; top: -4vh; display: block;
+  animation-name: boku-season-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+@keyframes boku-season-fall {
+  0% { transform: translate3d(0, -4vh, 0) rotate(0deg); }
+  25% { transform: translate3d(var(--sway, 24px), 27vh, 0) rotate(95deg); }
+  50% { transform: translate3d(calc(var(--sway, 24px) * -0.6), 55vh, 0) rotate(190deg); }
+  75% { transform: translate3d(var(--sway, 24px), 82vh, 0) rotate(285deg); }
+  100% { transform: translate3d(0, 108vh, 0) rotate(360deg); }
+}
+.boku-season-winter .boku-particle {
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ffffff, #cfe2f2);
+  box-shadow: 0 0 6px rgba(170, 205, 235, .8);
+}
+.boku-season-spring .boku-particle {
+  border-radius: 90% 4px 90% 4px;
+  background: linear-gradient(135deg, #ffd9e2, #f7a8bc);
+}
+.boku-season-summer .boku-particle {
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, rgba(255,255,255,.95), rgba(125,211,252,.55));
+  box-shadow: 0 0 10px rgba(56, 189, 248, .45);
+}
+.boku-season-autumn .boku-particle {
+  border-radius: 90% 4px 90% 4px;
+  background: linear-gradient(135deg, #e8b06a, #c97b3d);
+}
+.boku-night .boku-season-layer { opacity: .75; }
+
+/* Seasonal light over the map */
+.boku-season-tint {
+  position: absolute; inset: 0; z-index: 5; pointer-events: none;
+  transition: opacity .6s ease;
+}
+.boku-tint-winter { background: linear-gradient(180deg, rgba(147,197,253,.16), rgba(147,197,253,0) 55%); }
+.boku-tint-spring { background: linear-gradient(180deg, rgba(249,168,212,.15), rgba(249,168,212,0) 55%); }
+.boku-tint-summer { background: linear-gradient(180deg, rgba(56,189,248,.16), rgba(45,212,191,.05) 70%); }
+.boku-tint-autumn { background: linear-gradient(180deg, rgba(245,158,11,.15), rgba(245,158,11,0) 55%); }
+.boku-night .boku-season-tint { opacity: .45; }
+
+/* Category colour: a thin ring + tinted icon on pins, soft surface on cards */
+.boku-pin-dot {
+  color: var(--cat-ink, #0a0a0a);
+  border-color: var(--cat-ink, #0a0a0a);
+  background: color-mix(in srgb, var(--cat-soft, #ffffff) 55%, #ffffff);
+}
+.boku-pin.active .boku-pin-dot { background: #0a0a0a; color: #fff; border-color: #fff; }
+.boku-photo-frame {
+  position: relative; overflow: hidden; flex: none;
+  width: 64px; height: 64px; border-radius: 18px;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--cat-ink, #0a0a0a);
+  background:
+    radial-gradient(circle at 78% 18%, rgba(255,255,255,.75) 0 10px, transparent 11px),
+    radial-gradient(rgba(10,10,10,.07) 1px, transparent 1.4px),
+    linear-gradient(150deg, var(--cat-soft, #f5f5f5), #ffffff 130%);
+  background-size: auto, 9px 9px, auto;
+  border: 1px solid color-mix(in srgb, var(--cat-ink, #0a0a0a) 26%, #ffffff);
+}
+.boku-photo-frame svg { width: 30px; height: 30px; display: block; }
+.boku-photo-frame::after {
+  content: ""; position: absolute; inset: auto 8px 7px 8px; height: 3px;
+  border-radius: 9999px; background: var(--cat-ink, #0a0a0a); opacity: .28;
+}
+@media (min-width: 640px) { .boku-photo-frame { width: 72px; height: 72px; } }
+
+/* Pins grow gently as the map zooms in (scale set from JS) */
+.boku-pin-dot {
+  inset: auto; left: 50%; top: 50%;
+  width: calc(36px * var(--pin-scale, 1));
+  height: calc(36px * var(--pin-scale, 1));
+  margin-left: calc(-18px * var(--pin-scale, 1));
+  margin-top: calc(-18px * var(--pin-scale, 1));
+  transition: width .25s ease, height .25s ease, margin .25s ease, background .15s ease;
+}
+.boku-pin-label.pos-t  { transform: translate(-50%, calc(-50% - 14px - 18px * var(--pin-scale, 1))); }
+.boku-pin-label.pos-b  { transform: translate(-50%, calc(-50% + 14px + 18px * var(--pin-scale, 1))); }
+.boku-pin-label.pos-l  { transform: translate(calc(-100% - 5px - 18px * var(--pin-scale, 1)), -50%); }
+.boku-pin-label.pos-r  { transform: translate(calc(5px + 18px * var(--pin-scale, 1)), -50%); }
+.boku-pin:hover .boku-pin-label.pos-t { transform: translate(-50%, calc(-50% - 14px - 18px * var(--pin-scale, 1))); }
+.boku-pin:hover .boku-pin-label.pos-b { transform: translate(-50%, calc(-50% + 14px + 18px * var(--pin-scale, 1))); }
+.boku-pin:hover .boku-pin-label.pos-l { transform: translate(calc(-100% - 5px - 18px * var(--pin-scale, 1)), -50%); }
+.boku-pin:hover .boku-pin-label.pos-r { transform: translate(calc(5px + 18px * var(--pin-scale, 1)), -50%); }
+
+/* List-scroll focus + shuffle glow on pins */
+.boku-pin-focus { z-index: 6; }
+.boku-pin-focus .boku-pin-dot {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cat-ink, #0a0a0a) 45%, transparent), 0 6px 16px rgba(10,10,10,.35);
+}
+.boku-pin-focus .boku-pin-label { background: #0a0a0a; color: #fff; }
+.boku-pin-spin-glow { z-index: 7; }
+.boku-pin-spin-glow .boku-pin-dot {
+  background: #0a0a0a; color: #fff;
+  box-shadow: 0 0 0 4px rgba(10,10,10,.22), 0 0 22px 6px rgba(255, 214, 140, .75);
+}
+.boku-pin-spin-glow .boku-pin-label { background: #0a0a0a; color: #fff; }
+
+/* Shuffle overlay: candidate card flips over the map */
+.boku-shuffle-overlay {
+  position: absolute; inset: 0; z-index: 60;
+  display: flex; align-items: center; justify-content: center;
+  pointer-events: none; padding: 16px;
+}
+.boku-shuffle-card {
+  max-width: 86%; text-align: center;
+  background: rgba(255,255,255,.94); color: #0a0a0a;
+  border: 2px solid #0a0a0a; border-radius: 22px;
+  padding: 14px 22px 12px;
+  box-shadow: 0 16px 40px rgba(10,10,10,.35);
+  animation: boku-flip-in .28s cubic-bezier(.22,1.3,.36,1) both;
+}
+.boku-shuffle-card .boku-shuffle-name { font-size: 20px; font-weight: 800; letter-spacing: -.01em; line-height: 1.25; }
+.boku-shuffle-card .boku-shuffle-meta { margin-top: 2px; font-size: 11px; font-weight: 800; color: #737373; letter-spacing: .08em; }
+.boku-shuffle-card.decided {
+  background: #0a0a0a; color: #fff;
+  animation: boku-decided .55s cubic-bezier(.22,1.45,.36,1) both;
+}
+.boku-shuffle-card.decided .boku-shuffle-meta { color: #ffd68c; }
+@keyframes boku-flip-in {
+  0% { transform: perspective(600px) rotateX(72deg) translateY(10px) scale(.94); opacity: 0; }
+  100% { transform: perspective(600px) rotateX(0) translateY(0) scale(1); opacity: 1; }
+}
+@keyframes boku-decided {
+  0% { transform: scale(.9); } 55% { transform: scale(1.07); } 100% { transform: scale(1); }
+}
+
+/* Splash: logo walks in, then settles */
+.boku-splash-logo { animation: boku-walk-in 1s cubic-bezier(.22,1,.36,1) both; }
+@keyframes boku-walk-in {
+  0% { transform: translateX(-72px) translateY(0) rotate(-4deg); opacity: 0; }
+  18% { opacity: 1; }
+  32% { transform: translateX(-44px) translateY(-7px) rotate(3deg); }
+  52% { transform: translateX(-24px) translateY(0) rotate(-3deg); }
+  72% { transform: translateX(-9px) translateY(-5px) rotate(2deg); }
+  100% { transform: translateX(0) translateY(0) rotate(0); opacity: 1; }
+}
+
+/* Sheet rises like it grows out of the map; swipe transform stays free */
+.boku-sheet { animation: boku-sheet-in .42s cubic-bezier(.22,1.18,.36,1) backwards; transform-origin: 50% 100%; }
+@keyframes boku-sheet-in {
+  0% { transform: translateY(72px) scale(.965); opacity: 0; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+/* Press feel: small, quick, everywhere */
+button { transition: transform .13s cubic-bezier(.22,1,.36,1), background .15s ease, color .15s ease, border-color .15s ease; }
+button:active { transform: scale(.965); }
+.boku-pin:active { transform: none; }
+
+/* ---------- Night mode: whole UI darkens, text stays readable ---------- */
+.boku-night { background: #0a0a0a; }
+.boku-night .boku-controls { color: #e5e5e5; }
+.boku-night .boku-controls .text-neutral-500 { color: #a3a3a3; }
+.boku-night .boku-controls .text-neutral-400 { color: #8a8a8a; }
+.boku-night .boku-weather-line { color: #d6e4f0; }
+.boku-night .boku-chip {
+  background: #1c1c1e; color: #d4d4d4; border-color: #3f3f46;
+}
+.boku-night .boku-chip-active { background: #fafafa; color: #0a0a0a; }
+.boku-night .boku-search {
+  background: #1c1c1e; border-color: #3f3f46; color: #fafafa;
+}
+.boku-night .boku-search input { color: #fafafa; }
+.boku-night .boku-search input::placeholder { color: #8a8a8a; }
+.boku-night .boku-shuffle { border-color: #fafafa; color: #fafafa; }
+.boku-night .boku-shuffle.boku-chip-active { background: #fafafa; color: #0a0a0a; }
+.boku-night .boku-list { background: #101012; }
+.boku-night .boku-list > div:first-child { background: rgba(16,16,18,.95); color: #fafafa; }
+.boku-night .boku-list .text-neutral-400 { color: #8a8a8a; }
+.boku-night .boku-list li > button {
+  background: #1c1c1e; color: #fafafa; border-color: #2e2e33;
+}
+.boku-night .boku-list li > button[aria-pressed="true"] {
+  background: #fafafa; color: #0a0a0a; border-color: #fafafa;
+}
+.boku-night .boku-list li > button > span:not(.boku-photo-frame),
+.boku-night .boku-list li > button > span:not(.boku-photo-frame) span { color: inherit; }
+.boku-night .boku-list li > button[aria-pressed="false"] .boku-card-meta { color: #a3a3a3; }
+.boku-night .boku-list li > button[aria-pressed="false"] .boku-card-quote { color: #d4d4d4; }
+.boku-night .boku-request-card { background: #fafafa; color: #0a0a0a; }
+.boku-night .boku-request-card .text-neutral-300 { color: #525252; }
+.boku-night .boku-request-fab { background: #fafafa; color: #0a0a0a; }
+.boku-night .boku-request-fab > span:first-child { background: #0a0a0a; color: #fff; }
+.boku-night .boku-request-fab .text-neutral-300 { color: #525252; }
+
+/* Sheet + modal at night */
+.boku-night .boku-sheet-inner {
+  background: #1c1c1e; color: #fafafa;
+  box-shadow: 0 -8px 36px rgba(0,0,0,.65);
+  --tw-ring-color: #3f3f46;
+}
+.boku-night .boku-sheet-inner .text-neutral-500 { color: #b5b5b5; }
+.boku-night .boku-sheet-inner .text-neutral-600 { color: #d4d4d4; }
+.boku-night .boku-sheet-inner .text-neutral-400 { color: #8a8a8a; }
+.boku-night .boku-sheet-inner .bg-neutral-100 { background: #2c2c30; color: #e5e5e5; }
+.boku-night .boku-sheet-inner .border-neutral-300,
+.boku-night .boku-sheet-inner .border-neutral-400 { border-color: #4b4b52; }
+.boku-night .boku-sheet-inner .border-l-2 { border-color: #fafafa; }
+.boku-night .boku-sheet-inner .boku-stamp { border-color: #fafafa; color: #fafafa; }
+.boku-night .boku-modal { background: #1c1c1e; color: #fafafa; }
+.boku-night .boku-modal .text-neutral-500 { color: #b5b5b5; }
+.boku-night .boku-modal .text-neutral-400 { color: #8a8a8a; }
+.boku-night .boku-modal input,
+.boku-night .boku-modal select,
+.boku-night .boku-modal textarea {
+  background: #26262a; border-color: #4b4b52; color: #fafafa;
+}
+.boku-night .boku-modal .bg-neutral-100 { background: #26262a; }
+.boku-night .boku-modal .text-neutral-700 { color: #e5e5e5; }
+
+/* Map chrome at night */
+.boku-night .maplibregl-ctrl-group { background: #1c1c1e; }
+.boku-night .maplibregl-ctrl-group button + button { border-top-color: #3f3f46; }
+.boku-night .maplibregl-ctrl button .maplibregl-ctrl-icon { filter: invert(1); }
+.boku-night .maplibregl-ctrl-attrib {
+  background: rgba(10,10,10,.72); color: #b5b5b5;
+}
+.boku-night .maplibregl-ctrl-attrib a { color: #d4d4d4; }
+
+/* Night pins: open-at-night shops glow warm; others rest dimmer */
+.boku-night .boku-pin:not(.boku-pin-night-open) .boku-pin-dot { opacity: .8; }
+.boku-night .boku-pin:not(.boku-pin-night-open) .boku-pin-label {
+  background: #26262a; color: #e5e5e5; border-color: #4b4b52;
+}
+.boku-night .boku-pin-night-open .boku-pin-dot {
+  background: #fff7e6; border-color: #e8a94e; color: #7a4d12;
+  box-shadow: 0 0 0 3px rgba(255,214,140,.35), 0 0 20px 7px rgba(255,190,90,.55);
+}
+.boku-night .boku-pin-night-open .boku-pin-dot::after {
+  content: ""; position: absolute; inset: -7px; border-radius: 9999px;
+  border: 2px solid rgba(255, 205, 120, .8);
+  animation: boku-night-glow 2.4s ease-out infinite;
+  pointer-events: none;
+}
+@keyframes boku-night-glow {
+  0% { transform: scale(.72); opacity: .9; }
+  100% { transform: scale(1.35); opacity: 0; }
+}
+.boku-night .boku-pin-night-open .boku-pin-label {
+  background: #fff7e6; color: #5c3d10; border-color: #e8a94e;
+}
+.boku-night .boku-pin.active .boku-pin-dot {
+  background: #fafafa; color: #0a0a0a; border-color: #0a0a0a; opacity: 1;
+}
+.boku-night .boku-pin.active .boku-pin-label { background: #fafafa; color: #0a0a0a; border-color: #fafafa; }
+.boku-night .boku-pin-focus .boku-pin-label { background: #fafafa; color: #0a0a0a; }
+.boku-night .boku-shuffle-card { background: rgba(28,28,30,.96); color: #fafafa; border-color: #fafafa; }
+.boku-night .boku-shuffle-card .boku-shuffle-meta { color: #a3a3a3; }
+.boku-night .boku-shuffle-card.decided { background: #fafafa; color: #0a0a0a; }
+.boku-night .boku-shuffle-card.decided .boku-shuffle-meta { color: #b45309; }
+
+@media (prefers-reduced-motion: reduce) {
+  .boku-season-layer { display: none; }
+  .boku-particle, .boku-splash-logo, .boku-shuffle-card,
+  .boku-night .boku-pin-night-open .boku-pin-dot::after { animation: none; }
+  .boku-pin-dot { transition: none; }
+}
+
+/* Night contrast fixes */
+.boku-night { color: #f5f5f5; }
+.boku-night .boku-chip-active { background: #fafafa; color: #0a0a0a; }
+.boku-night .boku-list li > button[aria-pressed="false"] .boku-night-badge {
+  color: #fcd9a0; background: rgba(180,83,9,.28); border-color: rgba(232,169,78,.65);
+}
+.boku-night .boku-sheet-inner button[aria-label="詳細を閉じる"] {
+  background: #fafafa; color: #0a0a0a;
+}
+.boku-night .boku-controls .border-dashed { border-color: #52525b; color: #8a8a8a; }
+.boku-night .boku-controls [role="status"] { background: #26262a; color: #d4d4d4; }
