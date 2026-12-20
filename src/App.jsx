@@ -3,7 +3,7 @@ import { Map as MapLibreMap, Marker, NavigationControl, setWorkerUrl } from 'map
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 
 setWorkerUrl(workerUrl);
-import { Bookmark, Check, Clock, Copy, Instagram, LocateFixed, MapPin, Navigation, Plus, Search, Moon, Route, Share2, Shuffle, Stamp, Sun, Volume2, VolumeX, X, ChevronUp, ChevronDown } from 'lucide-react';
+import { Bookmark, Check, Clock, Cloud, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Copy, Instagram, LocateFixed, MapPin, Navigation, Plus, Search, Moon, Route, Share2, Shuffle, Stamp, Sun, Volume2, VolumeX, X, ChevronUp, ChevronDown } from 'lucide-react';
 import { PLACES, PREFECTURES } from './data.js';
 import { BOKU_LOGO } from './boku-logo-data.js';
 
@@ -131,6 +131,80 @@ function timeSlot(h=new Date().getHours()){ return h<11?'morning':h<17?'day':'ni
 const SLOT_LABEL={morning:'朝の一軒',day:'昼の一軒',night:'夜の一軒'};
 const CATEGORIES = ['すべて', ...new Set(PLACES.map((p) => p.category))];
 
+// 天気連動（Open-Meteo / キー不要）。取得失敗時は null のまま通常動作。
+const PREF_WEATHER_POINT = {
+  '福岡': { label: '福岡', lat: 33.591, lng: 130.398 },
+  '佐賀': { label: '佐賀', lat: 33.249, lng: 130.299 },
+  '長崎': { label: '長崎', lat: 32.750, lng: 129.877 },
+  '熊本': { label: '熊本', lat: 32.789, lng: 130.742 },
+  '大分': { label: '大分', lat: 33.238, lng: 131.613 },
+  '宮崎': { label: '宮崎', lat: 31.911, lng: 131.424 },
+  '鹿児島': { label: '鹿児島', lat: 31.596, lng: 130.557 },
+};
+// 店ごとの天気の相性。rain=雨の日に屋内で / sunny=晴れの日に外へ /
+// cold=寒い日に温かいもの / hot=暑い日に冷たいもの
+const WEATHER_TAGS = {
+  'hikari-no': ['sunny', 'hot'],
+  'yoru-no-oto': ['rain', 'cold'],
+  'tsuchi-no-wa': ['rain'],
+  'umi-to-cha': ['sunny', 'cold', 'hot'],
+  'saka-no-ie': ['rain', 'cold'],
+  'asa-kuma': ['cold'],
+  'yoru-kuma': ['rain', 'cold'],
+  'beppu-furugi': ['rain', 'cold'],
+  'miyazaki-record': ['rain', 'hot'],
+  'kago-asa': ['sunny', 'hot'],
+  'kirishima-kashi': ['sunny', 'hot'],
+};
+function weatherKind(code) {
+  if (code === 0) return 'clear';
+  if (code <= 3) return 'cloudy';
+  if (code === 45 || code === 48) return 'fog';
+  if (code >= 71 && code <= 77 || code === 85 || code === 86) return 'snow';
+  if (code >= 95) return 'thunder';
+  return 'rain'; // 51-67 霧雨・雨 / 80-82 にわか雨
+}
+function weatherMoods(w) {
+  if (!w) return [];
+  const moods = [];
+  if (['rain', 'snow', 'thunder', 'fog'].includes(w.kind)) moods.push('rain');
+  if (w.kind === 'clear') moods.push('sunny');
+  if (w.temp <= 10) moods.push('cold');
+  if (w.temp >= 28) moods.push('hot');
+  return moods;
+}
+function weatherScore(place, w) {
+  const tags = WEATHER_TAGS[place.id] || [];
+  return weatherMoods(w).filter((m) => tags.includes(m)).length;
+}
+const WEATHER_BADGE = { rain: '雨の日向き', sunny: '晴れ向き', cold: '寒い日に', hot: '暑い日に' };
+function weatherBadge(place, w) {
+  const tags = WEATHER_TAGS[place.id] || [];
+  const hit = weatherMoods(w).find((m) => tags.includes(m));
+  return hit ? WEATHER_BADGE[hit] : null;
+}
+function weatherLine(w) {
+  if (!w) return null;
+  const t = `${Math.round(w.temp)}℃`;
+  const cold = w.temp <= 10;
+  const hot = w.temp >= 28;
+  switch (w.kind) {
+    case 'rain': return cold ? `${w.area}は雨で寒い（${t}）。今日は屋内で温かいものを。` : `${w.area}は雨（${t}）。今日は屋内でゆっくり。`;
+    case 'snow': return `${w.area}は雪（${t}）。温かい飲み物と本を。`;
+    case 'thunder': return `${w.area}は雷雨（${t}）。屋内で静かに過ごそう。`;
+    case 'fog': return `${w.area}は霧（${t}）。近くの喫茶で一息。`;
+    case 'clear':
+      if (hot) return `${w.area}は晴れて暑い（${t}）。冷たいものが似合う日。`;
+      return w.isDay ? `${w.area}は晴れ（${t}）。海沿いと朝の光が気持ちいい。` : `${w.area}は晴れた夜（${t}）。レコードと本を。`;
+    default:
+      if (cold) return `${w.area}は曇って寒い（${t}）。温かい一杯を。`;
+      if (hot) return `${w.area}は曇りでも暑い（${t}）。冷たいもので涼もう。`;
+      return `${w.area}は曇り空（${t}）。ゆっくり巡る日。`;
+  }
+}
+const WEATHER_ICON = { clear: Sun, cloudy: Cloud, fog: CloudFog, rain: CloudRain, snow: CloudSnow, thunder: CloudLightning };
+
+
 function distanceKm(a, b) {
   const rad = (d) => (d * Math.PI) / 180;
   const dLat = rad(b.lat - a.lat);
@@ -157,6 +231,8 @@ export default function App() {
   const [nearSort, setNearSort] = useState(false);
   const [locating, setLocating] = useState(false);
   const [locateMsg, setLocateMsg] = useState('');
+  const [weather, setWeather] = useState(null);
+  const weatherCacheRef = useRef({});
   const [showRequest, setShowRequest] = useState(false);
   const [soundOn, setSoundOn] = useState(() => localStorage.getItem('boku-map-sound') !== 'off');
   const [shuffling, setShuffling] = useState(false);
@@ -236,6 +312,42 @@ export default function App() {
     const t = setTimeout(() => setLocateMsg(''), 4500);
     return () => clearTimeout(t);
   }, [locateMsg]);
+
+  // 天気取得: 現在地（九州内）があればそこ、なければ表示中の県の代表地点。
+  // 「すべて」のときは福岡。失敗したら何も出さず通常動作。
+  useEffect(() => {
+    const inKyushu = myPos && myPos.lat >= 30.9 && myPos.lat <= 34.3 && myPos.lng >= 129.2 && myPos.lng <= 132.3;
+    const point = inKyushu
+      ? { label: '現在地', lat: myPos.lat, lng: myPos.lng }
+      : (PREF_WEATHER_POINT[prefecture] || PREF_WEATHER_POINT['福岡']);
+    const key = `${point.lat.toFixed(2)},${point.lng.toFixed(2)}`;
+    if (weatherCacheRef.current[key]) {
+      setWeather({ ...weatherCacheRef.current[key], area: point.label });
+      return;
+    }
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 6000);
+    fetch(
+      `https://api.open-meteo.com/v1/forecast?latitude=${point.lat}&longitude=${point.lng}&current=temperature_2m,weather_code,is_day&timezone=Asia%2FTokyo`,
+      { signal: ctrl.signal }
+    )
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status))))
+      .then((data) => {
+        const cur = data?.current;
+        if (!cur || typeof cur.temperature_2m !== 'number') return;
+        const w = {
+          area: point.label,
+          temp: cur.temperature_2m,
+          kind: weatherKind(cur.weather_code),
+          isDay: cur.is_day !== 0,
+        };
+        weatherCacheRef.current[key] = w;
+        setWeather(w);
+      })
+      .catch(() => { /* 天気が取れなくても通常動作 */ })
+      .finally(() => clearTimeout(timer));
+    return () => { ctrl.abort(); clearTimeout(timer); };
+  }, [prefecture, myPos]);
 
   const toggleVisited = (place, e) => {
     const adding = !visited.includes(place.id);
@@ -380,7 +492,11 @@ if (shuffling) return;
 const basePool = places.length ? places : PLACES;
 const slotPool = basePool.filter((p)=>(p.slots||[]).includes(timeSlot()));
 const pool = slotPool.length ? slotPool : basePool;
-const final = pool[Math.floor(Math.random() * pool.length)];
+// 時間帯に合う店の中から、天気に合う店ほど選ばれやすくする
+const weights = pool.map((p) => 1 + weatherScore(p, weather) * 2);
+let r = Math.random() * weights.reduce((a, b) => a + b, 0);
+let final = pool[pool.length - 1];
+for (let i = 0; i < pool.length; i++) { r -= weights[i]; if (r <= 0) { final = pool[i]; break; } }
 setShuffling(true);
 mapRef.current?.easeTo({ bearing: (mapRef.current?.getBearing() || 0) + 160, duration: 1400 });
 let step = 0;
@@ -546,7 +662,14 @@ className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-f
 
 <div className={`px-4 transition-all duration-300 ease-out sm:px-5 ${listCompact ? 'pt-1.5 pb-1.5' : 'pt-3 pb-3'}`}>
 <p className={`overflow-hidden text-sm text-neutral-500 transition-all duration-300 ${listCompact ? 'max-h-0 opacity-0' : 'max-h-10 opacity-100'}`}>
-{(() => { const h = new Date().getHours(); return h < 5 ? '夜更かしの九州散歩。' : h < 11 ? 'おはよう、九州。' : h < 17 ? '今日の九州、どこ行く？' : h < 22 ? '夕方の九州もいい。' : '夜の九州、静かだね。'; })()}
+{weather ? (
+<span className="font-bold text-neutral-600">
+{(() => { const Icon = WEATHER_ICON[weather.kind] || CloudSun; return <Icon size={14} className="mr-1 inline -translate-y-px" />; })()}
+{weatherLine(weather)}
+</span>
+) : (
+<>{(() => { const h = new Date().getHours(); return h < 5 ? '夜更かしの九州散歩。' : h < 11 ? 'おはよう、九州。' : h < 17 ? '今日の九州、どこ行く？' : h < 22 ? '夕方の九州もいい。' : '夜の九州、静かだね。'; })()}</>
+)}
 BETA版につき掲載店は架空です。{PLACES.length}件掲載中。
 </p>
 <div className={`flex flex-wrap items-center gap-x-2 gap-y-1.5 overflow-hidden transition-all duration-300 ${listCompact ? 'mt-0 max-h-0 opacity-0' : 'mt-3 max-h-16 opacity-100'}`}>
@@ -786,6 +909,11 @@ dangerouslySetInnerHTML={{ __html: CATEGORY_ICONS[place.category] || FALLBACK_IC
 )}
 </span>
 <span className="flex shrink-0 flex-col items-end gap-1.5">
+{weatherBadge(place, weather) && (
+<span className={`rounded-full border px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap ${active ? 'border-white/60 text-white' : 'border-neutral-300 text-neutral-500'}`}>
+{weatherBadge(place, weather)}
+</span>
+)}
 {place.dist!= null && (
 <span className={`text-xs font-extrabold ${active ? 'text-neutral-300' : 'text-neutral-500'}`}>
 {place.dist < 1
