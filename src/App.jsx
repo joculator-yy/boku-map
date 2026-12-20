@@ -661,7 +661,7 @@ className="inline-flex items-center gap-1.5 rounded-full border border-neutral-3
 )}
 </div>
 
-<section className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain bg-neutral-100 px-3 pt-2 pb-3 [-webkit-overflow-scrolling:touch] sm:px-5 sm:py-3">
+<section className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain bg-neutral-100 px-3 pt-2 pb-28 [-webkit-overflow-scrolling:touch] sm:px-5 sm:pt-3 sm:pb-28">
 <div className="sticky top-0 z-10 -mx-3 flex items-baseline gap-2 bg-neutral-100/95 px-3 py-2 backdrop-blur sm:-mx-5 sm:px-5">
 <h2 className="text-sm font-extrabold tracking-tight">お店リスト</h2>
 <span className="text-xs font-bold text-neutral-400">{places.length}件</span>
@@ -727,14 +727,34 @@ dangerouslySetInnerHTML={{ __html: CATEGORY_ICONS[place.category] || FALLBACK_IC
 )}
 <button
 onClick={() => { play('pop'); buzz(10); setShowRequest(true); }}
-className="mt-3 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#0a0a0a] py-3 text-sm font-bold text-white"
+className="mt-4 flex w-full flex-col items-center justify-center gap-0.5 rounded-3xl bg-[#0a0a0a] px-5 py-5 text-white shadow-md"
 >
-<Plus size={16} /> おすすめの店・人をリクエストする
+<span className="inline-flex items-center gap-2 text-base font-extrabold tracking-tight">
+<Plus size={18} /> お店をリクエスト
+</span>
+<span className="text-xs font-bold text-neutral-300">あなたの街のお店・人、教えて。自薦も歓迎。</span>
 </button>
 <p className="pt-3 pb-4 text-center text-[11px] text-neutral-400">
 BETA版 — 掲載店・店主・住所はすべて架空です
 </p>
 </section>
+
+{started && !showRequest && (
+<button
+onClick={() => { play('pop'); buzz(10); setShowRequest(true); }}
+aria-label="お店をリクエスト。あなたの街のお店・人、教えて"
+className="boku-request-fab fixed right-3 bottom-[max(0.85rem,env(safe-area-inset-bottom))] left-3 z-[900] flex min-h-[60px] items-center gap-3 rounded-full bg-[#0a0a0a] py-2.5 pr-5 pl-3 text-left text-white shadow-[0_10px_28px_rgba(10,10,10,0.38)] ring-1 ring-white/70 sm:right-5 sm:left-auto sm:min-w-[320px]"
+>
+<span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-[#0a0a0a]">
+<Plus size={22} strokeWidth={2.75} />
+</span>
+<span className="min-w-0 flex-1 leading-tight">
+<span className="block text-[15px] font-extrabold tracking-tight">お店をリクエスト</span>
+<span className="block truncate text-[11px] font-bold text-neutral-300">あなたの街のお店・人、教えて</span>
+</span>
+<span aria-hidden="true" className="shrink-0 text-lg font-extrabold">→</span>
+</button>
+)}
 
 {showRequest && <RequestModal onClose={() => setShowRequest(false)} />}
 </div>

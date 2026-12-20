@@ -212,3 +212,11 @@ button, input, select, textarea { font-family: inherit; font-weight: inherit; }
    Full-width vertical cards filling the remaining height (was a 34%-high
    strip of thin rows, hard to swipe on phones). Category icon matches pins. */
 .boku-list-icon svg { width: 24px; height: 24px; display: block; }
+
+/* --- 2026-12-20 request FAB ---
+   BOKU is a platform: keep the shop/person request always visible on
+   phones (fixed bottom pill) so followers can join in anytime. The list
+   section carries extra bottom padding so the last card is never hidden. */
+.boku-request-fab { animation: boku-fab-in .5s cubic-bezier(.22,1.2,.36,1) both; }
+@keyframes boku-fab-in { 0% { transform: translateY(24px); opacity: 0; } 100% { transform: translateY(0); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .boku-request-fab { animation: none; } }
