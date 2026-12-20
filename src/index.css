@@ -128,3 +128,40 @@ body {
 }
 button, input, select, textarea { font-family: inherit; font-weight: inherit; }
 .maplibregl-map { font-family: "Jost", "Noto Sans JP", sans-serif; }
+
+/* --- 2026-12-20 shop-icon pins ---
+   Category SVG icon in a white disc + always-visible short shop-name label.
+   Marker box stays a fixed 40x40 with anchor:center, so the disc centre
+   (and the shadow under it) stays on the geographic point; labels hang
+   below the disc and never move the anchor. */
+.boku-pin { width: 40px; height: 40px; }
+.boku-pin-dot {
+  inset: 2px; width: 36px; height: 36px;
+  background: #fff; color: #0a0a0a;
+  border: 2.5px solid #0a0a0a;
+  box-shadow: 0 3px 10px rgba(10,10,10,.35);
+}
+.boku-pin-dot svg { display: block; flex: none; }
+.boku-pin-shadow { bottom: -2px; }
+.boku-pin-label {
+  left: 50%; top: calc(100% + 3px); right: auto;
+  transform: translateX(-50%);
+  opacity: 1; pointer-events: none;
+  background: #fff; color: #0a0a0a;
+  border: 1.5px solid #0a0a0a;
+  font-size: 10px; font-weight: 800; letter-spacing: .02em;
+  border-radius: 9999px; padding: 2px 7px;
+  box-shadow: 0 2px 6px rgba(10,10,10,.22);
+  transition: background .15s ease, color .15s ease;
+}
+.boku-pin-label.label-l { transform: translateX(-88%); }
+.boku-pin-label.label-r { transform: translateX(-12%); }
+.boku-pin:hover, .boku-pin.active { z-index: 5; }
+.boku-pin:hover .boku-pin-label { transform: translateX(-50%) scale(1.06); }
+.boku-pin:hover .boku-pin-label.label-l { transform: translateX(-88%) scale(1.06); }
+.boku-pin:hover .boku-pin-label.label-r { transform: translateX(-12%) scale(1.06); }
+.boku-pin.active .boku-pin-dot {
+  background: #0a0a0a; color: #fff; border-color: #fff;
+  outline: 2.5px solid #0a0a0a;
+}
+.boku-pin.active .boku-pin-label { background: #0a0a0a; color: #fff; }

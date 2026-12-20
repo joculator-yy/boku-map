@@ -7,7 +7,52 @@ import { Bookmark, Check, Clock, Copy, Instagram, LocateFixed, MapPin, Navigatio
 import { PLACES, PREFECTURES } from './data.js';
 import { BOKU_LOGO } from './boku-logo-data.js';
 
-const KYUSHU_CENTER = [130.9, 32.6]; // [lng, lat]
+const KYUSHU_CENTER = [130.68, 32.59]; // [lng, lat] 11軒の中心付近
+
+// カテゴリ別のお店アイコン（絵文字ではなくSVG線画）。24x24 / stroke。
+const svgIcon = (paths) =>
+  `<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+const CATEGORY_ICONS = {
+  'コーヒー': svgIcon('<path d="M17 8h1a3 3 0 1 1 0 6h-1"/><path d="M4 8h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M7.5 2.5v2M11.5 2.5v2"/>'),
+  'カフェ': svgIcon('<path d="M4 21h16"/><path d="M5 21v-6.5A2.5 2.5 0 0 1 7.5 12h9A2.5 2.5 0 0 1 19 14.5V21"/><path d="M5 15.5c1.8 1.6 3.7 1.6 5.5 0s3.7-1.6 5.5 0 2.2 1.2 3 .6"/><path d="M12 12V9.5"/><circle cx="12" cy="7" r="1.6"/>'),
+  'レコードバー': svgIcon('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.2"/><circle cx="12" cy="12" r="0.6" fill="currentColor"/>'),
+  'レコードカフェ': svgIcon('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.2"/><circle cx="12" cy="12" r="0.6" fill="currentColor"/>'),
+  'うつわ・暮らし': svgIcon('<path d="M3 11h18a9 9 0 0 1-18 0z"/><path d="M8 20.5h8"/><path d="M7 7.5c1.5-1.8 3.5-1.8 5 0s3.5 1.8 5 0"/>'),
+  '本・雑貨': svgIcon('<path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v16H6.7A1.7 1.7 0 0 0 5 20.7z"/><path d="M5 18.5A1.5 1.5 0 0 1 6.5 17H19"/>'),
+  '古着': svgIcon('<path d="M9 4 4 7l2 4 2-1v10h8V10l2 1 2-4-5-3a3 3 0 0 1-6 0z"/>'),
+  'お菓子': svgIcon('<path d="M20.5 12.5a8.5 8.5 0 1 1-8-9.9 3.2 3.2 0 0 0 3 3.4 3.2 3.2 0 0 0 3.1 3.1 3.2 3.2 0 0 0 1.9 3.4z"/><circle cx="9" cy="10" r="0.7" fill="currentColor"/><circle cx="13.5" cy="14.5" r="0.7" fill="currentColor"/><circle cx="8.5" cy="15.5" r="0.7" fill="currentColor"/>'),
+};
+const FALLBACK_ICON = svgIcon('<path d="M4 10.5 5.5 4h13L20 10.5a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-4 .4z"/><path d="M5.5 13.5V20h13v-6.5"/><path d="M9.5 20v-4h5v4"/>');
+// スマホ初期表示でも重ならない短い店名ラベルと、ラベルの寄せ方向。
+const PIN_LABELS = {
+  'hikari-no': { text: 'ヒカリノ珈琲', side: 'l' },
+  'yoru-no-oto': { text: 'ヨルノオト', side: 'r' },
+  'tsuchi-no-wa': { text: '陶房つちのわ', side: 'l' },
+  'umi-to-cha': { text: '海と茶', side: 'r' },
+  'saka-no-ie': { text: '坂の家 喫茶', side: 'c' },
+  'asa-kuma': { text: 'あさくま食堂', side: 'l' },
+  'yoru-kuma': { text: '夜の本屋', side: 'r' },
+  'beppu-furugi': { text: 'ユゲ', side: 'c' },
+  'miyazaki-record': { text: '南のレコード食堂', side: 'c' },
+  'kago-asa': { text: 'かごしま朝珈琲', side: 'l' },
+  'kirishima-kashi': { text: 'モリノ', side: 'r' },
+};
+
+// 全ピン（または対象ピン）が帰属表示バー等に隠れず収まる初期表示。
+function fitPlaces(map, list, { duration = 0, maxZoom = 7.4 } = {}) {
+  if (!map || !list.length) return;
+  if (list.length === 1) {
+    map.flyTo({ center: [list[0].lng, list[0].lat], zoom: 9.2, pitch: 0, bearing: 0, duration, essential: true });
+    return;
+  }
+  const lngs = list.map((p) => p.lng);
+  const lats = list.map((p) => p.lat);
+  map.fitBounds(
+    [[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]],
+    // 下は帰属表示バー＋ラベル分を多めに空ける（鹿児島ピン対策）
+    { padding: { top: 34, bottom: 64, left: 40, right: 40 }, maxZoom, duration, essential: true }
+  );
+}
 const PREF_CENTER = {
   'すべて': { center: KYUSHU_CENTER, zoom: 6.4 },
   '福岡': { center: [130.55, 33.6], zoom: 8.6 },
@@ -236,11 +281,11 @@ export default function App() {
       container: 'boku-map',
       style: 'https://tiles.openfreemap.org/styles/positron',
       center: selected ? [selected.lng, selected.lat] : KYUSHU_CENTER,
-      zoom: selected ? 11 : 6.4,
+      zoom: selected ? 11 : 6.2,
       attributionControl: { compact: true },
     });
     map.addControl(new NavigationControl({ showCompass: false }), 'bottom-right');
-    map.on('load', () => map.resize());
+    map.on('load', () => { map.resize(); if (!selected) fitPlaces(map, PLACES); });
     map.on('click', (e) => {
       playRef.current('ripple', e.lngLat.lng);
       const el = document.createElement('div');
@@ -260,7 +305,8 @@ export default function App() {
     places.forEach((place, idx) => {
       const el = document.createElement('button');
       el.className = `boku-pin${place.id === selectedId ? ' active' : ''}`;
-      el.innerHTML = `<span class="boku-pin-shadow"></span><span class="boku-pin-dot">${place.name.charAt(0)}</span><span class="boku-pin-label">${place.name}</span>`;
+      const label = PIN_LABELS[place.id] || { text: place.name, side: 'c' };
+      el.innerHTML = `<span class="boku-pin-shadow"></span><span class="boku-pin-dot">${CATEGORY_ICONS[place.category] || FALLBACK_ICON}</span><span class="boku-pin-label label-${label.side}">${label.text}</span>`;
       el.style.animationDelay = `${Math.min(idx, 10) * 45}ms`;
       el.setAttribute('aria-label', place.name);
       el.addEventListener('click', (e) => {
@@ -493,8 +539,8 @@ onClick={() => {
 play('chip'); buzz(8);
 setPrefecture(pref);
 setSelectedId(null);
-const dest = PREF_CENTER[pref];
-if (dest) { play('whoosh'); mapRef.current?.flyTo({ ...dest, pitch: 0, bearing: 0, duration: 1200, curve: 1.5, essential: true }); }
+play('whoosh');
+fitPlaces(mapRef.current, pref === 'すべて' ? PLACES : PLACES.filter((p) => p.prefecture === pref), { duration: 1200, maxZoom: pref === 'すべて' ? 7.4 : 9.2 });
 places.forEach((_, i) => setTimeout(() => play('land', i), 350 + i * 70));
 }}
 className={chip(prefecture === pref)}
