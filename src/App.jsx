@@ -428,15 +428,13 @@ return (
 onClick={(e) => { setStarted(true); play('fanfare'); buzz([12, 40, 12]); confetti(e.clientX, e.clientY, 36); }}
 className="boku-splash fixed inset-0 z-[3000] flex flex-col items-center justify-center bg-[#0a0a0a] text-white"
 >
-<span className="text-[11px] font-bold tracking-[0.35em] text-neutral-400">KYUSHU PEOPLE &amp; SHOPS</span>
-<span className="mt-3 text-5xl font-extrabold tracking-tight">
+<img src={BOKU_LOGO} alt="BOKU" className="boku-splash-logo h-28 w-28 rounded-3xl bg-white object-cover" />
+<span className="mt-6 text-4xl font-extrabold tracking-tight">
 {'BOKU MAP'.split('').map((ch, i) => (
-<span key={i} className="boku-letter boku-splash-letter" style={{ animationDelay: `${i * 70}ms` }}>{ch === ' ' ? '\u00A0' : ch}</span>
+<span key={i} className="boku-letter boku-splash-letter" style={{ animationDelay: `${i * 55}ms` }}>{ch === ' ' ? '\u00A0' : ch}</span>
 ))}
 </span>
-<span className="mt-4 text-sm text-neutral-400">九州の人と店のマップ</span>
-<span className="boku-splash-cta mt-10 rounded-full bg-white px-6 py-3 text-sm font-extrabold text-[#0a0a0a]">タップしてはじめる</span>
-<span className="mt-3 text-[11px] text-neutral-500">音が出るよ</span>
+<span className="boku-splash-cta mt-12 rounded-full bg-white px-6 py-3 text-sm font-extrabold text-[#0a0a0a]">タップしてはじめる</span>
 </button>
 )}
 <header className="flex items-center gap-2 bg-[#0a0a0a] px-3 py-2.5 text-white sm:px-5 sm:py-3">

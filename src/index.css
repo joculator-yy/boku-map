@@ -165,3 +165,12 @@ button, input, select, textarea { font-family: inherit; font-weight: inherit; }
   outline: 2.5px solid #0a0a0a;
 }
 .boku-pin.active .boku-pin-label { background: #0a0a0a; color: #fff; }
+
+/* --- 2026-12-20 simpler splash: logo + title + tap only, calmer motion --- */
+.boku-splash-logo { animation: boku-splash-logo-in .8s cubic-bezier(.22,1,.36,1) both; }
+@keyframes boku-splash-logo-in { 0% { transform: translateY(14px); opacity: 0; } 100% { transform: translateY(0); opacity: 1; } }
+.boku-splash-letter { animation: boku-splash-in .55s cubic-bezier(.22,1,.36,1) both; }
+@keyframes boku-splash-in { 0% { transform: translateY(12px); opacity: 0; } 100% { transform: translateY(0); opacity: 1; } }
+.boku-splash-cta { animation: boku-cta 2.2s ease-in-out infinite; }
+@keyframes boku-cta { 0%,100% { transform: scale(1); opacity: .92; } 50% { transform: scale(1.03); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .boku-splash-logo { animation: none; } }
