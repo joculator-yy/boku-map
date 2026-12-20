@@ -496,17 +496,8 @@ className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-f
 </div>
 </header>
 
-<div className="px-4 pt-4 pb-3 sm:px-5">
-<div className="flex items-center gap-2">
-<span className="h-[3px] w-6 rounded bg-[#0a0a0a]" />
-<p className="text-[11px] font-bold tracking-[0.25em] text-neutral-500">
-KYUSHU PEOPLE &amp; SHOPS
-</p>
-</div>
-<h1 className="mt-1.5 text-[26px] leading-tight font-extrabold tracking-tight">
-九州の人と店のマップ
-</h1>
-<p className="mt-1 text-sm text-neutral-500">
+<div className="px-4 pt-3 pb-3 sm:px-5">
+<p className="text-sm text-neutral-500">
 {(() => { const h = new Date().getHours(); return h < 5 ? '夜更かしの九州散歩。' : h < 11 ? 'おはよう、九州。' : h < 17 ? '今日の九州、どこ行く？' : h < 22 ? '夕方の九州もいい。' : '夜の九州、静かだね。'; })()}
 BETA版につき掲載店は架空です。{PLACES.length}件掲載中。
 </p>
