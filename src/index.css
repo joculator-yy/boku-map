@@ -534,3 +534,37 @@ button:active { transform: scale(.965); }
 }
 .boku-night .boku-controls .border-dashed { border-color: #52525b; color: #8a8a8a; }
 .boku-night .boku-controls [role="status"] { background: #26262a; color: #d4d4d4; }
+
+/* --- 2026-12-21 mood date course --- */
+.boku-pin-num {
+  position: absolute; top: -7px; right: -7px; z-index: 3;
+  width: 19px; height: 19px; border-radius: 9999px;
+  background: #0a0a0a; color: #fff; border: 2px solid #fff;
+  font-size: 11px; font-weight: 800; line-height: 15px; text-align: center;
+  box-shadow: 0 3px 8px rgba(10,10,10,.4);
+  animation: boku-pop .4s cubic-bezier(.34,1.56,.64,1) both;
+}
+.boku-course-num {
+  position: absolute; top: 8px; left: 8px; z-index: 2;
+  width: 24px; height: 24px; border-radius: 9999px;
+  background: #0a0a0a; color: #fff; border: 2px solid #fff;
+  font-size: 13px; font-weight: 800; line-height: 20px; text-align: center;
+  box-shadow: 0 3px 8px rgba(10,10,10,.35);
+}
+.boku-course-banner { animation: boku-rise .42s cubic-bezier(.22,1.2,.36,1) both; }
+.boku-mood-btn { transition: transform .15s cubic-bezier(.22,1,.36,1), border-color .15s ease; }
+.boku-mood-btn:hover { border-color: #0a0a0a; }
+.boku-night .boku-course-btn { border-color: #fafafa; color: #fafafa; }
+.boku-night .boku-course-btn.boku-chip-active { background: #fafafa; color: #0a0a0a; }
+.boku-night .boku-course-banner { background: #fafafa; color: #0a0a0a; }
+.boku-night .boku-course-banner .text-neutral-300 { color: #525252; }
+.boku-night .boku-course-banner button { border-color: rgba(10,10,10,.35); color: #0a0a0a; }
+.boku-night .boku-course-banner button:first-of-type { background: #0a0a0a; color: #fff; }
+.boku-night .boku-pin-num { background: #ffd68c; color: #3a2a12; border-color: #0a0a0a; }
+.boku-night .boku-course-num { background: #ffd68c; color: #3a2a12; border-color: #0a0a0a; }
+.boku-night .boku-mood-btn { background: #26262a; border-color: #4b4b52; color: #fafafa; }
+.boku-night .boku-mood-btn:hover { border-color: #fafafa; }
+.boku-night .boku-mood-btn > span:first-child { background: #fafafa; color: #0a0a0a; }
+@media (prefers-reduced-motion: reduce) {
+  .boku-pin-num, .boku-course-banner { animation: none; }
+}

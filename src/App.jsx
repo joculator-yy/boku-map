@@ -3,7 +3,7 @@ import { Map as MapLibreMap, Marker, NavigationControl, setWorkerUrl } from 'map
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 
 setWorkerUrl(workerUrl);
-import { Bookmark, Check, Clock, Cloud, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Copy, Instagram, LocateFixed, MapPin, Navigation, Plus, Search, Moon, Route, Share2, Shuffle, Stamp, Sun, Volume2, VolumeX, X, ChevronUp, ChevronDown, Snowflake, Flower2, Leaf } from 'lucide-react';
+import { Bookmark, Check, Clock, Cloud, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Copy, Instagram, LocateFixed, MapPin, Navigation, Plus, Search, Moon, Route, Share2, Shuffle, Stamp, Sun, Volume2, VolumeX, X, ChevronUp, ChevronDown, Snowflake, Flower2, Leaf, Heart, Sparkles, RotateCcw } from 'lucide-react';
 import { PLACES, PREFECTURES } from './data.js';
 import { BOKU_LOGO } from './boku-logo-data.js';
 
@@ -246,6 +246,80 @@ const SEASON_PARTICLES = Array.from({ length: 24 }, (_, i) => {
 });
 
 
+// 気分でデートコース: 気分タグ × 時間帯 × 天気 × 距離 × カテゴリの多様性で3軒組む。
+const MOODS = [
+  { id: 'nonbiri', label: 'のんびり', desc: 'お茶と甘いもの、静かな時間', icon: Leaf },
+  { id: 'oshare', label: 'おしゃれ', desc: 'うつわ・古着・レコード巡り', icon: Sparkles },
+  { id: 'ame', label: '雨の日', desc: '屋内でゆっくり過ごせる3軒', icon: CloudRain },
+  { id: 'yoru', label: '夜デート', desc: '夕方から夜に似合う店', icon: Moon },
+  { id: 'asa', label: '朝活', desc: '朝の光とコーヒーから始める', icon: Sun },
+];
+const MOOD_TAGS = {
+  'hikari-no': ['nonbiri', 'asa', 'oshare'],
+  'yoru-no-oto': ['yoru', 'oshare', 'ame'],
+  'tsuchi-no-wa': ['oshare', 'nonbiri', 'ame'],
+  'umi-to-cha': ['nonbiri', 'asa'],
+  'saka-no-ie': ['nonbiri', 'oshare', 'ame'],
+  'asa-kuma': ['asa', 'nonbiri'],
+  'yoru-kuma': ['yoru', 'ame', 'nonbiri'],
+  'beppu-furugi': ['oshare', 'ame'],
+  'miyazaki-record': ['yoru', 'oshare', 'ame'],
+  'kago-asa': ['asa', 'nonbiri'],
+  'kirishima-kashi': ['nonbiri', 'oshare', 'asa'],
+};
+function seededRandom(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const SLOT_RANK = { morning: 0, day: 1, night: 2 };
+function buildCourse(moodId, weather, seed, avoidIds = []) {
+  const rnd = seededRandom(seed);
+  const slot = timeSlot();
+  const scored = PLACES.map((place) => {
+    let score = rnd() * 2.2;
+    if ((MOOD_TAGS[place.id] || []).includes(moodId)) score += 6;
+    if (moodId === 'yoru' && (place.slots || []).includes('night')) score += 5;
+    if (moodId === 'asa' && (place.slots || []).includes('morning')) score += 5;
+    if (moodId === 'ame' && (WEATHER_TAGS[place.id] || []).includes('rain')) score += 4;
+    if ((place.slots || []).includes(slot)) score += 1.6;
+    score += weatherScore(place, weather) * 1.4;
+    if (avoidIds.includes(place.id)) score -= 2.4; // 作り直しで組み合わせを変える
+    return { place, score };
+  });
+  const picked = [];
+  while (picked.length < 3 && scored.length) {
+    let best = null; let bestScore = -Infinity;
+    for (const cand of scored) {
+      if (picked.includes(cand.place)) continue;
+      let sc = cand.score;
+      if (picked.length) {
+        const prev = picked[picked.length - 1];
+        sc -= distanceKm(prev, cand.place) / 130; // 近い店同士を優先してコースらしく
+        if (picked.some((q) => q.category === cand.place.category)) sc -= 3;
+        if (picked.some((q) => q.prefecture === cand.place.prefecture)) sc -= 0.4;
+      }
+      if (sc > bestScore) { bestScore = sc; best = cand.place; }
+    }
+    if (!best) break;
+    picked.push(best);
+  }
+  // 順路: 早い時間帯の店から、近い順につなぐ
+  const rank = (pl) => Math.min(...(pl.slots || ['day']).map((x) => SLOT_RANK[x] ?? 1));
+  const rest = [...picked].sort((a, b) => rank(a) - rank(b));
+  const ordered = [rest.shift()];
+  while (rest.length) {
+    const prev = ordered[ordered.length - 1];
+    rest.sort((a, b) => (rank(a) - rank(b)) * 40 + distanceKm(prev, a) - distanceKm(prev, b));
+    ordered.push(rest.shift());
+  }
+  return ordered.map((pl) => pl.id);
+}
+
 function distanceKm(a, b) {
   const rad = (d) => (d * Math.PI) / 180;
   const dLat = rad(b.lat - a.lat);
@@ -289,6 +363,17 @@ export default function App() {
   const [focusId, setFocusId] = useState(null); // リストで見えているカード
   const [spinId, setSpinId] = useState(null); // 抽選中に光るピン
   const [decidedId, setDecidedId] = useState(null); // 抽選が決まった瞬間
+  const [course, setCourse] = useState(() => {
+    try {
+      const raw = new URLSearchParams(window.location.search).get('course');
+      if (!raw) return null;
+      const [mood, ids] = raw.split(':');
+      const list = (ids || '').split(',').filter((id) => PLACES.some((pl) => pl.id === id));
+      return MOODS.some((m) => m.id === mood) && list.length >= 2 ? { mood, ids: list } : null;
+    } catch { return null; }
+  });
+  const [showMoods, setShowMoods] = useState(false);
+  const courseSeedRef = useRef(Date.now() % 100000);
   const listRef = useRef(null);
   const sheetRef = useRef(null);
   const [reducedMotion, setReducedMotion] = useState(
@@ -309,6 +394,11 @@ export default function App() {
   const markersRef = useRef({});
 
   const places = useMemo(() => {
+    if (course) {
+      let list = course.ids.map((id) => PLACES.find((pl) => pl.id === id)).filter(Boolean);
+      if (myPos) list = list.map((pl) => ({ ...pl, dist: distanceKm(myPos, pl) }));
+      return list;
+    }
     const q = query.trim().toLowerCase();
     let list = PLACES.filter(
       (p) =>
@@ -322,7 +412,7 @@ export default function App() {
       if (nearSort) list = [...list].sort((a, b) => a.dist - b.dist);
     }
     return list;
-  }, [prefecture, category, myPos, nearSort, query, savedOnly, saved]);
+  }, [prefecture, category, myPos, nearSort, query, savedOnly, saved, course]);
 
   const selected = PLACES.find((p) => p.id === selectedId) || null;
   useEffect(() => {
@@ -347,6 +437,71 @@ export default function App() {
     map.on('styledata', draw);
     return () => map.off('styledata', draw);
   }, [showRoute, saved, night]);
+
+  // コースの順路を地図に描く
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const draw = () => {
+      if (!map.isStyleLoaded()) return;
+      if (map.getLayer('boku-course-route')) map.removeLayer('boku-course-route');
+      if (map.getSource('boku-course-route')) map.removeSource('boku-course-route');
+      if (!course) return;
+      const pts = course.ids.map((id) => PLACES.find((pl) => pl.id === id)).filter(Boolean);
+      if (pts.length < 2) return;
+      map.addSource('boku-course-route', {
+        type: 'geojson',
+        data: { type: 'Feature', geometry: { type: 'LineString', coordinates: pts.map((pl) => [pl.lng, pl.lat]) } },
+      });
+      map.addLayer({
+        id: 'boku-course-route', type: 'line', source: 'boku-course-route',
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+          'line-color': night ? '#ffd68c' : '#0a0a0a',
+          'line-width': 3,
+          'line-dasharray': [0.1, 1.7],
+        },
+      });
+    };
+    draw();
+    map.on('styledata', draw);
+    return () => map.off('styledata', draw);
+  }, [course, night]);
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (course) url.searchParams.set('course', `${course.mood}:${course.ids.join(',')}`);
+    else url.searchParams.delete('course');
+    window.history.replaceState(null, '', url);
+  }, [course]);
+
+  const makeCourse = (moodId, avoidIds = []) => {
+    courseSeedRef.current += 7919;
+    const ids = buildCourse(moodId, weather, courseSeedRef.current, avoidIds);
+    setCourse({ mood: moodId, ids });
+    setShowMoods(false);
+    setSelectedId(null);
+    play('fanfare'); buzz([12, 40, 12]);
+    const pts = ids.map((id) => PLACES.find((pl) => pl.id === id)).filter(Boolean);
+    setTimeout(() => fitPlaces(mapRef.current, pts, { duration: 1100, maxZoom: 9 }), 60);
+  };
+
+  const shareCourse = async () => {
+    if (!course) return;
+    play('pop');
+    const mood = MOODS.find((m) => m.id === course.mood);
+    const lines = course.ids.map((id, i) => {
+      const pl = PLACES.find((x) => x.id === id);
+      return pl ? `${i + 1}. ${pl.name}（${pl.prefecture}・${pl.city}）` : null;
+    }).filter(Boolean);
+    const text = `BOKU MAP｜気分コース「${mood?.label || ''}」\n${lines.join('\n')}`;
+    const url = `${window.location.origin}${window.location.pathname}?course=${course.mood}:${course.ids.join(',')}`;
+    if (navigator.share) {
+      try { await navigator.share({ title: 'BOKU MAP 気分コース', text, url }); } catch { /* cancelled */ }
+    } else {
+      await navigator.clipboard.writeText(`${text}\n${url}`);
+    }
+  };
 
   useEffect(() => {
     try { localStorage.setItem('boku-map-saved', JSON.stringify(saved)); } catch {}
@@ -528,7 +683,8 @@ export default function App() {
       const el = document.createElement('button');
       el.className = `boku-pin${place.id === selectedId ? ' active' : ''}${(place.slots || []).includes('night') ? ' boku-pin-night-open' : ''}`;
       const label = PIN_LABELS[place.id] || { short: place.name, pos: 'b' };
-      el.innerHTML = `<span class="boku-pin-shadow"></span><span class="boku-pin-dot">${CATEGORY_ICONS[place.category] || FALLBACK_ICON}</span><span class="boku-pin-label pos-${label.pos}"><span class="label-short">${label.short}</span><span class="label-full">${place.name}</span></span>`;
+      const courseIdx = course ? course.ids.indexOf(place.id) : -1;
+      el.innerHTML = `${courseIdx >= 0 ? `<span class="boku-pin-num">${courseIdx + 1}</span>` : ''}<span class="boku-pin-shadow"></span><span class="boku-pin-dot">${CATEGORY_ICONS[place.category] || FALLBACK_ICON}</span><span class="boku-pin-label pos-${label.pos}"><span class="label-short">${label.short}</span><span class="label-full">${place.name}</span></span>`;
       el.style.animationDelay = `${Math.min(idx, 10) * 45}ms`;
       const cv = catVars(place.category);
       el.style.setProperty('--cat-ink', cv['--cat-ink']);
@@ -560,7 +716,7 @@ export default function App() {
         .setLngLat([myPos.lng, myPos.lat])
         .addTo(map);
     }
-  }, [places, selectedId, myPos]);
+  }, [places, selectedId, myPos, course]);
 
   // リストで一番見えているカードのピンを強調する。
   useEffect(() => {
@@ -851,6 +1007,12 @@ className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-
 <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="店名・人・市で探す" className="w-full min-w-0 bg-transparent text-sm outline-none" />
 {query && <button onClick={() => setQuery('')} aria-label="検索をクリア"><X size={15} className="text-neutral-400" /></button>}
 </label>
+<button
+onClick={() => { play('pop'); buzz(10); setShowMoods(true); }}
+className={`boku-course-btn inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-sm font-bold transition-all duration-300 ${listCompact ? 'py-1' : 'py-2'} ${course ? 'boku-chip-active bg-[#0a0a0a] text-white' : 'border border-[#0a0a0a]'}`}
+>
+<Heart size={15} /> 気分コース
+</button>
 <button onClick={shuffle} disabled={shuffling} className={`boku-shuffle inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-[#0a0a0a] px-3.5 text-sm font-bold transition-all duration-300 ${listCompact ? 'py-1' : 'py-2'} ${shuffling ? 'boku-chip-active bg-[#0a0a0a] text-white' : ''}`}>
 <Shuffle size={15} className={shuffling ? 'animate-spin' : ''} /> {shuffling ? '選んでる…' : SLOT_LABEL[timeSlot()]}
 </button>
@@ -1057,6 +1219,39 @@ className="boku-chip-active inline-flex shrink-0 items-center gap-1.5 rounded-fu
 <span className="text-xs font-bold text-neutral-400">{places.length}件{nearSort ? '・近い順' : ''}</span>
 <span className="ml-auto text-[11px] font-bold text-neutral-400">タップで地図が寄る</span>
 </div>
+{course && (() => {
+const mood = MOODS.find((m) => m.id === course.mood);
+return (
+<div className="boku-course-banner mb-3 rounded-3xl bg-[#0a0a0a] p-4 text-white shadow-md">
+<div className="flex items-center gap-2">
+<Heart size={16} className="shrink-0" />
+<p className="min-w-0 flex-1 truncate text-sm font-extrabold tracking-tight">
+気分コース「{mood?.label}」{course.ids.length}軒
+</p>
+<button onClick={() => { play('close'); setCourse(null); }} aria-label="コースを終了" className="shrink-0 rounded-full border border-white/40 p-1.5">
+<X size={14} />
+</button>
+</div>
+<p className="mt-1 text-[11px] font-bold text-neutral-300">
+{course.ids.map((id, i) => {
+const pl = PLACES.find((x) => x.id === id);
+return pl ? `${i + 1}. ${pl.name}` : null;
+}).filter(Boolean).join(' → ')}
+</p>
+<div className="mt-3 flex flex-wrap gap-2">
+<button onClick={() => makeCourse(course.mood, course.ids)} className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-xs font-extrabold text-[#0a0a0a]">
+<RotateCcw size={13} /> もう一度作る
+</button>
+<button onClick={() => { play('pop'); setShowMoods(true); }} className="inline-flex items-center gap-1.5 rounded-full border border-white/50 px-3.5 py-2 text-xs font-bold text-white">
+気分を変える
+</button>
+<button onClick={shareCourse} className="inline-flex items-center gap-1.5 rounded-full border border-white/50 px-3.5 py-2 text-xs font-bold text-white">
+<Share2 size={13} /> シェア
+</button>
+</div>
+</div>
+);
+})()}
 {places.length === 0? (
 <p className="py-6 text-center text-sm font-bold text-neutral-500">
 {savedOnly ? '保存した店はまだない。気になる店を保存してみて。' : prefecture !== 'すべて' && PLACES.every((p) => p.prefecture !== prefecture) ? `${prefecture}はまだ取材前。これから増やしていく。` : '条件に合う店はまだない。これから増やしていく。'}
@@ -1072,12 +1267,17 @@ data-place-card={place.id}
 onClick={() => focusPlace(place)}
 aria-pressed={active}
 style={catVars(place.category)}
-className={`flex min-h-[88px] w-full items-center gap-3.5 rounded-2xl border p-3.5 text-left shadow-sm transition sm:min-h-[96px] sm:p-4 ${
+className={`relative flex min-h-[88px] w-full items-center gap-3.5 rounded-2xl border p-3.5 text-left shadow-sm transition sm:min-h-[96px] sm:p-4 ${
 active
 ? 'border-[#0a0a0a] bg-[#0a0a0a] text-white shadow-md'
 : 'border-neutral-200 bg-white text-[#0a0a0a] active:bg-neutral-50'
 }`}
 >
+{course && (
+<span className="boku-course-num" aria-label={`${course.ids.indexOf(place.id) + 1}軒目`}>
+{course.ids.indexOf(place.id) + 1}
+</span>
+)}
 <span
 aria-hidden="true"
 className="boku-photo-frame"
@@ -1156,6 +1356,61 @@ className="boku-request-fab fixed right-3 bottom-[max(0.85rem,env(safe-area-inse
 )}
 
 {showRequest && <RequestModal onClose={() => setShowRequest(false)} />}
+{showMoods && (
+<MoodModal
+weather={weather}
+onClose={() => setShowMoods(false)}
+onPick={(moodId) => makeCourse(moodId)}
+/>
+)}
+</div>
+);
+}
+
+function MoodModal({ weather, onClose, onPick }) {
+return (
+<div className="boku-backdrop fixed inset-0 z-[1000] flex items-end justify-center bg-black/50 sm:items-center">
+<div className="boku-modal max-h-[92%] w-full max-w-md overflow-y-auto rounded-t-3xl bg-[#fafafa] p-5 sm:rounded-3xl">
+<div className="flex items-start justify-between">
+<div>
+<div className="flex items-center gap-2">
+<span className="h-[3px] w-6 rounded bg-[#0a0a0a]" />
+<p className="text-[11px] font-bold tracking-[0.25em] text-neutral-500">DATE COURSE</p>
+</div>
+<h2 className="mt-1.5 text-xl font-extrabold tracking-tight">今日はどんな気分？</h2>
+<p className="mt-1 text-sm text-neutral-500">
+気分に合わせて3軒のコースを作ります。時間帯{weather ? 'と天気' : ''}も加味します。
+</p>
+</div>
+<button onClick={onClose} className="text-neutral-400" aria-label="閉じる">
+<X size={20} />
+</button>
+</div>
+<div className="mt-4 space-y-2">
+{MOODS.map((mood) => {
+const Icon = mood.icon;
+return (
+<button
+key={mood.id}
+onClick={() => onPick(mood.id)}
+className="boku-mood-btn flex w-full items-center gap-3.5 rounded-2xl border border-neutral-300 bg-white p-4 text-left shadow-sm"
+>
+<span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#0a0a0a] text-white">
+<Icon size={19} />
+</span>
+<span className="min-w-0 flex-1">
+<span className="block text-base font-extrabold tracking-tight">{mood.label}</span>
+<span className="block truncate text-xs font-bold text-neutral-500">{mood.desc}</span>
+</span>
+<span aria-hidden="true" className="shrink-0 text-lg font-extrabold text-neutral-400">→</span>
+</button>
+);
+})}
+</div>
+<p className="mt-3 text-center text-[11px] text-neutral-400">
+BETA版につき掲載店は架空です。コースは提案です
+</p>
+</div>
 </div>
 );
 }
