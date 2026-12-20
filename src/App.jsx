@@ -404,7 +404,7 @@ const share = async (place) => {
 play('pop');
 const text = place
 ? `BOKU MAP｜${place.name}（${place.prefecture}・${place.city}）`
-: 'BOKU MAP｜九州の人と店のマップ';
+: 'BOKU MAP';
 const url = place
 ? `${window.location.origin}${window.location.pathname}?place=${place.id}`
 : `${window.location.origin}${window.location.pathname}`;
