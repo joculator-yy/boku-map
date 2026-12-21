@@ -1670,26 +1670,6 @@ return (
 <div
 key={selected.id}
 ref={sheetRef}
-onTouchStart={(e) => { e.currentTarget.dataset.swipeX = e.touches[0].clientX; e.currentTarget.dataset.swipeY = e.touches[0].clientY; }}
-onTouchMove={(e) => {
-const dx = e.touches[0].clientX - Number(e.currentTarget.dataset.swipeX || 0);
-const dy = e.touches[0].clientY - Number(e.currentTarget.dataset.swipeY || 0);
-if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 8) {
-e.currentTarget.style.transition = 'none';
-e.currentTarget.style.transform = `translateX(${dx * 0.32}px)`;
-}
-}}
-onTouchEnd={(e) => {
-const dx = e.changedTouches[0].clientX - Number(e.currentTarget.dataset.swipeX || 0);
-const dy = e.changedTouches[0].clientY - Number(e.currentTarget.dataset.swipeY || 0);
-e.currentTarget.style.transition = 'transform .28s cubic-bezier(.22,1.2,.36,1)';
-e.currentTarget.style.transform = '';
-if (Math.abs(dx) < 55 || Math.abs(dx) < Math.abs(dy)) return;
-const list = places.length ? places : PLACES;
-const i = list.findIndex((p) => p.id === selected.id);
-play('chip'); buzz(10);
-focusPlace(list[(i + (dx < 0 ? 1 : -1) + list.length) % list.length]);
-}}
 className="boku-sheet fixed inset-x-0 bottom-0 z-[950] sm:right-5 sm:bottom-5 sm:left-auto sm:w-96"
 role="dialog"
 aria-label={`${selected.name}の詳細`}
@@ -1800,9 +1780,6 @@ className="boku-chip-active inline-flex shrink-0 items-center gap-1.5 rounded-fu
 <Shuffle size={14} /> もう一軒引く
 </button>
 </div>
-{sheetExpanded && (
-<p className="mt-2 text-center text-[11px] font-bold text-neutral-400">左右スワイプで前後の店へ</p>
-)}
 </div>
 </div>
 </div>
