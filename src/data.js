@@ -2,6 +2,7 @@
 export const PREFECTURES = ['すべて', '福岡', '佐賀', '長崎', '熊本', '大分', '宮崎', '鹿児島'];
 
 // slots: 'morning' 朝開く / 'day' 昼 / 'night' 夜寄り
+// ownerPhoto: 実店の店主写真URLを足すと、似顔絵アイコンから写真に差し替わる（ベータは未設定）
 export const PLACES = [
   { id:'hikari-no', name:'ヒカリノ珈琲', person:'朝倉 凪さん', quote:'朝の一杯で、その日が決まる気がして。', prefecture:'福岡', city:'糸島市', category:'コーヒー', hours:'7:30–15:00 / 火曜定休', note:'海に近い小さな焙煎所。朝の光の中で飲む浅煎りが名物。', address:'福岡県糸島市（架空）', lat:33.557, lng:130.195, slots:['morning','day'] },
   { id:'yoru-no-oto', name:'ヨルノオト', person:'月島 律さん', quote:'レコードは、夜にいちばん正直だと思う。', prefecture:'福岡', city:'福岡市', category:'レコードバー', hours:'18:00–24:00 / 日曜定休', note:'壁一面のレコードと静かなカウンター。夜だけ開く大人の一軒。', address:'福岡県福岡市（架空）', lat:33.591, lng:130.398, slots:['night'] },

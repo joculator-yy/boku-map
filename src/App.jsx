@@ -146,6 +146,86 @@ function timeSlot(h=new Date().getHours()){ return h<11?'morning':h<17?'day':'ni
 const SLOT_LABEL={morning:'朝の一軒',day:'昼の一軒',night:'夜の一軒'};
 const CATEGORIES = ['すべて', ...new Set(PLACES.map((p) => p.category))];
 
+
+// 店主の顔: ベータは似顔絵風SVG線画。実店に戻すときは data.js の各店に
+// ownerPhoto: 'URL' を足すだけで写真に差し替わる（下の OwnerAvatar 参照）。
+const OWNER_STYLES = {
+  'hikari-no': { hair: 'bun', acc: 'none' },
+  'yoru-no-oto': { hair: 'short', acc: 'headphones' },
+  'tsuchi-no-wa': { hair: 'bob', acc: 'glasses' },
+  'umi-to-cha': { hair: 'long', acc: 'none' },
+  'saka-no-ie': { hair: 'bob', acc: 'hat' },
+  'asa-kuma': { hair: 'short', acc: 'cap' },
+  'yoru-kuma': { hair: 'long', acc: 'glasses' },
+  'beppu-furugi': { hair: 'curly', acc: 'beard' },
+  'miyazaki-record': { hair: 'short', acc: 'beard' },
+  'kago-asa': { hair: 'bun', acc: 'cap' },
+  'kirishima-kashi': { hair: 'bob', acc: 'none' },
+};
+function OwnerAvatar({ place, className = '' }) {
+  if (place.ownerPhoto) {
+    return <img src={place.ownerPhoto} alt={`${place.person || place.name}の写真`} className={`boku-owner-photo ${className}`} loading="lazy" />;
+  }
+  const st = OWNER_STYLES[place.id] || { hair: 'short', acc: 'none' };
+  const hair = {
+    bun: <><circle cx="32" cy="9" r="5" /><path d="M17 30c-1-11 6-18 15-18s16 7 15 18c-3-7-8-10-15-10s-12 3-15 10z" /></>,
+    bob: <path d="M15 42c-2-16 5-29 17-29s19 13 17 29l-6 1c1-9 0-16-3-20-5 3-11 3-16 0-3 4-4 11-3 20z" />,
+    long: <path d="M14 52c-2-20 5-39 18-39s20 19 18 39l-7 1c2-12 1-23-3-30-5 3-11 3-16 0-4 7-5 18-3 30z" />,
+    curly: <path d="M16 28a6 6 0 0 1 3-11 7 7 0 0 1 8-5 7 7 0 0 1 10 0 7 7 0 0 1 8 5 6 6 0 0 1 3 11c-4-5-9-7-16-7s-12 2-16 7z" />,
+    short: <path d="M17 29c0-10 7-16 15-16s15 6 15 16c-4-6-9-8-15-8s-11 2-15 8z" />,
+  }[st.hair];
+  const acc = {
+    glasses: <><circle cx="25" cy="33" r="5" /><circle cx="39" cy="33" r="5" /><path d="M30 33h4M20 32l-3-1M44 32l3-1" /></>,
+    cap: <><path d="M16 22c2-7 8-11 16-11s14 4 16 11z" /><path d="M12 23h40" /></>,
+    hat: <><path d="M20 20c1-6 6-9 12-9s11 3 12 9z" /><path d="M11 21h42" /></>,
+    headphones: <><path d="M15 34c0-12 8-20 17-20s17 8 17 20" /><rect x="11" y="31" width="7" height="12" rx="3" /><rect x="46" y="31" width="7" height="12" rx="3" /></>,
+    beard: <path d="M20 40c1 8 6 12 12 12s11-4 12-12c-3 4-7 6-12 6s-9-2-12-6z" />,
+    none: null,
+  }[st.acc];
+  return (
+    <svg viewBox="0 0 64 64" className={`boku-owner-avatar ${className}`} role="img" aria-label={`${place.person || place.name}の似顔絵`}>
+      <circle cx="32" cy="32" r="15" />
+      {hair}
+      {st.acc !== 'glasses' && <><circle cx="26.5" cy="33" r="1.1" fill="currentColor" stroke="none" /><circle cx="37.5" cy="33" r="1.1" fill="currentColor" stroke="none" /></>}
+      <path d="M27 40c1.6 1.8 3.4 2.6 5 2.6s3.4-.8 5-2.6" />
+      {acc}
+      <path d="M12 64c2-9 10-14 20-14s18 5 20 14" />
+      <path d="M27 51l5 5 5-5" />
+    </svg>
+  );
+}
+
+// 今日の九州: 日付で変わる一言（暦・季節）。天気行と同じ1行に統合し、
+// リストの高さを圧迫しない。特別な日は日付固定、通常日は季節の一言を日替わりで。
+const TODAY_SPECIAL = {
+  '1-1': '元日。九州の朝は、静かに始まる。', '1-7': '七草。胃を休めて、温かいお茶を。',
+  '2-3': '節分。豆まきのあとは、温かい一杯を。', '2-4': '立春。九州にも、春の気配。',
+  '3-3': 'ひな祭り。甘いものが似合う日。', '3-20': '春分の日。昼と夜が同じ長さ。',
+  '4-1': '4月のはじまり。新しい店との出会いを。', '5-5': 'こどもの日。南の空はもう初夏。',
+  '6-21': '夏至。九州の夕方は、まだ明るい。', '7-7': '七夕。夜空とレコードが似合う。',
+  '8-13': 'お盆。帰ってきた人と、迎える人。', '9-23': '秋分の日。夕方の光が柔らかい。',
+  '10-31': 'ハロウィン。夜の店が少し賑やか。', '11-7': '立冬。温かい飲み物の季節。',
+  '12-22': '冬至。一年でいちばん夜が長い日。', '12-24': 'クリスマスイブ。夜の九州を歩こう。',
+  '12-25': 'クリスマス。甘いものと温かい一杯を。', '12-31': '大晦日。今年の九州、ありがとう。',
+};
+const TODAY_SEASON_LINES = {
+  winter: ['冬の九州。温かい一杯がごほうび。', '寒い日は、屋内の店でゆっくり。', '冬の朝の光は、澄んでいて気持ちいい。', '鍋と温泉と、九州の冬。', '夜が長い季節。レコードと本を。'],
+  spring: ['春の九州。花と新しい店を探そう。', '春風の日は、海沿いのカフェへ。', '桜の季節。朝の散歩が気持ちいい。', '春の九州は、緑が濃くなっていく。', '新しい季節、新しい一軒を。'],
+  summer: ['夏の九州。冷たいものが似合う。', '南の空は高く、海が近い。', '夏の夕方、少し涼しくなってから出かけよう。', 'かき氷と冷たいお茶の季節。', '夏の九州、夜の店も賑やか。'],
+  autumn: ['秋の九州。夕方の光がきれい。', '実りの季節。おいしいものが増える。', '秋風の日は、うつわ巡りが似合う。', '紅葉と温泉と、九州の秋。', '秋の夜長。本とレコードを。'],
+};
+function todayKyushuLine(date = new Date()) {
+  const key = `${date.getMonth() + 1}-${date.getDate()}`;
+  const label = `${date.getMonth() + 1}/${date.getDate()} 今日の九州`;
+  // 冬至など前日にも触れる（明日が特別な日なら予告する）
+  const tomorrow = new Date(date); tomorrow.setDate(date.getDate() + 1);
+  const tKey = `${tomorrow.getMonth() + 1}-${tomorrow.getDate()}`;
+  const body = TODAY_SPECIAL[key]
+    || (TODAY_SPECIAL[tKey] ? `明日は${TODAY_SPECIAL[tKey]}` : null)
+    || TODAY_SEASON_LINES[seasonOf(date)][Math.floor((date - new Date(date.getFullYear(), 0, 0)) / 86400000) % 5];
+  return { label, body, full: `${label}｜${body}` };
+}
+
 // 天気連動（Open-Meteo / キー不要）。取得失敗時は null のまま通常動作。
 const PREF_WEATHER_POINT = {
   '福岡': { label: '福岡', lat: 33.591, lng: 130.398 },
@@ -379,6 +459,7 @@ export default function App() {
   });
   const [query, setQuery] = useState('');
   const [savedOnly, setSavedOnly] = useState(false);
+  const [savedMapOnly, setSavedMapOnly] = useState(false); // 地図のピンだけ保存済みに絞る（リストはそのまま）
   const [saved, setSaved] = useState(() => {
     try { return JSON.parse(localStorage.getItem('boku-map-saved') || '[]'); } catch { return []; }
   });
@@ -821,7 +902,11 @@ export default function App() {
     if (!map) return;
     Object.values(markersRef.current).forEach((m) => m.remove());
     markersRef.current = {};
-    places.forEach((place, idx) => {
+    // 保存マップONのときは保存済みのピンだけ（選択中の店は見失わないよう残す）
+    const markerPlaces = savedMapOnly
+      ? PLACES.filter((pl) => saved.includes(pl.id) || pl.id === selectedId)
+      : places;
+    markerPlaces.forEach((place, idx) => {
       const el = document.createElement('button');
       el.className = `boku-pin${place.id === selectedId ? ' active' : ''}${(place.slots || []).includes('night') ? ' boku-pin-night-open' : ''}`;
       const label = PIN_LABELS[place.id] || { short: place.name, pos: 'b' };
@@ -858,7 +943,7 @@ export default function App() {
         .setLngLat([myPos.lng, myPos.lat])
         .addTo(map);
     }
-  }, [places, selectedId, myPos, course]);
+  }, [places, selectedId, myPos, course, savedMapOnly, saved]);
 
   // リストで一番見えているカードのピンを強調する。
   useEffect(() => {
@@ -1110,16 +1195,19 @@ className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-f
 <div className={`boku-controls shrink-0 px-3 transition-all duration-300 ease-out sm:px-5 ${listCompact ? 'pt-1.5 pb-1.5' : 'pt-1.5 pb-1.5'}`}>
 {/* 1行目: 天気＋進捗＋称号＋季節を一行に統合（リストを圧迫しない） */}
 <div className={`flex items-center gap-2 overflow-hidden transition-all duration-300 ${listCompact ? 'max-h-0 opacity-0' : 'max-h-8 opacity-100'}`}>
-<p className="min-w-0 flex-1 truncate text-xs text-neutral-500" title="気になる店をタップして巡ろう。保存・スタンプ・称号も。ベータ版・架空の店">
+{(() => { const today = todayKyushuLine(now); return (
+<p className="min-w-0 flex-1 truncate text-xs text-neutral-500" title={`${today.full}${weather ? ` ${weatherLine(weather)}` : ''} ベータ版・架空の店`}>
+<span className="boku-today-line font-extrabold text-neutral-700">{today.label}｜{today.body}</span>
 {weather ? (
 <span className="boku-weather-line font-bold text-neutral-600">
-{(() => { const Icon = WEATHER_ICON[weather.kind] || CloudSun; return <Icon size={13} className="mr-1 inline -translate-y-px" />; })()}
+{' '}{(() => { const Icon = WEATHER_ICON[weather.kind] || CloudSun; return <Icon size={13} className="mr-1 inline -translate-y-px" />; })()}
 {weatherLine(weather)}
 </span>
 ) : (
-<span className="font-bold text-neutral-600">{(() => { const h = new Date().getHours(); return h < 5 ? '夜更かしの九州散歩。' : h < 11 ? 'おはよう、九州。' : h < 17 ? '今日の九州、どこ行く？' : h < 22 ? '夕方の九州もいい。' : '夜の九州、静かだね。'; })()}</span>
+<span className="font-bold text-neutral-600">{(() => { const h = now.getHours(); return h < 5 ? ' 夜更かしの九州散歩。' : h < 11 ? ' おはよう、九州。' : h < 17 ? ' どこ行く？' : h < 22 ? ' 夕方もいい。' : ' 夜は静かだね。'; })()}</span>
 )}
 </p>
+); })()}
 <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[11px] font-extrabold text-neutral-600" aria-label={`スタンプ ${visited.length}/${PLACES.length}`}>
 <Stamp size={13} /> {visited.length >= PLACES.length ? '全店制覇！' : `${visited.length}/${PLACES.length}`}
 </span>
@@ -1204,6 +1292,20 @@ className={chip(prefecture === pref)}
 ))}
 <button onClick={() => { play('chip'); buzz(8); setSavedOnly((v) => !v); }} aria-pressed={savedOnly} className={chip(savedOnly)}>
 <Bookmark size={13} className="mr-1 inline" />保存{saved.length ? ` ${saved.length}` : ''}
+</button>
+<button onClick={() => {
+play('chip'); buzz(8);
+const next = !savedMapOnly;
+setSavedMapOnly(next);
+if (next) {
+const pts = PLACES.filter((pl) => saved.includes(pl.id));
+if (pts.length) { play('whoosh'); fitPlaces(mapRef.current, pts, { duration: 850, maxZoom: 9.2 }); }
+else celebrate('保存した店はまだない。気になる店を保存してみて');
+} else {
+play('whoosh'); fitPlaces(mapRef.current, places.length ? places : PLACES, { duration: 850, maxZoom: 7.4 });
+}
+}} aria-pressed={savedMapOnly} className={chip(savedMapOnly)} title="保存した店のピンだけを地図に表示">
+<MapIcon size={13} className="mr-1 inline" />保存マップ{saved.length ? ` ${saved.length}` : ''}
 </button>
 {(() => {
 const savedUnvisited = PLACES.filter((pl) => saved.includes(pl.id) && !visited.includes(pl.id));
@@ -1301,10 +1403,18 @@ aria-label="詳細を閉じる"
 </span>
 <span className="boku-stamp" aria-hidden="true" style={{ right: '46px', top: '2px' }}>BOKU</span>
 <h2 className="mt-1.5 pr-10 text-xl leading-tight font-extrabold tracking-tight">{selected.name}</h2>
+<div className="mt-1 flex items-center gap-2.5" style={catVars(selected.category)}>
+<span aria-hidden="true" className="boku-photo-frame boku-owner-frame boku-owner-frame-sm">
+<OwnerAvatar place={selected} />
+<span className="boku-owner-cat" dangerouslySetInnerHTML={{ __html: CATEGORY_ICONS[selected.category] || FALLBACK_ICON }} />
+</span>
+<div className="min-w-0">
 {selected.person && (
-<p className="mt-0.5 text-sm font-bold text-neutral-500">{selected.person}</p>
+<p className="text-sm font-extrabold text-neutral-600">{selected.person}</p>
 )}
-{selected.quote && (<p className={`mt-1.5 border-l-2 border-[#0a0a0a] pl-3 text-sm leading-snug font-bold ${sheetExpanded ? '' : 'line-clamp-2'}`}>「{selected.quote}」{sheetExpanded && <span className="mt-0.5 block text-[11px] font-bold text-neutral-400">— {selected.person}</span>}</p>)}
+{selected.quote && (<p className={`mt-0.5 border-l-2 border-[#0a0a0a] pl-2.5 text-sm leading-snug font-bold ${sheetExpanded ? '' : 'line-clamp-2'}`}>「{selected.quote}」</p>)}
+</div>
+</div>
 {sheetExpanded && (
 <>
 <p className="mt-2.5 text-sm leading-relaxed text-neutral-600">{selected.note}</p>
@@ -1468,11 +1578,10 @@ active
 {course.ids.indexOf(place.id) + 1}
 </span>
 )}
-<span
-aria-hidden="true"
-className="boku-photo-frame"
-dangerouslySetInnerHTML={{ __html: CATEGORY_ICONS[place.category] || FALLBACK_ICON }}
-/>
+<span aria-hidden="true" className="boku-photo-frame boku-owner-frame" style={catVars(place.category)}>
+<OwnerAvatar place={place} />
+<span className="boku-owner-cat" dangerouslySetInnerHTML={{ __html: CATEGORY_ICONS[place.category] || FALLBACK_ICON }} />
+</span>
 <span className="min-w-0 flex-1">
 <span className="block truncate text-base leading-snug font-extrabold tracking-tight">
 {place.name}
@@ -1482,7 +1591,7 @@ dangerouslySetInnerHTML={{ __html: CATEGORY_ICONS[place.category] || FALLBACK_IC
 {place.person? ` / ${place.person}`: ''} / {place.category}
 </span>
 {place.quote && (
-<span className={`boku-card-quote mt-1 block truncate text-[13px] leading-snug font-bold ${active ? 'text-neutral-200' : 'text-neutral-600'}`}>
+<span className={`boku-card-quote mt-1 block truncate border-l-2 pl-2 text-[13px] leading-snug font-extrabold ${active ? 'border-amber-300 text-neutral-100' : 'text-neutral-700'}`} style={active ? undefined : { borderColor: 'var(--cat-ink, #0a0a0a)' }}>
 「{place.quote}」
 </span>
 )}
@@ -1581,7 +1690,7 @@ className="boku-request-fab fixed z-[900] flex min-h-[52px] items-center gap-2.5
 <Plus size={22} strokeWidth={2.75} />
 </span>
 <span className="min-w-0 flex-1 leading-tight">
-<span className="block text-sm font-extrabold tracking-tight">お店をリクエスト</span>
+<span className="block text-sm font-extrabold tracking-tight whitespace-nowrap">お店をリクエスト</span>
 <span className="block truncate text-[11px] font-bold text-neutral-300">あなたの街のお店・人、教えて</span>
 </span>
 <span aria-hidden="true" className="shrink-0 text-lg font-extrabold">→</span>
