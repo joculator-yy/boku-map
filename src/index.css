@@ -85,18 +85,10 @@ button:active { transform: scale(.94); }
 .boku-pin:hover .boku-pin-dot { animation-play-state: paused; }
 .boku-spin .boku-pin-dot { animation: boku-spin .7s cubic-bezier(.34,1.3,.64,1) both; }
 @keyframes boku-spin { 0% { transform: rotate(0) scale(1); } 55% { transform: rotate(300deg) scale(1.45); } 100% { transform: rotate(360deg) scale(1); } }
-.boku-stamp {
-  position: absolute; right: 38px; top: 14px;
-  border: 2px solid #0a0a0a; border-radius: 6px; padding: 1px 7px;
-  font-size: 10px; font-weight: 800; letter-spacing: .18em; color: #0a0a0a;
-  transform: rotate(9deg); opacity: .75; pointer-events: none;
-  animation: boku-stamp-in .4s cubic-bezier(.34,1.8,.64,1) .18s both;
-}
-@keyframes boku-stamp-in { 0% { transform: rotate(26deg) scale(2.1); opacity: 0; } 100% { transform: rotate(9deg) scale(1); opacity: .75; } }
 .maplibregl-canvas { cursor: grab; }
 .maplibregl-canvas:active { cursor: grabbing; }
 @media (prefers-reduced-motion: reduce) {
-  .boku-pin-dot, .boku-pin-shadow, .boku-stamp { animation: none; }
+  .boku-pin-dot, .boku-pin-shadow { animation: none; }
 }
 
 .boku-splash { animation: boku-fade .3s ease both; }
@@ -463,7 +455,6 @@ button:active { transform: scale(.965); }
 .boku-night .boku-sheet-inner .border-neutral-300,
 .boku-night .boku-sheet-inner .border-neutral-400 { border-color: #4b4b52; }
 .boku-night .boku-sheet-inner .border-l-2 { border-color: #fafafa; }
-.boku-night .boku-sheet-inner .boku-stamp { border-color: #fafafa; color: #fafafa; }
 .boku-night .boku-modal { background: #1c1c1e; color: #fafafa; }
 .boku-night .boku-modal .text-neutral-500 { color: #b5b5b5; }
 .boku-night .boku-modal .text-neutral-400 { color: #8a8a8a; }
@@ -802,3 +793,132 @@ header :focus-visible { outline-color: #fff; }
 @media (prefers-reduced-motion: reduce) { .boku-cluster-dot { animation: none; } }
 
 .boku-cluster-label.label-above { top: auto; bottom: calc(100% + 1px); }
+
+/* --- 2026-12-21 refined polish (yukichi: UI/UXを洗練) ---
+   Whitespace + type hierarchy + unified buttons + fewer colours +
+   slower, softer, minimal motion. No layout heights change: the shop
+   list keeps showing the same number of cards. */
+body {
+  letter-spacing: .01em;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Fewer colours: season/weather accents settle to neutral grey */
+.season-winter, .season-spring, .season-summer, .season-autumn {
+  background: linear-gradient(180deg, #f7f7f6 0%, #fafafa 42%);
+}
+.season-winter .boku-weather-line, .season-spring .boku-weather-line,
+.season-summer .boku-weather-line, .season-autumn .boku-weather-line { color: #737373; }
+.boku-season-tint { opacity: .45; }
+.boku-season-layer { opacity: .5; }
+.boku-progress-fill { background: #111111; }
+.boku-night .boku-progress-fill { background: #fafafa; }
+.boku-next-action-tag { background: #111111; color: #ffffff; }
+.boku-night .boku-next-action-tag { background: #fafafa; color: #111111; }
+.boku-celebration { border-color: rgba(255,255,255,.35); box-shadow: 0 10px 28px rgba(10,10,10,.28); }
+
+/* Category colour becomes a whisper: neutral frame, muted line work */
+.boku-photo-frame {
+  background: linear-gradient(155deg, #f7f5f2, #ffffff 135%);
+  border-color: #e8e4de;
+}
+.boku-owner-avatar {
+  stroke: color-mix(in srgb, var(--cat-ink, #0a0a0a) 52%, #57534e);
+  stroke-width: 2.1;
+}
+.boku-owner-cat {
+  color: color-mix(in srgb, var(--cat-ink, #0a0a0a) 55%, #57534e);
+  border-color: #e8e4de; box-shadow: none;
+}
+.boku-pin-dot {
+  background: #ffffff;
+  color: color-mix(in srgb, var(--cat-ink, #0a0a0a) 62%, #44403c);
+  border: 1.5px solid color-mix(in srgb, var(--cat-ink, #0a0a0a) 45%, #d6d3d1);
+  box-shadow: 0 2px 8px rgba(10,10,10,.16);
+}
+.boku-pin-label {
+  border: 1px solid rgba(10,10,10,.14);
+  box-shadow: 0 1px 5px rgba(10,10,10,.10);
+  font-weight: 700; letter-spacing: .03em;
+}
+.boku-cluster-dot { border-width: 2px; box-shadow: 0 3px 10px rgba(10,10,10,.22); }
+.boku-cluster-label { border-color: rgba(10,10,10,.10); box-shadow: 0 1px 5px rgba(10,10,10,.08); font-weight: 700; }
+
+/* Unified buttons/chips: one hairline, one ink, no extra shadows */
+.boku-chip, .boku-badge-strip, .boku-search {
+  border-color: #e3e1de !important; box-shadow: none !important;
+}
+.boku-chip { color: #525252; }
+.boku-course-btn { border-color: #111111; }
+header button, header a { border-color: rgba(255,255,255,.28); }
+.boku-next-action { border: 1px solid #e3e1de; box-shadow: 0 6px 20px rgba(10,10,10,.14); }
+.boku-request-fab { box-shadow: 0 8px 22px rgba(10,10,10,.24) !important; }
+.boku-mood-btn, .boku-badge-card { border-color: #e7e5e4; box-shadow: none; }
+.boku-sheet-inner { box-shadow: 0 -6px 28px rgba(10,10,10,.16); padding-left: 1.25rem; padding-right: 1.25rem; }
+.boku-sheet-inner .border-l-2 { border-left-width: 1px; border-color: #d6d3d1; }
+.boku-night .boku-sheet-inner .border-l-2 { border-color: #52525b; }
+.boku-modal { box-shadow: 0 18px 48px rgba(10,10,10,.22); }
+
+/* Type hierarchy: name leads, meta recedes, quote sits quieter */
+.boku-list { background: #f7f7f6; }
+.boku-list-head { background: #f7f7f6; box-shadow: 0 1px 0 rgba(10,10,10,.05); }
+.boku-night .boku-list, .boku-night .boku-list-head { background: #101012; }
+.boku-list li > button {
+  border-color: #e9e7e4; border-radius: 20px;
+  box-shadow: 0 1px 3px rgba(10,10,10,.05);
+  padding-left: 14px; padding-right: 14px; gap: 14px;
+}
+.boku-list li > button[aria-pressed="true"] { box-shadow: 0 6px 18px rgba(10,10,10,.20); }
+.boku-card-meta { color: #8a8a8a; letter-spacing: .045em; margin-top: 3px; }
+.boku-card-quote {
+  border-left-width: 1px; padding-left: 10px; margin-top: 6px;
+  color: #404040; letter-spacing: .015em;
+}
+.boku-list li > button[aria-pressed="true"] .boku-card-quote { color: #f5f5f5; }
+.boku-sheet-inner h2 { letter-spacing: -.015em; }
+.boku-today-line { letter-spacing: .02em; }
+
+/* Slower, softer, minimal motion */
+button { transition: transform .25s cubic-bezier(.22,1,.36,1), background .25s ease, color .25s ease, border-color .25s ease; }
+button:active { transform: scale(.985); }
+.boku-pin:active { transform: none; }
+.boku-pin .boku-pin-dot { animation: boku-soft-in .6s cubic-bezier(.22,1,.36,1) both; }
+.boku-pin.active .boku-pin-dot { animation: none; }
+.boku-pin-shadow { animation: none; opacity: .55; }
+.boku-pin:hover .boku-pin-dot { transform: scale(1.08); }
+@keyframes boku-soft-in { 0% { opacity: 0; } 100% { opacity: 1; } }
+.boku-row { animation: boku-row-soft .55s cubic-bezier(.22,1,.36,1) both; }
+@keyframes boku-row-soft { 0% { transform: translateY(8px); opacity: 0; } 100% { transform: translateY(0); opacity: 1; } }
+.boku-card { animation: boku-row-soft .55s cubic-bezier(.22,1,.36,1) both; }
+.boku-sheet { animation: boku-sheet-soft .5s cubic-bezier(.22,1,.36,1) backwards; }
+@keyframes boku-sheet-soft { 0% { transform: translateY(24px); opacity: 0; } 100% { transform: translateY(0); opacity: 1; } }
+.boku-modal { animation: boku-modal-soft .5s cubic-bezier(.22,1,.36,1) both; }
+@keyframes boku-modal-soft { 0% { transform: translateY(18px); opacity: 0; } 100% { transform: translateY(0); opacity: 1; } }
+.boku-backdrop { animation-duration: .35s; backdrop-filter: blur(2px); }
+.boku-request-fab, .boku-next-action { animation: boku-dock-soft .6s cubic-bezier(.22,1,.36,1) both; }
+@keyframes boku-dock-soft { 0% { transform: translateY(12px); opacity: 0; } 100% { transform: translateY(0); opacity: 1; } }
+.boku-splash-cta { animation: none; }
+.boku-wave .boku-letter { animation: boku-letter-soft .6s cubic-bezier(.22,1,.36,1) both; }
+@keyframes boku-letter-soft { 0% { transform: translateY(0); } 45% { transform: translateY(-4px); } 100% { transform: translateY(0); } }
+.boku-cluster-dot { animation: boku-soft-in .6s cubic-bezier(.22,1,.36,1) both; }
+.boku-cluster:hover .boku-cluster-dot { transform: scale(1.05); }
+.boku-course-banner, .boku-celebration { animation: boku-row-soft .55s cubic-bezier(.22,1,.36,1) both; }
+.boku-celebration { animation-name: boku-celebrate-soft; }
+@keyframes boku-celebrate-soft {
+  0% { transform: translateX(-50%) translateY(-8px); opacity: 0; }
+  100% { transform: translateX(-50%) translateY(0); opacity: 1; }
+}
+.boku-shuffle-card { animation: boku-row-soft .45s cubic-bezier(.22,1,.36,1) both; border-width: 1px; box-shadow: 0 12px 32px rgba(10,10,10,.22); }
+.boku-shuffle-card.decided { animation: boku-row-soft .55s cubic-bezier(.22,1,.36,1) both; }
+.boku-night .boku-pin-night-open .boku-pin-dot {
+  box-shadow: 0 0 0 2px rgba(255,214,140,.28), 0 0 14px 4px rgba(255,190,90,.38);
+}
+.boku-night .boku-pin-night-open .boku-pin-dot::after { animation-duration: 3.6s; border-width: 1px; }
+.boku-badge-card:not(:disabled):hover { transform: none; border-color: #d6d3d1; }
+@media (prefers-reduced-motion: reduce) {
+  .boku-pin .boku-pin-dot, .boku-row, .boku-card, .boku-sheet, .boku-modal,
+  .boku-request-fab, .boku-next-action, .boku-cluster-dot, .boku-course-banner,
+  .boku-celebration, .boku-shuffle-card { animation: none; }
+  button { transition: none; }
+}

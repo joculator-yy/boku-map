@@ -1728,7 +1728,6 @@ aria-label="詳細を閉じる"
 <span className="inline-block max-w-[calc(100%-7rem)] truncate rounded-full bg-neutral-100 px-2.5 py-0.5 text-[11px] font-bold text-neutral-600">
 {selected.prefecture}・{selected.city} / {selected.category}
 </span>
-<span className="boku-stamp" aria-hidden="true" style={{ right: '46px', top: '2px' }}>BOKU</span>
 <h2 className="mt-1.5 pr-10 text-xl leading-tight font-extrabold tracking-tight">{selected.name}</h2>
 <div className="mt-1 flex items-center gap-2.5" style={catVars(selected.category)}>
 <span aria-hidden="true" className="boku-photo-frame boku-owner-frame boku-owner-frame-sm">
@@ -1846,7 +1845,7 @@ return (
 const done = course.ids.filter((id) => visited.includes(id)).length;
 const left = course.ids.length - done;
 return (
-<p className="mt-1.5 text-[11px] font-extrabold text-amber-300">
+<p className="mt-1.5 text-[11px] font-extrabold text-neutral-300">
 {left === 0 ? 'コース制覇！' : done > 0 ? `あと${left}軒でコース制覇（${done}/${course.ids.length}）` : '順番に巡ってみて'}
 </p>
 );
@@ -1921,14 +1920,14 @@ active
 {place.person? ` / ${place.person}`: ''} / {place.category}
 </span>
 {place.quote && (
-<span className={`boku-card-quote mt-1 block truncate border-l-2 pl-2 text-[13px] leading-snug font-extrabold ${active ? 'border-amber-300 text-neutral-100' : 'text-neutral-700'}`} style={active ? undefined : { borderColor: 'var(--cat-ink, #0a0a0a)' }}>
+<span className={`boku-card-quote mt-1 block truncate border-l-2 pl-2 text-[13px] leading-snug font-extrabold ${active ? 'border-white/40 text-neutral-100' : 'text-neutral-700'}`} style={active ? undefined : { borderColor: '#d6d3d1' }}>
 「{place.quote}」
 </span>
 )}
 </span>
 <span className="flex shrink-0 flex-col items-end gap-1.5">
 {night && (place.slots || []).includes('night') && (
-<span className={`boku-night-badge rounded-full border px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap ${active ? 'border-amber-300/70 text-amber-200' : 'border-amber-300 bg-amber-50 text-amber-700'}`}>
+<span className={`boku-night-badge rounded-full border px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap ${active ? 'border-white/50 text-white' : 'border-neutral-300 bg-neutral-50 text-neutral-600'}`}>
 夜も開いてる
 </span>
 )}
