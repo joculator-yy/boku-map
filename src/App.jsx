@@ -3,7 +3,7 @@ import { Map as MapLibreMap, Marker, NavigationControl, setWorkerUrl } from 'map
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 
 setWorkerUrl(workerUrl);
-import { Bookmark, Check, Clock, Cloud, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Copy, Instagram, LocateFixed, MapPin, Navigation, Plus, Search, Moon, Route, Share2, Shuffle, Stamp, Sun, Volume2, VolumeX, X, ChevronUp, ChevronDown, Snowflake, Flower2, Leaf, Heart, Sparkles, RotateCcw, Award, Sunrise, MoonStar, Coffee, Crown, Compass, Route as RouteIcon, Dices, Send, Umbrella, Trophy, Footprints, Map as MapIcon, Palette } from 'lucide-react';
+import { Bookmark, Check, Clock, Cloud, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Copy, Instagram, LocateFixed, MapPin, Navigation, Plus, Search, Moon, Route, Share2, Shuffle, Stamp, Sun, Volume2, VolumeX, X, ChevronUp, ChevronDown, Snowflake, Flower2, Leaf, Heart, Sparkles, RotateCcw, Award, Sunrise, MoonStar, Coffee, Crown, Compass, Route as RouteIcon, Dices, Send, Umbrella, Trophy, Footprints, Map as MapIcon, Palette, ImageDown } from 'lucide-react';
 import { PLACES, PREFECTURES } from './data.js';
 import { BOKU_LOGO } from './boku-logo-data.js';
 
@@ -64,12 +64,30 @@ function fitPlaces(map, list, { duration = 0, maxZoom = 7.4 } = {}) {
   }
   const lngs = list.map((p) => p.lng);
   const lats = list.map((p) => p.lat);
-  map.fitBounds(
-    [[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]],
-    // 下は帰属表示バー＋ラベル分を多めに空ける（鹿児島ラベル対策）。
-    // 上・左右もラベル分を確保し、初期表示で全ラベルが地図内に収まるようにする。
-    { padding: { top: 40, bottom: 88, left: 48, right: 48 }, maxZoom, duration, essential: true }
+  const minLng = Math.min(...lngs); const maxLng = Math.max(...lngs);
+  const minLat = Math.min(...lats); const maxLat = Math.max(...lats);
+  // 下はリストの重なり＋帰属表示バー分、上・左右はラベル分を空ける。
+  const pad = { top: 24, bottom: 44, left: 56, right: 56 };
+  const el = map.getContainer();
+  const width = Math.max(el.clientWidth - pad.left - pad.right, 80);
+  const height = Math.max(el.clientHeight - pad.top - pad.bottom, 60);
+  const mercY = (lat) => (1 - Math.log(Math.tan((lat * Math.PI) / 180) + 1 / Math.cos((lat * Math.PI) / 180)) / Math.PI) / 2;
+  const xFrac = Math.max((maxLng - minLng) / 360, 1e-6);
+  const yFrac = Math.max(mercY(minLat) - mercY(maxLat), 1e-6);
+  const zoom = Math.min(
+    Math.log2(width / (512 * xFrac)),
+    Math.log2(height / (512 * yFrac)),
+    maxZoom
   );
+  const world = 512 * 2 ** zoom;
+  const centerY = (mercY(minLat) + mercY(maxLat)) / 2 + (pad.bottom - pad.top) / 2 / world;
+  const centerLat = (Math.atan(Math.sinh(Math.PI * (1 - 2 * centerY))) * 180) / Math.PI;
+  const camera = {
+    center: [(minLng + maxLng) / 2, centerLat],
+    zoom, pitch: 0, bearing: 0, essential: true,
+  };
+  if (duration > 0) map.easeTo({ ...camera, duration });
+  else map.jumpTo(camera);
 }
 const PREF_CENTER = {
   'すべて': { center: KYUSHU_CENTER, zoom: 6.4 },
@@ -440,6 +458,167 @@ function loadBadgeState() {
   } catch { return fallback; }
 }
 
+
+// 検索: 店名だけでなく気分・時間帯・カテゴリの言葉でも引けるようにする。
+// 「朝」「夜」「うつわ」「おしゃれ」「雨の日」など。複数語はAND。
+const SLOT_WORDS = {
+  morning: '朝 朝活 モーニング morning 早朝',
+  day: '昼 ランチ 昼下がり day',
+  night: '夜 夜更かし ナイト night バー',
+};
+const CATEGORY_WORDS = {
+  'コーヒー': '珈琲 coffee カフェ 喫茶',
+  'カフェ': 'cafe コーヒー 珈琲 喫茶',
+  'レコードバー': 'レコード 音楽 バー vinyl',
+  'レコードカフェ': 'レコード 音楽 食堂 ごはん vinyl',
+  'うつわ・暮らし': 'うつわ 器 陶器 暮らし 雑貨 陶房',
+  '本・雑貨': '本 書店 本屋 雑貨 読書',
+  '古着': 'ヴィンテージ 服 ファッション vintage',
+  'お菓子': 'スイーツ ケーキ 甘いもの タルト 菓子',
+};
+const MOOD_WORDS = {
+  nonbiri: 'のんびり ゆっくり 静か',
+  oshare: 'おしゃれ お洒落',
+  ame: '雨 雨の日 屋内',
+  yoru: '夜デート デート',
+  asa: '朝活 朝',
+};
+const normalizeSearch = (t) => String(t || '')
+  .toLowerCase()
+  .replace(/[\u30a1-\u30f6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60)) // カタカナ→ひらがな
+  .replace(/[\s　・／/]/g, '');
+function placeSearchText(place) {
+  const moods = Object.entries(MOOD_TAGS)
+    .filter(([id]) => id === place.id)
+    .flatMap(([, tags]) => tags.map((t) => MOOD_WORDS[t] || ''));
+  return normalizeSearch([
+    place.name, place.person, place.city, place.prefecture, place.category,
+    place.note, place.quote, place.address, place.hours,
+    ...(place.slots || []).map((sl) => SLOT_WORDS[sl] || ''),
+    CATEGORY_WORDS[place.category] || '',
+    ...moods,
+    (WEATHER_TAGS[place.id] || []).includes('rain') ? '雨の日向き' : '',
+  ].join(' '));
+}
+function matchesQuery(place, query) {
+  const tokens = query.trim().split(/[\s　、,]+/).filter(Boolean).map(normalizeSearch);
+  if (!tokens.length) return true;
+  const hay = placeSearchText(place);
+  return tokens.every((t) => hay.includes(t));
+}
+
+// シェア画像: コース／保存マップをCanvasで描いて画像として共有・保存する。
+// 外部送信なし（端末内生成）。1080x1350（SNSフィード向け 4:5）。
+function truncateToWidth(ctx, text, maxWidth) {
+  let t = String(text || '');
+  if (ctx.measureText(t).width <= maxWidth) return t;
+  while (t.length > 1 && ctx.measureText(`${t}…`).width > maxWidth) t = t.slice(0, -1);
+  return `${t}…`;
+}
+async function makeShareImage({ title, subtitle, places, numbered = true }) {
+  try { await document.fonts.ready; } catch {}
+  const W = 1080; const H = 1350;
+  const canvas = document.createElement('canvas');
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  const font = (w, size) => `${w} ${size}px "Jost", "Noto Sans JP", sans-serif`;
+  // 背景とヘッダー
+  ctx.fillStyle = '#fafafa'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#0a0a0a'; ctx.fillRect(0, 0, W, 168);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = font(800, 56); ctx.textBaseline = 'middle';
+  ctx.fillText('BOKU MAP', 56, 66);
+  ctx.font = font(700, 30); ctx.fillStyle = '#d4d4d4';
+  ctx.fillText(truncateToWidth(ctx, subtitle, W - 112), 56, 126);
+  ctx.font = font(800, 44); ctx.fillStyle = '#0a0a0a';
+  ctx.fillText(truncateToWidth(ctx, title, W - 112), 56, 222);
+  // ミニマップ（対象店の範囲に寄せ、全店を薄く文脈表示）
+  const mapX = 56; const mapY = 272; const mapW = W - 112; const mapH = 400;
+  ctx.fillStyle = '#eef1ee';
+  ctx.beginPath(); ctx.roundRect(mapX, mapY, mapW, mapH, 28); ctx.fill();
+  const lngs = places.map((pl) => pl.lng); const lats = places.map((pl) => pl.lat);
+  const padLng = Math.max(0.22, (Math.max(...lngs) - Math.min(...lngs)) * 0.28);
+  const padLat = Math.max(0.18, (Math.max(...lats) - Math.min(...lats)) * 0.28);
+  const minLng = Math.min(...lngs) - padLng; const maxLng = Math.max(...lngs) + padLng;
+  const minLat = Math.min(...lats) - padLat; const maxLat = Math.max(...lats) + padLat;
+  const proj = (pl) => [
+    mapX + ((pl.lng - minLng) / (maxLng - minLng)) * mapW,
+    mapY + (1 - (pl.lat - minLat) / (maxLat - minLat)) * mapH,
+  ];
+  ctx.save();
+  ctx.beginPath(); ctx.roundRect(mapX, mapY, mapW, mapH, 28); ctx.clip();
+  PLACES.forEach((pl) => {
+    if (places.includes(pl)) return;
+    const [x, y] = proj(pl);
+    ctx.fillStyle = '#c9cdc9';
+    ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.fill();
+  });
+  if (places.length >= 2) {
+    ctx.strokeStyle = '#0a0a0a'; ctx.lineWidth = 4; ctx.setLineDash([2, 14]);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    places.forEach((pl, i) => { const [x, y] = proj(pl); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+    ctx.stroke(); ctx.setLineDash([]);
+  }
+  places.forEach((pl, i) => {
+    const [x, y] = proj(pl);
+    ctx.fillStyle = '#0a0a0a';
+    ctx.beginPath(); ctx.arc(x, y, 26, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4; ctx.stroke();
+    ctx.fillStyle = '#ffffff'; ctx.font = font(800, 30);
+    ctx.textAlign = 'center';
+    ctx.fillText(numbered ? String(i + 1) : '★', x, y + 1);
+    ctx.textAlign = 'left';
+  });
+  ctx.restore();
+  // 店リスト
+  const listTop = mapY + mapH + 44;
+  const footerH = 92;
+  const avail = H - footerH - listTop;
+  const rowH = Math.min(118, avail / Math.max(places.length, 1));
+  const showQuote = places.length <= 5;
+  places.forEach((pl, i) => {
+    const y = listTop + i * rowH;
+    ctx.fillStyle = '#0a0a0a';
+    ctx.beginPath(); ctx.arc(84, y + rowH / 2 - (showQuote ? 14 : 0), 24, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff'; ctx.font = font(800, 28); ctx.textAlign = 'center';
+    ctx.fillText(numbered ? String(i + 1) : '★', 84, y + rowH / 2 - (showQuote ? 13 : -1));
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#0a0a0a'; ctx.font = font(800, showQuote ? 40 : 34);
+    ctx.fillText(truncateToWidth(ctx, pl.name, W - 210), 132, y + (showQuote ? 26 : rowH / 2 - 16));
+    ctx.fillStyle = '#737373'; ctx.font = font(700, 26);
+    const meta = `${pl.prefecture}・${pl.city} / ${pl.category}${pl.person ? ` / ${pl.person}` : ''}`;
+    ctx.fillText(truncateToWidth(ctx, meta, W - 210), 132, y + (showQuote ? 66 : rowH / 2 + 22));
+    if (showQuote && pl.quote) {
+      ctx.fillStyle = '#404040'; ctx.font = font(700, 27);
+      ctx.fillText(truncateToWidth(ctx, `「${pl.quote}」`, W - 210), 132, y + 102);
+    }
+  });
+  // フッター
+  ctx.fillStyle = '#a3a3a3'; ctx.font = font(700, 25);
+  ctx.fillText('BETA版 — 掲載店は架空です', 56, H - 52);
+  ctx.textAlign = 'right';
+  ctx.fillText('joculator-yy.github.io/boku-map', W - 56, H - 52);
+  ctx.textAlign = 'left';
+  return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+}
+async function shareImageFile(blob, filename, text) {
+  if (!blob) return 'failed';
+  const file = new File([blob], filename, { type: 'image/png' });
+  if (navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: 'BOKU MAP', text });
+      return 'shared';
+    } catch { return 'cancelled'; }
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  return 'downloaded';
+}
+
 function distanceKm(a, b) {
   const rad = (d) => (d * Math.PI) / 180;
   const dLat = rad(b.lat - a.lat);
@@ -483,6 +662,8 @@ export default function App() {
   const season = seasonOf(now);
   const [seasonOn, setSeasonOn] = useState(() => localStorage.getItem('boku-map-season') !== 'off');
   const [focusId, setFocusId] = useState(null); // リストで見えているカード
+  const [clustered, setClustered] = useState(true); // 遠いズームでは県ごとにまとめる
+  const clusteredRef = useRef(true);
   const [spinId, setSpinId] = useState(null); // 抽選中に光るピン
   const [decidedId, setDecidedId] = useState(null); // 抽選が決まった瞬間
   const [course, setCourse] = useState(() => {
@@ -554,13 +735,12 @@ export default function App() {
       if (myPos) list = list.map((pl) => ({ ...pl, dist: distanceKm(myPos, pl) }));
       return list;
     }
-    const q = query.trim().toLowerCase();
     let list = PLACES.filter(
       (p) =>
         (prefecture === 'すべて' || p.prefecture === prefecture) &&
         (category === 'すべて' || p.category === category) &&
         (!savedOnly || saved.includes(p.id)) &&
-        (!q || `${p.name} ${p.person} ${p.city} ${p.prefecture} ${p.category}`.toLowerCase().includes(q))
+        matchesQuery(p, query)
     );
     if (myPos) {
       list = list.map((p) => ({ ...p, dist: distanceKm(myPos, p) }));
@@ -657,6 +837,40 @@ export default function App() {
     } else {
       await navigator.clipboard.writeText(`${text}\n${url}`);
     }
+  };
+
+  const shareCourseImage = async () => {
+    if (!course) return;
+    play('pop'); buzz(10);
+    const mood = MOODS.find((m) => m.id === course.mood);
+    const pts = course.ids.map((id) => PLACES.find((pl) => pl.id === id)).filter(Boolean);
+    const blob = await makeShareImage({
+      title: `気分コース「${mood?.label || ''}」`,
+      subtitle: todayKyushuLine(now).full,
+      places: pts,
+    });
+    const result = await shareImageFile(blob, 'boku-map-course.png', `BOKU MAP｜気分コース「${mood?.label || ''}」`);
+    if (result === 'downloaded') celebrate('コース画像を保存したよ');
+    else if (result === 'failed') celebrate('画像を作れなかった。もう一度試して');
+  };
+
+  const shareSavedImage = async () => {
+    const pts = PLACES.filter((pl) => saved.includes(pl.id));
+    if (!pts.length) {
+      play('close'); buzz(8);
+      celebrate('保存した店はまだない。気になる店を保存してみて');
+      return;
+    }
+    play('pop'); buzz(10);
+    const blob = await makeShareImage({
+      title: `保存マップ ${pts.length}軒`,
+      subtitle: todayKyushuLine(now).full,
+      places: pts,
+      numbered: false,
+    });
+    const result = await shareImageFile(blob, 'boku-map-saved.png', 'BOKU MAP｜保存マップ');
+    if (result === 'downloaded') celebrate('保存マップ画像を保存したよ');
+    else if (result === 'failed') celebrate('画像を作れなかった。もう一度試して');
   };
 
   useEffect(() => {
@@ -880,6 +1094,11 @@ export default function App() {
       if (!el) return;
       const z = map.getZoom();
       el.classList.toggle('boku-zoom-far', z < 6.9);
+      const isCluster = z < 7.3;
+      if (clusteredRef.current !== isCluster) {
+        clusteredRef.current = isCluster;
+        setClustered(isCluster);
+      }
       // ズームでピンが少しずつ育つ
       el.style.setProperty('--pin-scale', String(Math.min(1.3, Math.max(0.88, 0.9 + (z - 6.9) * 0.075))));
     };
@@ -897,6 +1116,18 @@ export default function App() {
     mapRef.current = map;
   }, []);
 
+  // 開始タップのタイミングで初期表示を合わせ直す（スタイル取得の遅れや
+  // レイアウト確定前のfitで南のピンがリストに隠れるのを防ぐ）。
+  useEffect(() => {
+    if (!started || selectedId || course || prefecture !== 'すべて') return;
+    const t = setTimeout(() => {
+      mapRef.current?.resize();
+      fitPlaces(mapRef.current, PLACES);
+    }, 90);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [started]);
+
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -906,7 +1137,98 @@ export default function App() {
     const markerPlaces = savedMapOnly
       ? PLACES.filter((pl) => saved.includes(pl.id) || pl.id === selectedId)
       : places;
-    markerPlaces.forEach((place, idx) => {
+    // 遠いズームでは県ごとにクラスタ表示（北部の密集・ラベル重なり対策）。
+    // コース中・抽選中・選択中の店は個別ピンのまま。タップでその県に寄ると開く。
+    const clusterGroups = new Map();
+    const singlePlaces = [];
+    if (clustered && !course && !shuffling) {
+      const byPref = new Map();
+      markerPlaces.forEach((pl) => {
+        if (pl.id === selectedId) { singlePlaces.push(pl); return; }
+        if (!byPref.has(pl.prefecture)) byPref.set(pl.prefecture, []);
+        byPref.get(pl.prefecture).push(pl);
+      });
+      byPref.forEach((group, pref) => {
+        if (group.length >= 2) clusterGroups.set(pref, { prefs: [pref], places: group });
+        else singlePlaces.push(...group);
+      });
+      // 1軒だけの県は最寄りクラスタに寄せる（初期表示でピン同士が重ならないように）
+      if (clusterGroups.size) {
+        const rest = [];
+        singlePlaces.forEach((pl) => {
+          if (pl.id === selectedId) { rest.push(pl); return; }
+          let best = null; let bestDist = 90; // km
+          clusterGroups.forEach((g) => {
+            const c = {
+              lat: g.places.reduce((a, x) => a + x.lat, 0) / g.places.length,
+              lng: g.places.reduce((a, x) => a + x.lng, 0) / g.places.length,
+            };
+            const d = distanceKm(pl, c);
+            if (d < bestDist) { bestDist = d; best = g; }
+          });
+          if (best) {
+            best.places.push(pl);
+            if (!best.prefs.includes(pl.prefecture)) best.prefs.push(pl.prefecture);
+          } else rest.push(pl);
+        });
+        singlePlaces.length = 0;
+        singlePlaces.push(...rest);
+      }
+    } else {
+      singlePlaces.push(...markerPlaces);
+    }
+    // 画面上で近すぎるクラスタ同士はさらに統合する（ラベル・ドットの重なり防止）
+    if (clusterGroups.size > 1) {
+      const centroid = (g) => ({
+        lat: g.places.reduce((a, x) => a + x.lat, 0) / g.places.length,
+        lng: g.places.reduce((a, x) => a + x.lng, 0) / g.places.length,
+      });
+      let merged = true;
+      while (merged && clusterGroups.size > 1) {
+        merged = false;
+        const entries = [...clusterGroups.entries()];
+        outer: for (let i = 0; i < entries.length; i++) {
+          for (let j = i + 1; j < entries.length; j++) {
+            const a = map.project([centroid(entries[i][1]).lng, centroid(entries[i][1]).lat]);
+            const b = map.project([centroid(entries[j][1]).lng, centroid(entries[j][1]).lat]);
+            if (Math.hypot(a.x - b.x, a.y - b.y) < 76) {
+              const [keepKey, keep] = entries[i];
+              const [dropKey, drop] = entries[j];
+              keep.places.push(...drop.places);
+              drop.prefs.forEach((pf) => { if (!keep.prefs.includes(pf)) keep.prefs.push(pf); });
+              clusterGroups.delete(dropKey);
+              void keepKey;
+              merged = true;
+              break outer;
+            }
+          }
+        }
+      }
+    }
+    clusterGroups.forEach((group) => {
+      const placesIn = group.places;
+      const label = group.prefs.join('・');
+      const el = document.createElement('button');
+      el.className = 'boku-cluster';
+      const lat = placesIn.reduce((a, pl) => a + pl.lat, 0) / placesIn.length;
+      const lng = placesIn.reduce((a, pl) => a + pl.lng, 0) / placesIn.length;
+      const shortLabel = group.prefs.length >= 3 ? `${group.prefs[0]}ほか` : label;
+      el.innerHTML = `<span class="boku-cluster-dot">${placesIn.length}</span><span class="boku-cluster-label${lat < 32.2 ? ' label-above' : ''}">${shortLabel} ${placesIn.length}軒</span>`;
+      el.setAttribute('aria-label', `${label}の店${placesIn.length}軒。タップで拡大`);
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        play('chip'); buzz(10);
+        fitPlaces(map, placesIn, { duration: 800, maxZoom: 9.6 });
+        // 範囲が広くてクラスタ閾値を超えられない場合は、開くところまで寄せる
+        setTimeout(() => {
+          if (map.getZoom() < 7.45) map.easeTo({ center: [lng, lat], zoom: 7.55, duration: 500, essential: true });
+        }, 850);
+      });
+      markersRef.current[`cluster-${label}`] = new Marker({ element: el, anchor: 'center' })
+        .setLngLat([lng, lat])
+        .addTo(map);
+    });
+    singlePlaces.forEach((place, idx) => {
       const el = document.createElement('button');
       el.className = `boku-pin${place.id === selectedId ? ' active' : ''}${(place.slots || []).includes('night') ? ' boku-pin-night-open' : ''}`;
       const label = PIN_LABELS[place.id] || { short: place.name, pos: 'b' };
@@ -943,7 +1265,7 @@ export default function App() {
         .setLngLat([myPos.lng, myPos.lat])
         .addTo(map);
     }
-  }, [places, selectedId, myPos, course, savedMapOnly, saved]);
+  }, [places, selectedId, myPos, course, savedMapOnly, saved, clustered, shuffling]);
 
   // リストで一番見えているカードのピンを強調する。
   useEffect(() => {
@@ -1242,14 +1564,14 @@ className={`inline-flex shrink-0 items-center rounded-full p-1.5 ${seasonOn ? 'b
 {(searchOpen || query) ? (
 <label className="boku-search flex min-w-0 flex-1 items-center gap-2 rounded-full border border-neutral-300 bg-white px-4 py-2">
 <Search size={16} className="shrink-0 text-neutral-400" />
-<input autoFocus={searchOpen && !query} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="店名・人・市で探す" aria-label="店名・人・市で探す" className="w-full min-w-0 bg-transparent outline-none" />
+<input autoFocus={searchOpen && !query} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="店名・朝・夜・うつわ・気分で探す" aria-label="店名・朝・夜・うつわ・気分で探す" className="w-full min-w-0 bg-transparent outline-none" />
 <button onClick={() => { setQuery(''); setSearchOpen(false); }} aria-label="検索を閉じる" className="shrink-0 rounded-full p-1"><X size={16} className="text-neutral-400" /></button>
 </label>
 ) : (
 <>
 <button
 onClick={() => { play('chip'); buzz(8); setSearchOpen(true); }}
-aria-label="店名・人・市で探す"
+aria-label="店名・朝・夜・うつわ・気分で探す"
 className="boku-chip inline-flex w-11 shrink-0 items-center justify-center rounded-full border border-neutral-300 bg-white text-neutral-600"
 >
 <Search size={17} />
@@ -1307,6 +1629,11 @@ play('whoosh'); fitPlaces(mapRef.current, places.length ? places : PLACES, { dur
 }} aria-pressed={savedMapOnly} className={chip(savedMapOnly)} title="保存した店のピンだけを地図に表示">
 <MapIcon size={13} className="mr-1 inline" />保存マップ{saved.length ? ` ${saved.length}` : ''}
 </button>
+{saved.length > 0 && (
+<button onClick={shareSavedImage} className={chip(false)} title="保存マップを画像でシェア・保存">
+<ImageDown size={13} className="mr-1 inline" />保存マップ画像
+</button>
+)}
 {(() => {
 const savedUnvisited = PLACES.filter((pl) => saved.includes(pl.id) && !visited.includes(pl.id));
 return savedUnvisited.length > 0 ? (
@@ -1539,6 +1866,9 @@ return pl ? `${i + 1}. ${pl.name}` : null;
 </button>
 <button onClick={shareCourse} className="inline-flex items-center gap-1.5 rounded-full border border-white/50 px-3.5 py-2 text-xs font-bold text-white">
 <Share2 size={13} /> シェア
+</button>
+<button onClick={shareCourseImage} className="inline-flex items-center gap-1.5 rounded-full border border-white/50 px-3.5 py-2 text-xs font-bold text-white">
+<ImageDown size={13} /> 画像でシェア
 </button>
 </div>
 </div>
