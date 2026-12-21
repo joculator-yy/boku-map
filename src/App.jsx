@@ -221,7 +221,7 @@ function todayKyushuLine(date = new Date()) {
   const tomorrow = new Date(date); tomorrow.setDate(date.getDate() + 1);
   const tKey = `${tomorrow.getMonth() + 1}-${tomorrow.getDate()}`;
   const body = TODAY_SPECIAL[key]
-    || (TODAY_SPECIAL[tKey] ? `明日は${TODAY_SPECIAL[tKey]}` : null)
+    || (TODAY_SPECIAL[tKey] ? `明日は${TODAY_SPECIAL[tKey].split('。')[0]}。` : null)
     || TODAY_SEASON_LINES[seasonOf(date)][Math.floor((date - new Date(date.getFullYear(), 0, 0)) / 86400000) % 5];
   return { label, body, full: `${label}｜${body}` };
 }
