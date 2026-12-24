@@ -1928,8 +1928,23 @@ active
 <span className="boku-owner-cat" dangerouslySetInnerHTML={{ __html: CATEGORY_ICONS[place.category] || FALLBACK_ICON }} />
 </span>
 <span className="min-w-0 flex-1">
-<span className="block truncate text-base leading-snug font-extrabold tracking-tight">
+<span className="flex min-w-0 items-center gap-2">
+<span className="min-w-0 truncate text-base leading-snug font-extrabold tracking-tight">
 {place.name}
+</span>
+{visited.includes(place.id) ? (
+<span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap ${active ? 'border-white/60 text-white' : 'border-neutral-800 bg-neutral-800 text-white'}`}>
+行った ✓
+</span>
+) : night && (place.slots || []).includes('night') ? (
+<span className={`boku-night-badge shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap ${active ? 'border-white/50 text-white' : 'border-neutral-300 bg-neutral-50 text-neutral-600'}`}>
+夜も開いてる
+</span>
+) : weatherBadge(place, weather) ? (
+<span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap ${active ? 'border-white/60 text-white' : 'border-neutral-300 text-neutral-500'}`}>
+{weatherBadge(place, weather)}
+</span>
+) : null}
 </span>
 <span className={`boku-card-meta mt-0.5 block truncate text-[11px] font-bold tracking-wide ${active ? 'text-neutral-300' : 'text-neutral-500'}`}>
 {place.prefecture}・{place.city}
@@ -1942,19 +1957,6 @@ active
 )}
 </span>
 <span className="flex shrink-0 flex-col items-end gap-1.5">
-{visited.includes(place.id) ? (
-<span className={`rounded-full border px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap ${active ? 'border-white/60 text-white' : 'border-neutral-800 bg-neutral-800 text-white'}`}>
-行った ✓
-</span>
-) : night && (place.slots || []).includes('night') ? (
-<span className={`boku-night-badge rounded-full border px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap ${active ? 'border-white/50 text-white' : 'border-neutral-300 bg-neutral-50 text-neutral-600'}`}>
-夜も開いてる
-</span>
-) : weatherBadge(place, weather) ? (
-<span className={`rounded-full border px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap ${active ? 'border-white/60 text-white' : 'border-neutral-300 text-neutral-500'}`}>
-{weatherBadge(place, weather)}
-</span>
-) : null}
 {place.dist!= null && (
 <span className={`text-xs font-extrabold ${active ? 'text-neutral-300' : 'text-neutral-500'}`}>
 {place.dist < 1
@@ -1970,16 +1972,7 @@ active
 })}
 </ul>
 )}
-<button
-onClick={() => { play('pop'); buzz(10); setShowRequest(true); }}
-className="boku-request-card mt-4 flex w-full flex-col items-center justify-center gap-0.5 rounded-3xl bg-[#0a0a0a] px-5 py-5 text-white shadow-md"
->
-<span className="inline-flex items-center gap-2 text-base font-extrabold tracking-tight">
-<Plus size={18} /> お店をリクエスト
-</span>
-<span className="text-xs font-bold text-neutral-300">あなたの街のお店・人、教えて。自薦も歓迎。</span>
-</button>
-<p className="pt-3 pb-4 text-center text-[11px] text-neutral-400">
+<p className="pt-4 pb-4 text-center text-[11px] leading-relaxed text-neutral-400">
 気になる店をタップして巡ろう。保存・スタンプ・称号も。<br />BETA版 — 掲載店・店主・住所はすべて架空です
 </p>
 </section>
@@ -2000,19 +1993,18 @@ if (courseNext) {
 label = `次は「${courseNext.name}」へ`;
 action = () => focusPlace(courseNext);
 } else if (savedNext) {
-label = `保存した「${savedNext.name}」、行ってみる？`;
+label = `保存した「${savedNext.name}」へ行く`;
 action = () => focusPlace(savedNext);
 } else if (visited.length > 0 && nextPref) {
-label = `あと${7 - visitedPrefs.size}県で制覇。${nextPref}の店を見る`;
+label = `${nextPref}の店を見る（あと${7 - visitedPrefs.size}県）`;
 action = () => { play('chip'); buzz(8); setPrefecture(nextPref); fitPlaces(mapRef.current, PLACES.filter((pl) => pl.prefecture === nextPref), { duration: 850, maxZoom: 9.2 }); };
 } else {
-label = '気分コースを作ってみる';
+label = '気分コースを作る';
 action = () => { play('pop'); buzz(10); setShowMoods(true); };
 }
 return (
-<button onClick={action} className="boku-next-action" aria-label={`次の一手: ${label}`}>
-<span className="boku-next-action-tag">次の一手</span>
-<span className="min-w-0 flex-1 truncate text-left">{label}</span>
+<button onClick={action} className="boku-next-action" aria-label={label}>
+<span className="boku-next-action-label min-w-0 flex-1 text-left">{label}</span>
 <span aria-hidden="true" className="shrink-0 font-extrabold">→</span>
 </button>
 );
