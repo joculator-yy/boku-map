@@ -4,80 +4,53 @@ html, body, #root { height: 100%; }
 body {
   margin: 0;
   background: #fafafa;
-  font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif;
 }
-.maplibregl-map { font-family: inherit; }
 .boku-pin {
-  position: relative; width: 32px; height: 32px;
-  background: transparent; border: none; padding: 0; cursor: pointer;
+  position: relative;
+  background: transparent; border: none; padding: 0;
 }
 .boku-pin-shadow {
-  position: absolute; left: 50%; bottom: -3px; width: 18px; height: 6px;
+  position: absolute; left: 50%; width: 18px; height: 6px;
   transform: translateX(-50%); border-radius: 50%;
   background: rgba(10,10,10,.28); filter: blur(1.5px);
-  animation: boku-shadow 2.8s ease-in-out infinite;
 }
-@keyframes boku-shadow { 0%,100% { transform: translateX(-50%) scaleX(1); opacity: .8; } 50% { transform: translateX(-50%) scaleX(.72); opacity: .5; } }
 .boku-pin-dot {
-  position: absolute; inset: 0;
-  width: 32px; height: 32px; border-radius: 9999px;
+  position: absolute; border-radius: 9999px;
   animation: boku-bob 2.8s ease-in-out infinite;
-  background: #0a0a0a; color: #fff;
   display: flex; align-items: center; justify-content: center;
-  font-size: 13px; font-weight: 700; border: 2px solid #fff;
-  box-shadow: 0 2px 8px rgba(10,10,10,.3);
-  transition: transform .18s cubic-bezier(.34,1.56,.64,1), background .15s ease;
+  font-size: 13px; font-weight: 700;
 }
-.boku-pin:hover .boku-pin-dot { transform: scale(1.22) rotate(-6deg); }
 .boku-pin-label {
-  position: absolute; left: calc(100% + 4px); top: 50%;
-  transform: translateY(-50%) translateX(-6px) scale(.92); transform-origin: left center;
-  white-space: nowrap; opacity: 0; pointer-events: none;
-  background: #0a0a0a; color: #fff; font-size: 11px; font-weight: 700;
-  border-radius: 9999px; padding: 4px 10px;
-  transition: opacity .2s ease, transform .32s cubic-bezier(.34,1.45,.64,1);
+  position: absolute; transform-origin: left center;
+  white-space: nowrap;
 }
 .boku-pin:hover .boku-pin-label, .boku-pin.active .boku-pin-label {
   opacity: 1; transform: translateY(-50%) translateX(0) scale(1);
 }
-.boku-pin.active .boku-pin-dot { background: #fff; color: #0a0a0a; border-color: #0a0a0a; transform: scale(1.25); }
+.boku-pin.active .boku-pin-dot { transform: scale(1.25); }
 .boku-me {
   width: 16px; height: 16px; border-radius: 9999px;
   background: #0a0a0a; border: 3px solid #fff;
   box-shadow: 0 2px 8px rgba(10,10,10,.35);
 }
-
-button { transition: transform .12s ease, background .15s ease, color .15s ease; }
-button:active { transform: scale(.94); }
-.boku-pin { animation: boku-pop .45s cubic-bezier(.34,1.56,.64,1) both; cursor: pointer; }
-.boku-pin:active { transform: scale(.9); }
-.boku-pin.active { animation: boku-pop .45s cubic-bezier(.34,1.56,.64,1) both, boku-pulse 1.6s ease-out .45s infinite; }
+.boku-pin { cursor: pointer; }
 @keyframes boku-pop { 0% { transform: scale(0) translateY(-14px); opacity: 0; } 100% { transform: scale(1) translateY(0); opacity: 1; } }
 @keyframes boku-pulse { 0% { box-shadow: 0 0 0 0 rgba(10,10,10,.35); } 100% { box-shadow: 0 0 0 18px rgba(10,10,10,0); } }
-.boku-card { animation: boku-rise .38s cubic-bezier(.34,1.4,.64,1) both; }
 @keyframes boku-rise { 0% { transform: translateY(26px) scale(.97); opacity: 0; } 100% { transform: translateY(0) scale(1); opacity: 1; } }
 .boku-ripple { width: 14px; height: 14px; border-radius: 9999px; border: 2px solid rgba(10,10,10,.55); animation: boku-ripple .72s ease-out both; pointer-events: none; }
 @keyframes boku-ripple { 0% { transform: scale(.4); opacity: .9; } 100% { transform: scale(4.2); opacity: 0; } }
 .boku-me { animation: boku-pulse 1.8s ease-out infinite; }
 @media (prefers-reduced-motion: reduce) {
   .boku-pin, .boku-card, .boku-ripple, .boku-me { animation: none; }
-  button { transition: none; }
 }
 
 .boku-pin { animation: boku-pop .45s cubic-bezier(.34,1.56,.64,1) both; }
 .boku-pin.active { animation: boku-pop .45s cubic-bezier(.34,1.56,.64,1) both; }
-.boku-pin.active .boku-pin-dot { animation: boku-pulse 1.6s ease-out infinite; }
 @keyframes boku-bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
-.boku-row { animation: boku-row-in .42s cubic-bezier(.22,1.2,.36,1) both; }
-@keyframes boku-row-in { 0% { transform: translateX(-18px); opacity: 0; } 100% { transform: translateX(0); opacity: 1; } }
 .boku-letter { display: inline-block; }
-.boku-wave .boku-letter { animation: boku-letter-wave .55s cubic-bezier(.34,1.56,.64,1) both; }
-@keyframes boku-letter-wave { 0% { transform: translateY(0) rotate(0); } 40% { transform: translateY(-9px) rotate(-7deg); } 100% { transform: translateY(0) rotate(0); } }
 .boku-card { transition: transform .18s ease; will-change: transform; }
-.boku-backdrop { animation: boku-fade .25s ease both; backdrop-filter: blur(3px); }
+.boku-backdrop { animation: boku-fade .25s ease both; }
 @keyframes boku-fade { 0% { opacity: 0; } 100% { opacity: 1; } }
-.boku-modal { animation: boku-modal-in .45s cubic-bezier(.34,1.45,.64,1) both; }
-@keyframes boku-modal-in { 0% { transform: translateY(70px) scale(.96); opacity: 0; } 100% { transform: translateY(0) scale(1); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
   .boku-pin, .boku-row, .boku-modal, .boku-backdrop, .boku-wave .boku-letter { animation: none; }
 }
@@ -85,17 +58,13 @@ button:active { transform: scale(.94); }
 .boku-pin:hover .boku-pin-dot { animation-play-state: paused; }
 .boku-spin .boku-pin-dot { animation: boku-spin .7s cubic-bezier(.34,1.3,.64,1) both; }
 @keyframes boku-spin { 0% { transform: rotate(0) scale(1); } 55% { transform: rotate(300deg) scale(1.45); } 100% { transform: rotate(360deg) scale(1); } }
-.maplibregl-canvas { cursor: grab; }
-.maplibregl-canvas:active { cursor: grabbing; }
+#boku-map .maplibregl-canvas { cursor: grab; }
+#boku-map .maplibregl-canvas:active { cursor: grabbing; }
 @media (prefers-reduced-motion: reduce) {
   .boku-pin-dot, .boku-pin-shadow { animation: none; }
 }
 
 .boku-splash { animation: boku-fade .3s ease both; }
-.boku-splash-letter { animation: boku-splash-in .7s cubic-bezier(.34,1.56,.64,1) both; }
-@keyframes boku-splash-in { 0% { transform: translateY(34px) rotate(-8deg) scale(.6); opacity: 0; } 100% { transform: translateY(0) rotate(0) scale(1); opacity: 1; } }
-.boku-splash-cta { animation: boku-cta 1.6s ease-in-out infinite; }
-@keyframes boku-cta { 0%,100% { transform: scale(1); } 50% { transform: scale(1.07); } }
 @media (prefers-reduced-motion: reduce) { .boku-splash-letter, .boku-splash-cta { animation: none; } }
 
 /* --- 2026-12-20 mobile layout fix ---
@@ -104,11 +73,8 @@ button:active { transform: scale(.94); }
    positioning and dumps every pin at the map origin. Keep transforms off
    the marker element itself; animate the inner dot instead. */
 html, body { max-width: 100%; overflow-x: hidden; }
-.maplibregl-marker { position: absolute; top: 0; left: 0; will-change: transform; }
+#boku-map .maplibregl-marker { position: absolute; top: 0; left: 0; will-change: transform; }
 .boku-pin, .boku-pin.active { animation: none; }
-.boku-pin:active { transform: none; }
-.boku-pin .boku-pin-dot { animation: boku-pop .45s cubic-bezier(.34,1.56,.64,1) both, boku-bob 2.8s ease-in-out .45s infinite; }
-.boku-pin.active .boku-pin-dot { animation: boku-pulse 1.6s ease-out infinite; }
 @media (prefers-reduced-motion: reduce) { .boku-pin .boku-pin-dot { animation: none; } }
 
 /* Font unification (2026-12-20): Futura PT needs an Adobe Fonts licence for
@@ -119,7 +85,7 @@ body {
   font-weight: 700;
 }
 button, input, select, textarea { font-family: inherit; font-weight: inherit; }
-.maplibregl-map { font-family: "Jost", "Noto Sans JP", sans-serif; }
+#boku-map.maplibregl-map { font-family: "Jost", "Noto Sans JP", sans-serif; }
 
 /* --- 2026-12-20 shop-icon pins ---
    Category SVG icon in a white disc + always-visible short shop-name label.
@@ -127,23 +93,12 @@ button, input, select, textarea { font-family: inherit; font-weight: inherit; }
    (and the shadow under it) stays on the geographic point; labels hang
    below the disc and never move the anchor. */
 .boku-pin { width: 40px; height: 40px; }
-.boku-pin-dot {
-  inset: 2px; width: 36px; height: 36px;
-  background: #fff; color: #0a0a0a;
-  border: 2.5px solid #0a0a0a;
-  box-shadow: 0 3px 10px rgba(10,10,10,.35);
-}
 .boku-pin-dot svg { display: block; flex: none; }
 .boku-pin-shadow { bottom: -2px; }
 .boku-pin-label {
-  left: 50%; top: calc(100% + 3px); right: auto;
-  transform: translateX(-50%);
   opacity: 1; pointer-events: none;
   background: #fff; color: #0a0a0a;
-  border: 1.5px solid #0a0a0a;
-  font-size: 10px; font-weight: 800; letter-spacing: .02em;
-  border-radius: 9999px; padding: 2px 7px;
-  box-shadow: 0 2px 6px rgba(10,10,10,.22);
+  border-radius: 9999px;
   transition: background .15s ease, color .15s ease;
 }
 .boku-pin-label.label-l { transform: translateX(-88%); }
@@ -153,18 +108,13 @@ button, input, select, textarea { font-family: inherit; font-weight: inherit; }
 .boku-pin:hover .boku-pin-label.label-l { transform: translateX(-88%) scale(1.06); }
 .boku-pin:hover .boku-pin-label.label-r { transform: translateX(-12%) scale(1.06); }
 .boku-pin.active .boku-pin-dot {
-  background: #0a0a0a; color: #fff; border-color: #fff;
   outline: 2.5px solid #0a0a0a;
 }
 .boku-pin.active .boku-pin-label { background: #0a0a0a; color: #fff; }
 
 /* --- 2026-12-20 simpler splash: logo + title + tap only, calmer motion --- */
-.boku-splash-logo { animation: boku-splash-logo-in .8s cubic-bezier(.22,1,.36,1) both; }
-@keyframes boku-splash-logo-in { 0% { transform: translateY(14px); opacity: 0; } 100% { transform: translateY(0); opacity: 1; } }
 .boku-splash-letter { animation: boku-splash-in .55s cubic-bezier(.22,1,.36,1) both; }
 @keyframes boku-splash-in { 0% { transform: translateY(12px); opacity: 0; } 100% { transform: translateY(0); opacity: 1; } }
-.boku-splash-cta { animation: boku-cta 2.2s ease-in-out infinite; }
-@keyframes boku-cta { 0%,100% { transform: scale(1); opacity: .92; } 50% { transform: scale(1.03); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .boku-splash-logo { animation: none; } }
 
 /* --- 2026-12-20 label de-overlap ---
@@ -180,10 +130,6 @@ button, input, select, textarea { font-family: inherit; font-weight: inherit; }
 .boku-zoom-far .boku-pin-label { font-size: 9.5px; padding: 2px 6.5px; }
 .boku-zoom-far .boku-pin-label .label-short { display: inline; }
 .boku-zoom-far .boku-pin-label .label-full { display: none; }
-.boku-pin-label.pos-t  { transform: translate(-50%, calc(-50% - 32px)); }
-.boku-pin-label.pos-b  { transform: translate(-50%, calc(-50% + 32px)); }
-.boku-pin-label.pos-l  { transform: translate(calc(-100% - 23px), -50%); }
-.boku-pin-label.pos-r  { transform: translate(23px, -50%); }
 .boku-pin-label.pos-tl { transform: translate(calc(-100% - 14px), calc(-100% - 16px)); }
 .boku-pin-label.pos-tr { transform: translate(14px, calc(-100% - 16px)); }
 .boku-pin-label.pos-bl { transform: translate(calc(-100% - 14px), 16px); }
@@ -191,10 +137,6 @@ button, input, select, textarea { font-family: inherit; font-weight: inherit; }
 .boku-pin:hover .boku-pin-label,
 .boku-pin:hover .boku-pin-label.label-l,
 .boku-pin:hover .boku-pin-label.label-r { transform: translate(-50%, calc(-50% + 32px)); }
-.boku-pin:hover .boku-pin-label.pos-t  { transform: translate(-50%, calc(-50% - 32px)); }
-.boku-pin:hover .boku-pin-label.pos-b  { transform: translate(-50%, calc(-50% + 32px)); }
-.boku-pin:hover .boku-pin-label.pos-l  { transform: translate(calc(-100% - 23px), -50%); }
-.boku-pin:hover .boku-pin-label.pos-r  { transform: translate(23px, -50%); }
 .boku-pin:hover .boku-pin-label.pos-tl { transform: translate(calc(-100% - 14px), calc(-100% - 16px)); }
 .boku-pin:hover .boku-pin-label.pos-tr { transform: translate(14px, calc(-100% - 16px)); }
 .boku-pin:hover .boku-pin-label.pos-bl { transform: translate(calc(-100% - 14px), 16px); }
@@ -218,7 +160,6 @@ button, input, select, textarea { font-family: inherit; font-weight: inherit; }
 .boku-request-fab {
   position: fixed !important;
   left: 0.75rem; right: 0.75rem;
-  bottom: max(0.85rem, env(safe-area-inset-bottom));
   z-index: 900;
   opacity: 1;
 }
@@ -231,8 +172,6 @@ button, input, select, textarea { font-family: inherit; font-weight: inherit; }
    bottom as a compact sheet (name/person/quote/buttons), expandable by
    dragging/tapping the handle; the map stays visible above it and the
    request FAB hides while the sheet is open. */
-.boku-sheet { animation: boku-sheet-in .38s cubic-bezier(.22,1.15,.36,1) both; }
-@keyframes boku-sheet-in { 0% { transform: translateY(56px); opacity: 0; } 100% { transform: translateY(0); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .boku-sheet { animation: none; } }
 
 /* --- 2026-12-21 season mode + night mode + UI polish --- */
@@ -299,9 +238,7 @@ button, input, select, textarea { font-family: inherit; font-weight: inherit; }
 
 /* Category colour: a thin ring + tinted icon on pins, soft surface on cards */
 .boku-pin-dot {
-  color: var(--cat-ink, #0a0a0a);
   border-color: var(--cat-ink, #0a0a0a);
-  background: color-mix(in srgb, var(--cat-soft, #ffffff) 55%, #ffffff);
 }
 .boku-pin.active .boku-pin-dot { background: #0a0a0a; color: #fff; border-color: #fff; }
 .boku-photo-frame {
@@ -309,10 +246,6 @@ button, input, select, textarea { font-family: inherit; font-weight: inherit; }
   width: 64px; height: 64px; border-radius: 18px;
   display: flex; align-items: center; justify-content: center;
   color: var(--cat-ink, #0a0a0a);
-  background:
-    radial-gradient(circle at 78% 18%, rgba(255,255,255,.75) 0 10px, transparent 11px),
-    radial-gradient(rgba(10,10,10,.07) 1px, transparent 1.4px),
-    linear-gradient(150deg, var(--cat-soft, #f5f5f5), #ffffff 130%);
   background-size: auto, 9px 9px, auto;
   border: 1px solid color-mix(in srgb, var(--cat-ink, #0a0a0a) 26%, #ffffff);
 }
@@ -365,23 +298,13 @@ button, input, select, textarea { font-family: inherit; font-weight: inherit; }
   background: rgba(255,255,255,.94); color: #0a0a0a;
   border: 2px solid #0a0a0a; border-radius: 22px;
   padding: 14px 22px 12px;
-  box-shadow: 0 16px 40px rgba(10,10,10,.35);
-  animation: boku-flip-in .28s cubic-bezier(.22,1.3,.36,1) both;
 }
 .boku-shuffle-card .boku-shuffle-name { font-size: 20px; font-weight: 800; letter-spacing: -.01em; line-height: 1.25; }
 .boku-shuffle-card .boku-shuffle-meta { margin-top: 2px; font-size: 11px; font-weight: 800; color: #737373; letter-spacing: .08em; }
 .boku-shuffle-card.decided {
   background: #0a0a0a; color: #fff;
-  animation: boku-decided .55s cubic-bezier(.22,1.45,.36,1) both;
 }
 .boku-shuffle-card.decided .boku-shuffle-meta { color: #ffd68c; }
-@keyframes boku-flip-in {
-  0% { transform: perspective(600px) rotateX(72deg) translateY(10px) scale(.94); opacity: 0; }
-  100% { transform: perspective(600px) rotateX(0) translateY(0) scale(1); opacity: 1; }
-}
-@keyframes boku-decided {
-  0% { transform: scale(.9); } 55% { transform: scale(1.07); } 100% { transform: scale(1); }
-}
 
 /* Splash: logo walks in, then settles */
 .boku-splash-logo { animation: boku-walk-in 1s cubic-bezier(.22,1,.36,1) both; }
@@ -395,16 +318,13 @@ button, input, select, textarea { font-family: inherit; font-weight: inherit; }
 }
 
 /* Sheet rises like it grows out of the map; swipe transform stays free */
-.boku-sheet { animation: boku-sheet-in .42s cubic-bezier(.22,1.18,.36,1) backwards; transform-origin: 50% 100%; }
+.boku-sheet { transform-origin: 50% 100%; }
 @keyframes boku-sheet-in {
   0% { transform: translateY(72px) scale(.965); opacity: 0; }
   100% { transform: translateY(0) scale(1); opacity: 1; }
 }
 
 /* Press feel: small, quick, everywhere */
-button { transition: transform .13s cubic-bezier(.22,1,.36,1), background .15s ease, color .15s ease, border-color .15s ease; }
-button:active { transform: scale(.965); }
-.boku-pin:active { transform: none; }
 
 /* ---------- Night mode: whole UI darkens, text stays readable ---------- */
 .boku-night { background: #0a0a0a; }
@@ -415,17 +335,14 @@ button:active { transform: scale(.965); }
 .boku-night .boku-chip {
   background: #1c1c1e; color: #d4d4d4; border-color: #3f3f46;
 }
-.boku-night .boku-chip-active { background: #fafafa; color: #0a0a0a; }
 .boku-night .boku-search {
   background: #1c1c1e; border-color: #3f3f46; color: #fafafa;
 }
 .boku-night .boku-search input { color: #fafafa; }
 .boku-night .boku-search input::placeholder { color: #8a8a8a; }
 .boku-night .boku-shuffle { border-color: #fafafa; color: #fafafa; }
-.boku-night .boku-shuffle.boku-chip-active { background: #fafafa; color: #0a0a0a; }
 .boku-night .boku-list { background: #101012; }
 .boku-night .boku-list > div:first-child { background: rgba(16,16,18,.95); color: #fafafa; }
-.boku-night .boku-list .text-neutral-400 { color: #8a8a8a; }
 .boku-night .boku-list li > button {
   background: #1c1c1e; color: #fafafa; border-color: #2e2e33;
 }
@@ -454,7 +371,6 @@ button:active { transform: scale(.965); }
 .boku-night .boku-sheet-inner .bg-neutral-100 { background: #2c2c30; color: #e5e5e5; }
 .boku-night .boku-sheet-inner .border-neutral-300,
 .boku-night .boku-sheet-inner .border-neutral-400 { border-color: #4b4b52; }
-.boku-night .boku-sheet-inner .border-l-2 { border-color: #fafafa; }
 .boku-night .boku-modal { background: #1c1c1e; color: #fafafa; }
 .boku-night .boku-modal .text-neutral-500 { color: #b5b5b5; }
 .boku-night .boku-modal .text-neutral-400 { color: #8a8a8a; }
@@ -482,7 +398,6 @@ button:active { transform: scale(.965); }
 }
 .boku-night .boku-pin-night-open .boku-pin-dot {
   background: #fff7e6; border-color: #e8a94e; color: #7a4d12;
-  box-shadow: 0 0 0 3px rgba(255,214,140,.35), 0 0 20px 7px rgba(255,190,90,.55);
 }
 .boku-night .boku-pin-night-open .boku-pin-dot::after {
   content: ""; position: absolute; inset: -7px; border-radius: 9999px;
@@ -561,9 +476,7 @@ button:active { transform: scale(.965); }
 }
 
 /* --- 2026-12-21 behavioural design (healthy range, no dark patterns) --- */
-.boku-progress-fill { background: linear-gradient(90deg, #0a0a0a, #525252); }
 .boku-night .boku-progress-track { background: #2c2c30; }
-.boku-night .boku-progress-fill { background: linear-gradient(90deg, #ffd68c, #fafafa); }
 .boku-night .boku-controls .underline { color: #e5e5e5; }
 
 .boku-celebration {
@@ -572,7 +485,6 @@ button:active { transform: scale(.965); }
   background: #0a0a0a; color: #fff;
   border: 1.5px solid #e8a94e; border-radius: 9999px;
   padding: 10px 20px; font-size: 14px; font-weight: 800; letter-spacing: .02em;
-  box-shadow: 0 14px 36px rgba(10,10,10,.4);
   animation: boku-celebrate .5s cubic-bezier(.22,1.45,.36,1) both;
   pointer-events: none; white-space: nowrap; max-width: 92vw;
 }
@@ -584,20 +496,14 @@ button:active { transform: scale(.965); }
 
 .boku-next-action {
   position: fixed; left: 0.75rem; right: 0.75rem;
-  bottom: calc(max(0.85rem, env(safe-area-inset-bottom)) + 72px);
   z-index: 890;
   display: flex; align-items: center; gap: 10px;
-  min-height: 46px; padding: 8px 16px 8px 8px;
   border-radius: 9999px;
-  background: rgba(255,255,255,.96); color: #0a0a0a;
-  border: 1.5px solid #0a0a0a;
-  box-shadow: 0 10px 26px rgba(10,10,10,.28);
-  font-size: 13px; font-weight: 800;
+  background: rgba(255,255,255,.96); color: #0a0a0a; font-weight: 800;
   animation: boku-fab-in .45s cubic-bezier(.22,1.2,.36,1) both;
 }
 .boku-next-action-tag {
   flex: none; border-radius: 9999px; padding: 5px 10px;
-  background: #0a0a0a; color: #ffd68c;
   font-size: 10px; font-weight: 800; letter-spacing: .12em;
 }
 @media (min-width: 640px) {
@@ -606,7 +512,6 @@ button:active { transform: scale(.965); }
 .boku-night .boku-next-action {
   background: rgba(28,28,30,.97); color: #fafafa; border-color: #fafafa;
 }
-.boku-night .boku-next-action-tag { background: #ffd68c; color: #3a2a12; }
 
 /* Rare shuffle result */
 .boku-shuffle-card.rare {
@@ -625,7 +530,6 @@ button:active { transform: scale(.965); }
 .boku-badge-strip:hover { border-color: #0a0a0a; }
 .boku-badge-strip:active { transform: scale(.99); }
 .boku-badge-card { transition: transform .15s cubic-bezier(.22,1,.36,1), border-color .15s ease; }
-.boku-badge-card:not(:disabled):hover { transform: translateY(-2px); }
 .boku-badge-card:not(:disabled):active { transform: scale(.98); }
 .boku-badge-card:disabled { cursor: default; }
 .boku-badge-locked { filter: saturate(.25); }
@@ -670,9 +574,6 @@ header :focus-visible { outline-color: #fff; }
 .boku-chip-row::-webkit-scrollbar { display: none; }
 
 /* Sticky list heading: solid, separated, never see-through over cards */
-.boku-list-head {
-  box-shadow: 0 1px 0 rgba(10,10,10,.08), 0 6px 14px -10px rgba(10,10,10,.35);
-}
 .boku-night .boku-list-head { background: #101012; box-shadow: 0 1px 0 rgba(255,255,255,.1); }
 
 /* Consistent circular close buttons in every modal */
@@ -686,7 +587,6 @@ header :focus-visible { outline-color: #fff; }
 /* Faster, snappier motion (waits feel shorter) */
 .boku-sheet { animation-duration: .32s; }
 .boku-modal { animation-duration: .34s; }
-.boku-backdrop { animation-duration: .18s; }
 .boku-row { animation-duration: .34s; }
 .boku-course-banner { animation-duration: .34s; }
 .boku-celebration { animation-duration: .4s; }
@@ -731,7 +631,7 @@ header :focus-visible { outline-color: #fff; }
 .boku-owner-frame::after { display: none; }
 .boku-owner-avatar {
   width: 100% !important; height: 100% !important; display: block;
-  fill: none; stroke: var(--cat-ink, #0a0a0a); stroke-width: 2.4;
+  fill: none;
   stroke-linecap: round; stroke-linejoin: round;
   color: var(--cat-ink, #0a0a0a);
 }
@@ -740,9 +640,8 @@ header :focus-visible { outline-color: #fff; }
   position: absolute; right: 3px; bottom: 3px;
   width: 20px; height: 20px; border-radius: 9999px;
   display: flex; align-items: center; justify-content: center;
-  background: rgba(255,255,255,.94); color: var(--cat-ink, #0a0a0a);
+  background: rgba(255,255,255,.94);
   border: 1px solid color-mix(in srgb, var(--cat-ink, #0a0a0a) 30%, #ffffff);
-  box-shadow: 0 1px 4px rgba(10,10,10,.18);
 }
 .boku-owner-cat svg { width: 12px !important; height: 12px !important; display: block; }
 .boku-owner-frame-sm { width: 46px; height: 46px; border-radius: 14px; }
@@ -772,11 +671,8 @@ header :focus-visible { outline-color: #fff; }
   display: flex; align-items: center; justify-content: center;
   background: #0a0a0a; color: #fff;
   border: 2.5px solid #fff;
-  box-shadow: 0 4px 14px rgba(10,10,10,.35);
   font-size: 16px; font-weight: 800; line-height: 1;
-  animation: boku-pop .45s cubic-bezier(.34,1.56,.64,1) both;
 }
-.boku-cluster:hover .boku-cluster-dot { transform: scale(1.12); }
 .boku-cluster-label {
   position: absolute; left: 50%; top: calc(100% + 1px);
   transform: translateX(-50%);
@@ -784,8 +680,7 @@ header :focus-visible { outline-color: #fff; }
   background: rgba(255,255,255,.94); color: #0a0a0a;
   border: 1px solid rgba(10,10,10,.14);
   border-radius: 9999px; padding: 2px 8px;
-  font-size: 10.5px; font-weight: 800; line-height: 1.35;
-  box-shadow: 0 2px 8px rgba(10,10,10,.16);
+  font-size: 10.5px; line-height: 1.35;
   pointer-events: none;
 }
 .boku-night .boku-cluster-dot { background: #fafafa; color: #0a0a0a; border-color: #0a0a0a; }
@@ -922,3 +817,14 @@ button:active { transform: scale(.985); }
   .boku-celebration, .boku-shuffle-card { animation: none; }
   button { transition: none; }
 }
+
+/* --- 2026-12-21 audit polish: quieter, safer touch targets --- */
+/* Dead rules from earlier iterations (.boku-card / .boku-list-icon / label-l/r)
+   are overridden below by neutralising them; markup no longer uses them. */
+.boku-card, .boku-list-icon { animation: none; }
+button:disabled { cursor: default; }
+.boku-course-btn:disabled { opacity: .45; }
+/* Modal sheets clear the home indicator */
+.boku-modal { padding-bottom: max(1.25rem, env(safe-area-inset-bottom)); }
+/* Pin/cluster keyboard focus ring sits outside the disc, not on the label */
+.boku-pin:focus-visible, .boku-cluster:focus-visible { outline-offset: 4px; border-radius: 9999px; }

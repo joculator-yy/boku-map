@@ -1,9 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Map as MapLibreMap, Marker, NavigationControl, setWorkerUrl } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
-
-setWorkerUrl(workerUrl);
-import { Bookmark, Check, Clock, Cloud, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Copy, Instagram, LocateFixed, MapPin, Navigation, Plus, Search, Moon, Route, Share2, Shuffle, Stamp, Sun, Volume2, VolumeX, X, ChevronUp, ChevronDown, Snowflake, Flower2, Leaf, Heart, Sparkles, RotateCcw, Award, Sunrise, MoonStar, Coffee, Crown, Compass, Route as RouteIcon, Dices, Send, Umbrella, Trophy, Footprints, Map as MapIcon, Palette, ImageDown } from 'lucide-react';
+// MapLibre 本体は初回表示を軽くするため動的 import（下の地図初期化 effect）。
+import { Bookmark, Check, Clock, Cloud, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Copy, Instagram, LocateFixed, MapPin, Navigation, Plus, Search, Moon, Route, Share2, Shuffle, Stamp, Sun, Volume2, VolumeX, X, ChevronUp, ChevronDown, Snowflake, Flower2, Leaf, Heart, Sparkles, RotateCcw, Award, Sunrise, MoonStar, Coffee, Crown, Compass, Route as RouteIcon, Dices, Send, Umbrella, Footprints, Map as MapIcon, Palette, ImageDown } from 'lucide-react';
 import { PLACES, PREFECTURES } from './data.js';
 import { BOKU_LOGO } from './boku-logo-data.js';
 
@@ -74,11 +72,11 @@ function fitPlaces(map, list, { duration = 0, maxZoom = 7.4 } = {}) {
   const mercY = (lat) => (1 - Math.log(Math.tan((lat * Math.PI) / 180) + 1 / Math.cos((lat * Math.PI) / 180)) / Math.PI) / 2;
   const xFrac = Math.max((maxLng - minLng) / 360, 1e-6);
   const yFrac = Math.max(mercY(minLat) - mercY(maxLat), 1e-6);
-  const zoom = Math.min(
+  const zoom = Math.max(4.8, Math.min(
     Math.log2(width / (512 * xFrac)),
     Math.log2(height / (512 * yFrac)),
     maxZoom
-  );
+  ));
   const world = 512 * 2 ** zoom;
   const centerY = (mercY(minLat) + mercY(maxLat)) / 2 + (pad.bottom - pad.top) / 2 / world;
   const centerLat = (Math.atan(Math.sinh(Math.PI * (1 - 2 * centerY))) * 180) / Math.PI;
@@ -89,23 +87,14 @@ function fitPlaces(map, list, { duration = 0, maxZoom = 7.4 } = {}) {
   if (duration > 0) map.easeTo({ ...camera, duration });
   else map.jumpTo(camera);
 }
-const PREF_CENTER = {
-  'すべて': { center: KYUSHU_CENTER, zoom: 6.4 },
-  '福岡': { center: [130.55, 33.6], zoom: 8.6 },
-  '佐賀': { center: [130.25, 33.25], zoom: 9 },
-  '長崎': { center: [129.95, 32.85], zoom: 8.4 },
-  '熊本': { center: [130.75, 32.7], zoom: 8.6 },
-  '大分': { center: [131.5, 33.15], zoom: 8.6 },
-  '宮崎': { center: [131.35, 32.15], zoom: 8.4 },
-  '鹿児島': { center: [130.65, 31.45], zoom: 8.4 },
-  '番外編': { center: [127.85, 26.45], zoom: 9 },
-};
 
 // 小さな音の道具箱。素材ファイルなしで、その場で音を作る。
 let audioCtx = null;
 function ctx() {
-  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-  if (audioCtx.state === 'suspended') audioCtx.resume();
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) throw new Error('Web Audio unavailable');
+  if (!audioCtx) audioCtx = new AC();
+  if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
   return audioCtx;
 }
 function tone(freq, { type = 'sine', dur = 0.15, gain = 0.08, delay = 0, slideTo = null } = {}) {
@@ -147,7 +136,7 @@ function confetti(x = window.innerWidth / 2, y = window.innerHeight / 2, n = 26)
   for (let i = 0; i < n; i++) {
     const el = document.createElement('div');
     const size = 5 + Math.random() * 7;
-    el.style.cssText = `position:fixed;left:${x}px;top:${y}px;width:${size}px;height:${Math.random() < 0.4 ? size * 0.35 : size}px;background:${['#0a0a0a', '#737373', '#d4d4d4', '#fff', '#e8a94e'][i % 5]};border:${i % 5 === 3 ? '1px solid #a3a3a3' : 'none'};border-radius:${Math.random() < 0.5 ? '50%' : '2px'};z-index:2000;pointer-events:none;`;
+    el.style.cssText = `position:fixed;left:${x}px;top:${y}px;width:${size}px;height:${Math.random() < 0.4 ? size * 0.35 : size}px;background:${['#0a0a0a', '#737373', '#d4d4d4', '#fff', '#a3a3a3'][i % 5]};border:${i % 5 === 3 ? '1px solid #a3a3a3' : 'none'};border-radius:${Math.random() < 0.5 ? '50%' : '2px'};z-index:2000;pointer-events:none;`;
     document.body.appendChild(el);
     const angle = Math.random() * Math.PI * 2;
     const dist = 60 + Math.random() * 150;
@@ -158,6 +147,7 @@ function confetti(x = window.innerWidth / 2, y = window.innerHeight / 2, n = 26)
       ],
       { duration: 750 + Math.random() * 550, easing: 'cubic-bezier(.17,.67,.35,1)' }
     ).onfinish = () => el.remove();
+    setTimeout(() => el.remove(), 1600); // onfinish が来なくても残さない
   }
 }
 function timeSlot(h=new Date().getHours()){ return h<11?'morning':h<17?'day':'night'; }
@@ -438,21 +428,32 @@ const BADGE_DEFS = [
   { id: 'complete', name: '全店制覇', icon: Crown, color: '#92400e', soft: '#fef3c7', target: PLACES.length, unit: '軒', hint: '掲載店すべてを訪れる', get: (c) => c.visited.length },
 ];
 const BADGE_STORAGE_KEY = 'boku-map-badges-v1';
+// localStorage は破損・型違い・利用不可（プライベートモード等）でも落とさない。
+const storageGet = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
+const storageSet = (key, value) => { try { localStorage.setItem(key, value); } catch {} };
+const PLACE_IDS = new Set(PLACES.map((pl) => pl.id));
+function loadIdList(key) {
+  try {
+    const raw = JSON.parse(storageGet(key) || '[]');
+    if (!Array.isArray(raw)) return [];
+    return [...new Set(raw.filter((id) => PLACE_IDS.has(id)))];
+  } catch { return []; }
+}
 function loadBadgeState() {
   const fallback = { unlocked: [], title: null, stats: { rare: 0, requests: 0, coursesMade: 0, rainyIds: [], completedCourses: [] } };
   try {
-    const raw = JSON.parse(localStorage.getItem(BADGE_STORAGE_KEY) || 'null');
+    const raw = JSON.parse(storageGet(BADGE_STORAGE_KEY) || 'null');
     if (!raw || typeof raw !== 'object') return fallback;
     const ids = new Set(BADGE_DEFS.map((b) => b.id));
     return {
       unlocked: Array.isArray(raw.unlocked) ? raw.unlocked.filter((id) => ids.has(id)) : [],
       title: ids.has(raw.title) ? raw.title : null,
       stats: {
-        rare: Number(raw.stats?.rare) || 0,
-        requests: Number(raw.stats?.requests) || 0,
-        coursesMade: Number(raw.stats?.coursesMade) || 0,
-        rainyIds: Array.isArray(raw.stats?.rainyIds) ? raw.stats.rainyIds : [],
-        completedCourses: Array.isArray(raw.stats?.completedCourses) ? raw.stats.completedCourses : [],
+        rare: Math.max(0, Math.floor(Number(raw.stats?.rare)) || 0),
+        requests: Math.max(0, Math.floor(Number(raw.stats?.requests)) || 0),
+        coursesMade: Math.max(0, Math.floor(Number(raw.stats?.coursesMade)) || 0),
+        rainyIds: Array.isArray(raw.stats?.rainyIds) ? [...new Set(raw.stats.rainyIds.filter((id) => PLACE_IDS.has(id)))] : [],
+        completedCourses: Array.isArray(raw.stats?.completedCourses) ? [...new Set(raw.stats.completedCourses.filter((x) => typeof x === 'string'))] : [],
       },
     };
   } catch { return fallback; }
@@ -500,10 +501,11 @@ function placeSearchText(place) {
     (WEATHER_TAGS[place.id] || []).includes('rain') ? '雨の日向き' : '',
   ].join(' '));
 }
+const SEARCH_TEXT = new Map(PLACES.map((pl) => [pl.id, placeSearchText(pl)]));
 function matchesQuery(place, query) {
   const tokens = query.trim().split(/[\s　、,]+/).filter(Boolean).map(normalizeSearch);
   if (!tokens.length) return true;
-  const hay = placeSearchText(place);
+  const hay = SEARCH_TEXT.get(place.id) || placeSearchText(place);
   return tokens.every((t) => hay.includes(t));
 }
 
@@ -516,6 +518,7 @@ function truncateToWidth(ctx, text, maxWidth) {
   return `${t}…`;
 }
 async function makeShareImage({ title, subtitle, places, numbered = true }) {
+  if (!places?.length) return null;
   try { await document.fonts.ready; } catch {}
   const W = 1080; const H = 1350;
   const canvas = document.createElement('canvas');
@@ -535,7 +538,7 @@ async function makeShareImage({ title, subtitle, places, numbered = true }) {
   // ミニマップ（対象店の範囲に寄せ、全店を薄く文脈表示）
   const mapX = 56; const mapY = 272; const mapW = W - 112; const mapH = 400;
   ctx.fillStyle = '#eef1ee';
-  ctx.beginPath(); ctx.roundRect(mapX, mapY, mapW, mapH, 28); ctx.fill();
+  ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(mapX, mapY, mapW, mapH, 28); else ctx.rect(mapX, mapY, mapW, mapH); ctx.fill();
   const lngs = places.map((pl) => pl.lng); const lats = places.map((pl) => pl.lat);
   const padLng = Math.max(0.22, (Math.max(...lngs) - Math.min(...lngs)) * 0.28);
   const padLat = Math.max(0.18, (Math.max(...lats) - Math.min(...lats)) * 0.28);
@@ -546,7 +549,7 @@ async function makeShareImage({ title, subtitle, places, numbered = true }) {
     mapY + (1 - (pl.lat - minLat) / (maxLat - minLat)) * mapH,
   ];
   ctx.save();
-  ctx.beginPath(); ctx.roundRect(mapX, mapY, mapW, mapH, 28); ctx.clip();
+  ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(mapX, mapY, mapW, mapH, 28); else ctx.rect(mapX, mapY, mapW, mapH); ctx.clip();
   PLACES.forEach((pl) => {
     if (places.includes(pl)) return;
     const [x, y] = proj(pl);
@@ -604,8 +607,11 @@ async function makeShareImage({ title, subtitle, places, numbered = true }) {
 }
 async function shareImageFile(blob, filename, text) {
   if (!blob) return 'failed';
-  const file = new File([blob], filename, { type: 'image/png' });
-  if (navigator.canShare?.({ files: [file] })) {
+  let file = null;
+  try { file = new File([blob], filename, { type: 'image/png' }); } catch { /* download fallback */ }
+  let canShareFiles = false;
+  try { canShareFiles = !!file && !!navigator.canShare?.({ files: [file] }); } catch { canShareFiles = false; }
+  if (canShareFiles) {
     try {
       await navigator.share({ files: [file], title: 'BOKU MAP', text });
       return 'shared';
@@ -626,7 +632,7 @@ function distanceKm(a, b) {
   const h =
     Math.sin(dLat / 2) ** 2 +
     Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLng / 2) ** 2;
-  return 6371 * 2 * Math.asin(Math.sqrt(h));
+  return 6371 * 2 * Math.asin(Math.min(1, Math.sqrt(Math.max(0, h))));
 }
 
 export default function App() {
@@ -639,9 +645,7 @@ export default function App() {
   const [query, setQuery] = useState('');
   const [savedOnly, setSavedOnly] = useState(false);
   const [savedMapOnly, setSavedMapOnly] = useState(false); // 地図のピンだけ保存済みに絞る（リストはそのまま）
-  const [saved, setSaved] = useState(() => {
-    try { return JSON.parse(localStorage.getItem('boku-map-saved') || '[]'); } catch { return []; }
-  });
+  const [saved, setSaved] = useState(() => loadIdList('boku-map-saved'));
   const [myPos, setMyPos] = useState(null);
   const [nearSort, setNearSort] = useState(false);
   const [locating, setLocating] = useState(false);
@@ -649,7 +653,7 @@ export default function App() {
   const [weather, setWeather] = useState(null);
   const weatherCacheRef = useRef({});
   const [showRequest, setShowRequest] = useState(false);
-  const [soundOn, setSoundOn] = useState(() => localStorage.getItem('boku-map-sound') !== 'off');
+  const [soundOn, setSoundOn] = useState(() => storageGet('boku-map-sound') !== 'off');
   const [shuffling, setShuffling] = useState(false);
   const [started, setStarted] = useState(false);
   const [listCompact, setListCompact] = useState(false);
@@ -660,9 +664,10 @@ export default function App() {
   const [manualNight, setManualNight] = useState(null); // null=時刻で自動
   const night = manualNight ?? isNightHour(now);
   const season = seasonOf(now);
-  const [seasonOn, setSeasonOn] = useState(() => localStorage.getItem('boku-map-season') !== 'off');
+  const [seasonOn, setSeasonOn] = useState(() => storageGet('boku-map-season') !== 'off');
   const [focusId, setFocusId] = useState(null); // リストで見えているカード
   const [clustered, setClustered] = useState(true); // 遠いズームでは県ごとにまとめる
+  const [mapReady, setMapReady] = useState(false); // MapLibre 動的読み込み完了
   const clusteredRef = useRef(true);
   const [spinId, setSpinId] = useState(null); // 抽選中に光るピン
   const [decidedId, setDecidedId] = useState(null); // 抽選が決まった瞬間
@@ -671,7 +676,7 @@ export default function App() {
       const raw = new URLSearchParams(window.location.search).get('course');
       if (!raw) return null;
       const [mood, ids] = raw.split(':');
-      const list = (ids || '').split(',').filter((id) => PLACES.some((pl) => pl.id === id));
+      const list = [...new Set((ids || '').split(',').filter((id) => PLACES.some((pl) => pl.id === id)))].slice(0, 3);
       return MOODS.some((m) => m.id === mood) && list.length >= 2 ? { mood, ids: list } : null;
     } catch { return null; }
   });
@@ -685,15 +690,15 @@ export default function App() {
     celebrationTimerRef.current = setTimeout(() => setCelebration(''), 2400);
   };
   const courseSeedRef = useRef(Date.now() % 100000);
+  const shuffleTimersRef = useRef([]);
+  useEffect(() => () => { shuffleTimersRef.current.forEach(clearTimeout); }, []);
   const listRef = useRef(null);
   const sheetRef = useRef(null);
   const [reducedMotion, setReducedMotion] = useState(
     () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
   );
   const [showRoute, setShowRoute] = useState(false);
-  const [visited, setVisited] = useState(() => {
-    try { return JSON.parse(localStorage.getItem('boku-map-visited') || '[]'); } catch { return []; }
-  });
+  const [visited, setVisited] = useState(() => loadIdList('boku-map-visited'));
   const [badgeState, setBadgeState] = useState(loadBadgeState);
   const [showBadges, setShowBadges] = useState(false);
   const pendingBadgeCelebrationRef = useRef([]);
@@ -728,6 +733,7 @@ export default function App() {
   const focusRef = useRef(() => {});
   playRef.current = play;
   const markersRef = useRef({});
+  const markerCtorRef = useRef(null);
 
   const places = useMemo(() => {
     if (course) {
@@ -750,15 +756,21 @@ export default function App() {
   }, [prefecture, category, myPos, nearSort, query, savedOnly, saved, course]);
 
   const selected = PLACES.find((p) => p.id === selectedId) || null;
+  const routeDrawnRef = useRef('');
+  const courseRouteDrawnRef = useRef('');
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
     const draw = () => {
       if (!map.isStyleLoaded()) return;
+      const pts = PLACES.filter((p) => saved.includes(p.id));
+      const sig = showRoute && pts.length >= 2 ? `${night}:${pts.map((p) => p.id).join(',')}` : '';
+      // styledata は source 追加でも発火する。同じ内容なら描き直さない（ループ防止）
+      if (routeDrawnRef.current === sig && (!sig || map.getSource('boku-route'))) return;
+      routeDrawnRef.current = sig;
       if (map.getLayer('boku-route')) map.removeLayer('boku-route');
       if (map.getSource('boku-route')) map.removeSource('boku-route');
-      const pts = PLACES.filter((p) => saved.includes(p.id));
-      if (!showRoute || pts.length < 2) return;
+      if (!sig) return;
       map.addSource('boku-route', {
         type: 'geojson',
         data: { type: 'Feature', geometry: { type: 'LineString', coordinates: pts.map((p) => [p.lng, p.lat]) } },
@@ -779,11 +791,13 @@ export default function App() {
     if (!map) return;
     const draw = () => {
       if (!map.isStyleLoaded()) return;
+      const pts = course ? course.ids.map((id) => PLACES.find((pl) => pl.id === id)).filter(Boolean) : [];
+      const sig = pts.length >= 2 ? `${night}:${course.ids.join(',')}` : '';
+      if (courseRouteDrawnRef.current === sig && (!sig || map.getSource('boku-course-route'))) return;
+      courseRouteDrawnRef.current = sig;
       if (map.getLayer('boku-course-route')) map.removeLayer('boku-course-route');
       if (map.getSource('boku-course-route')) map.removeSource('boku-course-route');
-      if (!course) return;
-      const pts = course.ids.map((id) => PLACES.find((pl) => pl.id === id)).filter(Boolean);
-      if (pts.length < 2) return;
+      if (!sig) return;
       map.addSource('boku-course-route', {
         type: 'geojson',
         data: { type: 'Feature', geometry: { type: 'LineString', coordinates: pts.map((pl) => [pl.lng, pl.lat]) } },
@@ -822,6 +836,10 @@ export default function App() {
     setTimeout(() => fitPlaces(mapRef.current, pts, { duration: 850, maxZoom: 9 }), 60);
   };
 
+  const copyText = async (text) => {
+    try { await navigator.clipboard.writeText(text); return true; }
+    catch { celebrate('コピーできなかった。長押しでコピーして'); return false; }
+  };
   const shareCourse = async () => {
     if (!course) return;
     play('pop');
@@ -835,7 +853,7 @@ export default function App() {
     if (navigator.share) {
       try { await navigator.share({ title: 'BOKU MAP 気分コース', text, url }); } catch { /* cancelled */ }
     } else {
-      await navigator.clipboard.writeText(`${text}\n${url}`);
+      if (await copyText(`${text}\n${url}`)) celebrate('コースのリンクをコピーしたよ');
     }
   };
 
@@ -874,23 +892,23 @@ export default function App() {
   };
 
   useEffect(() => {
-    try { localStorage.setItem('boku-map-saved', JSON.stringify(saved)); } catch {}
+    storageSet('boku-map-saved', JSON.stringify(saved));
   }, [saved]);
 
   useEffect(() => {
-    try { localStorage.setItem('boku-map-sound', soundOn ? 'on' : 'off'); } catch {}
+    storageSet('boku-map-sound', soundOn ? 'on' : 'off');
   }, [soundOn]);
 
   useEffect(() => {
-    try { localStorage.setItem('boku-map-visited', JSON.stringify(visited)); } catch {}
+    storageSet('boku-map-visited', JSON.stringify(visited));
   }, [visited]);
 
   useEffect(() => {
-    try { localStorage.setItem('boku-map-season', seasonOn ? 'on' : 'off'); } catch {}
+    storageSet('boku-map-season', seasonOn ? 'on' : 'off');
   }, [seasonOn]);
 
   useEffect(() => {
-    try { localStorage.setItem(BADGE_STORAGE_KEY, JSON.stringify(badgeState)); } catch {}
+    storageSet(BADGE_STORAGE_KEY, JSON.stringify(badgeState));
   }, [badgeState]);
 
   // 条件を満たした称号を解放し、開始後にトースト＋紙吹雪で祝う。
@@ -948,8 +966,9 @@ export default function App() {
       ? { label: '現在地', lat: myPos.lat, lng: myPos.lng }
       : (PREF_WEATHER_POINT[prefecture] || PREF_WEATHER_POINT['福岡']);
     const key = `${point.lat.toFixed(2)},${point.lng.toFixed(2)}`;
-    if (weatherCacheRef.current[key]) {
-      setWeather({ ...weatherCacheRef.current[key], area: point.label });
+    const cached = weatherCacheRef.current[key];
+    if (cached && Date.now() - cached.fetchedAt < 30 * 60 * 1000) {
+      setWeather({ ...cached, area: point.label });
       return;
     }
     const ctrl = new AbortController();
@@ -961,8 +980,9 @@ export default function App() {
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status))))
       .then((data) => {
         const cur = data?.current;
-        if (!cur || typeof cur.temperature_2m !== 'number') return;
+        if (!cur || typeof cur.temperature_2m !== 'number' || typeof cur.weather_code !== 'number') return;
         const w = {
+          fetchedAt: Date.now(),
           area: point.label,
           temp: cur.temperature_2m,
           kind: weatherKind(cur.weather_code),
@@ -1029,7 +1049,16 @@ export default function App() {
   useEffect(() => {
     const onKey = (e) => {
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
-      if (e.key === ' ') { e.preventDefault(); shuffleRef.current(); }
+      if (e.key === 'Escape') {
+        if (showMoods) setShowMoods(false);
+        else if (showRequest) setShowRequest(false);
+        else if (showBadges) setShowBadges(false);
+        else setSelectedId(null);
+        return;
+      }
+      // モーダル中・開始前・ボタン上のスペース（ボタン自体の操作）では抽選しない
+      if (!started || showMoods || showRequest || showBadges) return;
+      if (e.key === ' ' && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'A') { e.preventDefault(); shuffleRef.current(); }
       if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
         const list = placesRef.current;
         if (!list.length) return;
@@ -1037,16 +1066,10 @@ export default function App() {
         const next = list[(i + (e.key === 'ArrowRight' ? 1 : -1) + list.length) % list.length];
         focusRef.current(next);
       }
-      if (e.key === 'Escape') {
-        if (showMoods) setShowMoods(false);
-        else if (showRequest) setShowRequest(false);
-        else if (showBadges) setShowBadges(false);
-        else setSelectedId(null);
-      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [selectedId, showMoods, showRequest, showBadges]);
+  }, [selectedId, showMoods, showRequest, showBadges, started]);
 
   useEffect(() => { setSheetExpanded(false); }, [selectedId]);
   // 地図の高さが変わる（スクロールで畳む）たびに MapLibre に追従させる
@@ -1058,8 +1081,8 @@ export default function App() {
   useEffect(() => {
     if (!selectedId) return;
     document.querySelector(`[data-place-card="${selectedId}"]`)
-      ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  }, [selectedId]);
+      ?.scrollIntoView({ block: 'nearest', behavior: reducedMotion ? 'auto' : 'smooth' });
+  }, [selectedId, reducedMotion]);
 
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -1078,42 +1101,63 @@ export default function App() {
 
   useEffect(() => {
     if (mapRef.current) return;
-    const map = new MapLibreMap({
-      container: 'boku-map',
-      style: night
-        ? 'https://tiles.openfreemap.org/styles/dark'
-        : 'https://tiles.openfreemap.org/styles/positron',
-      center: selected ? [selected.lng, selected.lat] : KYUSHU_CENTER,
-      zoom: selected ? 11 : 6.2,
-      attributionControl: { compact: true },
-    });
-    map.addControl(new NavigationControl({ showCompass: false }), 'bottom-right');
-    // ズームが遠い間は短縮ラベル＋小さめ、寄ったら正式名ラベルに切り替える。
-    const syncZoomClass = () => {
-      const el = document.getElementById('boku-map');
-      if (!el) return;
-      const z = map.getZoom();
-      el.classList.toggle('boku-zoom-far', z < 6.9);
-      const isCluster = z < 7.3;
-      if (clusteredRef.current !== isCluster) {
-        clusteredRef.current = isCluster;
-        setClustered(isCluster);
-      }
-      // ズームでピンが少しずつ育つ
-      el.style.setProperty('--pin-scale', String(Math.min(1.3, Math.max(0.88, 0.9 + (z - 6.9) * 0.075))));
+    let cancelled = false;
+    let map = null;
+    let resizeTimer = null;
+    // MapLibre 本体と CSS はここで動的読み込みし、初回 JS から切り離す。
+    Promise.all([import('maplibre-gl'), import('maplibre-gl/dist/maplibre-gl.css')])
+      .then(([{ Map: MapLibreMap, Marker, NavigationControl, setWorkerUrl }]) => {
+        if (cancelled || mapRef.current) return;
+        setWorkerUrl(workerUrl);
+        markerCtorRef.current = Marker;
+        map = new MapLibreMap({
+          container: 'boku-map',
+          style: night
+            ? 'https://tiles.openfreemap.org/styles/dark'
+            : 'https://tiles.openfreemap.org/styles/positron',
+          center: selected ? [selected.lng, selected.lat] : KYUSHU_CENTER,
+          zoom: selected ? 11 : 6.2,
+          attributionControl: { compact: true },
+        });
+        map.addControl(new NavigationControl({ showCompass: false }), 'bottom-right');
+        // ズームが遠い間は短縮ラベル＋小さめ、寄ったら正式名ラベルに切り替える。
+        const syncZoomClass = () => {
+          const el = document.getElementById('boku-map');
+          if (!el) return;
+          const z = map.getZoom();
+          el.classList.toggle('boku-zoom-far', z < 6.9);
+          const isCluster = z < 7.3;
+          if (clusteredRef.current !== isCluster) {
+            clusteredRef.current = isCluster;
+            setClustered(isCluster);
+          }
+          // ズームでピンが少しずつ育つ
+          el.style.setProperty('--pin-scale', String(Math.min(1.3, Math.max(0.88, 0.9 + (z - 6.9) * 0.075))));
+        };
+        map.on('zoom', syncZoomClass);
+        syncZoomClass();
+        map.on('load', () => { map.resize(); if (!selected) fitPlaces(map, PLACES); syncZoomClass(); });
+        map.on('click', (e) => {
+          playRef.current('ripple', e.lngLat.lng);
+          const el = document.createElement('div');
+          el.className = 'boku-ripple';
+          const m = new Marker({ element: el }).setLngLat(e.lngLat).addTo(map);
+          setTimeout(() => m.remove(), 750);
+        });
+        resizeTimer = setTimeout(() => map.resize(), 300);
+        mapRef.current = map;
+        setMapReady(true);
+      })
+      .catch((e) => { console.warn('map load failed', e); });
+    return () => {
+      cancelled = true;
+      if (resizeTimer) clearTimeout(resizeTimer);
+      Object.values(markersRef.current).forEach((m) => m.remove());
+      markersRef.current = {};
+      if (map) map.remove();
+      if (map && mapRef.current === map) mapRef.current = null;
     };
-    map.on('zoom', syncZoomClass);
-    syncZoomClass();
-    map.on('load', () => { map.resize(); if (!selected) fitPlaces(map, PLACES); syncZoomClass(); });
-    map.on('click', (e) => {
-      playRef.current('ripple', e.lngLat.lng);
-      const el = document.createElement('div');
-      el.className = 'boku-ripple';
-      const m = new Marker({ element: el }).setLngLat(e.lngLat).addTo(map);
-      setTimeout(() => m.remove(), 750);
-    });
-    setTimeout(() => map.resize(), 300);
-    mapRef.current = map;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // 開始タップのタイミングで初期表示を合わせ直す（スタイル取得の遅れや
@@ -1130,7 +1174,7 @@ export default function App() {
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map) return;
+    if (!map || !markerCtorRef.current) return;
     Object.values(markersRef.current).forEach((m) => m.remove());
     markersRef.current = {};
     // 保存マップONのときは保存済みのピンだけ（選択中の店は見失わないよう残す）
@@ -1217,14 +1261,14 @@ export default function App() {
       el.setAttribute('aria-label', `${label}の店${placesIn.length}軒。タップで拡大`);
       el.addEventListener('click', (e) => {
         e.stopPropagation();
-        play('chip'); buzz(10);
+        playRef.current('chip'); buzz(10);
         fitPlaces(map, placesIn, { duration: 800, maxZoom: 9.6 });
         // 範囲が広くてクラスタ閾値を超えられない場合は、開くところまで寄せる
         setTimeout(() => {
-          if (map.getZoom() < 7.45) map.easeTo({ center: [lng, lat], zoom: 7.55, duration: 500, essential: true });
+          if (clusteredRef.current && map.getZoom() < 7.45) map.easeTo({ center: [lng, lat], zoom: 7.55, duration: 500, essential: true });
         }, 850);
       });
-      markersRef.current[`cluster-${label}`] = new Marker({ element: el, anchor: 'center' })
+      markersRef.current[`cluster-${label}`] = new markerCtorRef.current({ element: el, anchor: 'center' })
         .setLngLat([lng, lat])
         .addTo(map);
     });
@@ -1241,7 +1285,7 @@ export default function App() {
       el.setAttribute('aria-label', place.name);
       el.addEventListener('click', (e) => {
         e.stopPropagation();
-        play('place', PLACES.indexOf(place)); buzz(12); setSelectedId(place.id);
+        playRef.current('place', PLACES.indexOf(place)); buzz(12); setSelectedId(place.id);
         map.easeTo({ center: [place.lng, place.lat], offset: [0, -56], duration: 650, essential: true });
         const now = Date.now();
         const rec = tapCountRef.current[place.id] || { n: 0, t: 0 };
@@ -1250,22 +1294,22 @@ export default function App() {
         if (rec.n >= 3) {
           rec.n = 0;
           el.classList.remove('boku-spin'); void el.offsetWidth; el.classList.add('boku-spin');
-          play('fanfare'); buzz([12, 40, 12, 40, 24]);
+          playRef.current('fanfare'); buzz([12, 40, 12, 40, 24]);
           confetti(e.clientX, e.clientY, 30);
         }
       });
-      markersRef.current[place.id] = new Marker({ element: el, anchor: 'center' })
+      markersRef.current[place.id] = new markerCtorRef.current({ element: el, anchor: 'center' })
         .setLngLat([place.lng, place.lat])
         .addTo(map);
     });
     if (myPos) {
       const el = document.createElement('div');
       el.className = 'boku-me';
-      markersRef.current.__me = new Marker({ element: el })
+      markersRef.current.__me = new markerCtorRef.current({ element: el })
         .setLngLat([myPos.lng, myPos.lat])
         .addTo(map);
     }
-  }, [places, selectedId, myPos, course, savedMapOnly, saved, clustered, shuffling]);
+  }, [places, selectedId, myPos, course, savedMapOnly, saved, clustered, shuffling, mapReady]);
 
   // リストで一番見えているカードのピンを強調する。
   useEffect(() => {
@@ -1331,7 +1375,7 @@ let cand = pool[Math.floor(Math.random() * pool.length)];
 if (pool.length > 1 && cand.id === lastId) cand = pool[(pool.indexOf(cand) + 1) % pool.length];
 lastId = cand.id;
 setSpinId(cand.id);
-setTimeout(spin, 45 + step * step * 1.7);
+shuffleTimersRef.current.push(setTimeout(spin, 45 + step * step * 1.7));
 } else {
 setSpinId(final.id);
 setDecidedId(final.id);
@@ -1339,13 +1383,13 @@ if (rare) bumpBadgeStats((st) => ({ rare: st.rare + 1 }));
 play('fanfare');
 buzz([15, 50, 15, 50, 30]);
 confetti(window.innerWidth / 2, window.innerHeight * 0.42, rare ? 95 : 42);
-if (rare) setTimeout(() => play('save'), 220);
-setTimeout(() => {
+if (rare) shuffleTimersRef.current.push(setTimeout(() => play('save'), 220));
+shuffleTimersRef.current.push(setTimeout(() => {
 setShuffling(false);
 setSpinId(null);
 setDecidedId(null);
 focusPlace(final, true);
-}, 720);
+}, 720));
 }
 };
 spin();
@@ -1371,6 +1415,7 @@ play('sonar');
 navigator.geolocation.getCurrentPosition(
 (pos) => {
 const here = { lat: pos.coords.latitude, lng: pos.coords.longitude};
+if (!Number.isFinite(here.lat) || !Number.isFinite(here.lng)) { setLocating(false); setLocateMsg('現在地を取得できなかった。通常順のまま表示中。'); return; }
 setMyPos(here);
 setNearSort(true);
 setLocating(false);
@@ -1381,7 +1426,7 @@ if (map && nearest) {
   map.fitBounds(
     [[Math.min(here.lng, nearest.lng), Math.min(here.lat, nearest.lat)],
      [Math.max(here.lng, nearest.lng), Math.max(here.lat, nearest.lat)]],
-    { padding: 64, maxZoom: 11, duration: 900, essential: true }
+    { padding: 44, maxZoom: 11, duration: 900, essential: true }
   );
 }
 },
@@ -1412,7 +1457,7 @@ await navigator.share({ title: 'BOKU MAP', text, url});
 /* cancelled */
 }
 } else {
-await navigator.clipboard.writeText(`${text}\n${url}`);
+if (await copyText(`${text}\n${url}`)) celebrate('リンクをコピーしたよ');
 }
 };
 
@@ -1581,6 +1626,7 @@ className="boku-chip inline-flex w-11 shrink-0 items-center justify-center round
 </button>
 <button
 onClick={() => { play('pop'); buzz(10); setShowMoods(true); }}
+disabled={shuffling}
 className={`boku-course-btn inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 text-sm font-bold transition-all duration-300 ${listCompact ? 'py-2' : 'py-2'} ${course ? 'boku-chip-active bg-[#0a0a0a] text-white' : 'border border-[#0a0a0a]'}`}
 >
 <Heart size={15} /> 気分コース
@@ -1599,7 +1645,6 @@ setPrefecture(pref);
 setSelectedId(null);
 play('whoosh');
 fitPlaces(mapRef.current, pref === 'すべて' ? PLACES : PLACES.filter((p) => p.prefecture === pref), { duration: 850, maxZoom: pref === 'すべて' ? 7.4 : 9.2 });
-places.forEach((_, i) => setTimeout(() => play('land', i), 350 + i * 70));
 }}
 className={chip(prefecture === pref)}
 >
@@ -1634,14 +1679,6 @@ play('whoosh'); fitPlaces(mapRef.current, places.length ? places : PLACES, { dur
 <ImageDown size={13} className="mr-1 inline" />保存マップ画像
 </button>
 )}
-{(() => {
-const savedUnvisited = PLACES.filter((pl) => saved.includes(pl.id) && !visited.includes(pl.id));
-return savedUnvisited.length > 0 ? (
-<button onClick={() => { play('chip'); buzz(8); setSavedOnly(true); }} className={chip(false)}>
-保存したのに未訪問 {savedUnvisited.length}軒 →
-</button>
-) : null;
-})()}
 {(saved.length >= 2 || showRoute) && (
 <button onClick={() => { play('chip'); setShowRoute((v) => !v); }} aria-pressed={showRoute} className={chip(showRoute)}>
 <Route size={13} className="mr-1 inline" />保存ルート
@@ -1679,7 +1716,9 @@ aria-label={`${selected.name}の詳細`}
 type="button"
 aria-label={sheetExpanded ? '詳細をたたむ' : '詳細を広げる'}
 aria-expanded={sheetExpanded}
+onClick={(e) => { if (e.detail === 0) setSheetExpanded((v) => !v); }}
 onPointerDown={(e) => { sheetDragRef.current = e.clientY; }}
+onPointerCancel={() => { sheetDragRef.current = null; }}
 onPointerUp={(e) => {
 const startY = sheetDragRef.current;
 sheetDragRef.current = null;
@@ -1736,7 +1775,7 @@ aria-label="詳細を閉じる"
 )}
 </>
 )}
-<div className="mt-2.5 flex gap-2 overflow-x-auto pb-0.5 [-webkit-overflow-scrolling:touch]">
+<div className="boku-chip-row mt-2.5 flex gap-2 overflow-x-auto pb-0.5 [-webkit-overflow-scrolling:touch]">
 {sheetExpanded && selected.instagram && (
 <a
 href={`https://www.instagram.com/${selected.instagram}/`}
@@ -1856,7 +1895,7 @@ return pl ? `${i + 1}. ${pl.name}` : null;
 {savedOnly ? '保存した店はまだない。気になる店を保存してみて。' : prefecture !== 'すべて' && PLACES.every((p) => p.prefecture !== prefecture) ? `${prefecture}はまだ取材前。これから増やしていく。` : '条件に合う店はまだない。これから増やしていく。'}
 </p>
 <button
-onClick={() => { play('chip'); buzz(8); setPrefecture('すべて'); setCategory('すべて'); setQuery(''); setSavedOnly(false); }}
+onClick={() => { play('chip'); buzz(8); setPrefecture('すべて'); setCategory('すべて'); setQuery(''); setSavedOnly(false); setSavedMapOnly(false); }}
 className="boku-chip mt-3 rounded-full border border-neutral-300 bg-white px-4 py-2 text-xs font-extrabold text-neutral-600"
 >
 条件をリセットして全部見る
@@ -1903,25 +1942,19 @@ active
 )}
 </span>
 <span className="flex shrink-0 flex-col items-end gap-1.5">
-{night && (place.slots || []).includes('night') && (
-<span className={`boku-night-badge rounded-full border px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap ${active ? 'border-white/50 text-white' : 'border-neutral-300 bg-neutral-50 text-neutral-600'}`}>
-夜も開いてる
-</span>
-)}
 {visited.includes(place.id) ? (
 <span className={`rounded-full border px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap ${active ? 'border-white/60 text-white' : 'border-neutral-800 bg-neutral-800 text-white'}`}>
 行った ✓
 </span>
-) : saved.includes(place.id) ? (
-<span className={`rounded-full border border-dashed px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap ${active ? 'border-white/60 text-white' : 'border-neutral-400 text-neutral-500'}`}>
-保存中・未訪問
+) : night && (place.slots || []).includes('night') ? (
+<span className={`boku-night-badge rounded-full border px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap ${active ? 'border-white/50 text-white' : 'border-neutral-300 bg-neutral-50 text-neutral-600'}`}>
+夜も開いてる
 </span>
-) : null}
-{weatherBadge(place, weather) && (
+) : weatherBadge(place, weather) ? (
 <span className={`rounded-full border px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap ${active ? 'border-white/60 text-white' : 'border-neutral-300 text-neutral-500'}`}>
 {weatherBadge(place, weather)}
 </span>
-)}
+) : null}
 {place.dist!= null && (
 <span className={`text-xs font-extrabold ${active ? 'text-neutral-300' : 'text-neutral-500'}`}>
 {place.dist < 1
@@ -1929,8 +1962,7 @@ active
 : `${place.dist.toFixed(1)}km`}
 </span>
 )}
-{saved.includes(place.id) && <Bookmark size={16} className={active ? 'fill-white text-white' : 'fill-[#0a0a0a] text-[#0a0a0a]'} />}
-<MapPin size={18} className={active ? 'text-white' : 'text-neutral-400'} />
+{saved.includes(place.id) && <Bookmark size={15} aria-label="保存中" className={active ? 'fill-white text-white' : 'fill-[#0a0a0a] text-[#0a0a0a]'} />}
 </span>
 </button>
 </li>
@@ -2030,7 +2062,7 @@ function BadgeModal({ badges, titleId, onClose, onSelectTitle }) {
     <div className="boku-backdrop fixed inset-0 z-[1000] flex items-end justify-center bg-black/50 sm:items-center" onClick={onClose}>
       <div
         className="boku-modal max-h-[92%] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-[#fafafa] p-5 sm:rounded-3xl"
-        role="dialog"
+        role="dialog" aria-modal="true"
         aria-label="称号バッジ一覧"
         onClick={(e) => e.stopPropagation()}
       >
@@ -2045,7 +2077,7 @@ function BadgeModal({ badges, titleId, onClose, onSelectTitle }) {
               {unlockedCount}/{badges.length} 解放。解放した称号はタップで代表称号にできます。
             </p>
           </div>
-          <button onClick={onClose} className="boku-close-btn" aria-label="閉じる">
+          <button autoFocus onClick={onClose} className="boku-close-btn" aria-label="閉じる">
             <X size={20} />
           </button>
         </div>
@@ -2105,7 +2137,7 @@ function BadgeModal({ badges, titleId, onClose, onSelectTitle }) {
 function MoodModal({ weather, onClose, onPick }) {
 return (
 <div className="boku-backdrop fixed inset-0 z-[1000] flex items-end justify-center bg-black/50 sm:items-center" onClick={onClose}>
-<div className="boku-modal max-h-[92%] w-full max-w-md overflow-y-auto rounded-t-3xl bg-[#fafafa] p-5 sm:rounded-3xl" role="dialog" aria-label="気分コース" onClick={(e) => e.stopPropagation()}>
+<div className="boku-modal max-h-[92%] w-full max-w-md overflow-y-auto rounded-t-3xl bg-[#fafafa] p-5 sm:rounded-3xl" role="dialog" aria-modal="true" aria-label="気分コース" onClick={(e) => e.stopPropagation()}>
 <div className="flex items-start justify-between">
 <div>
 <div className="flex items-center gap-2">
@@ -2117,7 +2149,7 @@ return (
 気分に合わせて3軒のコースを作ります。時間帯{weather ? 'と天気' : ''}も加味します。
 </p>
 </div>
-<button onClick={onClose} className="boku-close-btn" aria-label="閉じる">
+<button autoFocus onClick={onClose} className="boku-close-btn" aria-label="閉じる">
 <X size={20} />
 </button>
 </div>
@@ -2158,19 +2190,24 @@ const [from, setFrom] = useState('');
 const [copied, setCopied] = useState(false);
 
 const text = [
-'',
 `店・人の名前：${name || '（未入力）'}`,
 `県：${prefecture}`,
 `おすすめの理由：${reason || '（未入力）'}`,
-from? ` from：${from}`: null,
+from? `from：${from}`: null,
 ]
 .filter(Boolean)
 .join('\n');
 
+const [copyFailed, setCopyFailed] = useState(false);
 const copy = async () => {
+try {
 await navigator.clipboard.writeText(text);
 setCopied(true);
+setCopyFailed(false);
 onRequest?.();
+} catch {
+setCopyFailed(true);
+}
 };
 
 const input =
@@ -2178,7 +2215,7 @@ const input =
 
 return (
 <div className="boku-backdrop fixed inset-0 z-[1000] flex items-end justify-center bg-black/50 sm:items-center" onClick={onClose}>
-<div className="boku-modal max-h-[92%] w-full max-w-md overflow-y-auto rounded-t-3xl bg-[#fafafa] p-5 sm:rounded-3xl" role="dialog" aria-label="お店をリクエスト" onClick={(e) => e.stopPropagation()}>
+<div className="boku-modal max-h-[92%] w-full max-w-md overflow-y-auto rounded-t-3xl bg-[#fafafa] p-5 sm:rounded-3xl" role="dialog" aria-modal="true" aria-label="お店をリクエスト" onClick={(e) => e.stopPropagation()}>
 <div className="flex items-start justify-between">
 <div>
 <div className="flex items-center gap-2">
@@ -2192,7 +2229,7 @@ return (
 九州で「この人・この店、いいよ」という出会いを募集しています。自薦も歓迎。
 </p>
 </div>
-<button onClick={onClose} className="boku-close-btn" aria-label="閉じる">
+<button autoFocus onClick={onClose} className="boku-close-btn" aria-label="閉じる">
 <X size={20} />
 </button>
 </div>
@@ -2253,7 +2290,7 @@ onClick={copy}
 className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full border border-[#0a0a0a] py-3 text-sm font-bold"
 >
 {copied? <Check size={16} />: <Copy size={16} />}
-{copied? 'コピーした': '文章をコピー'}
+{copied? 'コピーした': copyFailed? 'コピーできなかった': '文章をコピー'}
 </button>
 <a
 href="https://www.instagram.com/boku_magazine/"

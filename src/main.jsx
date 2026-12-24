@@ -1,6 +1,6 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import 'maplibre-gl/dist/maplibre-gl.css';
+// MapLibre CSS は App.jsx の動的 import で読み込む（初回表示を軽く）
 import './index.css';
 import App from './App.jsx';
 
