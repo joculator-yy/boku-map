@@ -838,3 +838,25 @@ button:disabled { cursor: default; }
 .boku-night .boku-controls .text-neutral-700 { color: #d4d4d4; }
 .boku-night .boku-progress-track { background: #2c2c30; }
 .boku-night .boku-course-btn:not(.boku-chip-active) { border-color: #52525b; color: #fafafa; }
+
+/* --- 2026-12-25 fun UX: draw / mood cards / owner spot / today / prefectures --- */
+.boku-shuffle-overlay { pointer-events: none; }
+.boku-shuffle-card { padding: 18px 26px; border-radius: 24px; animation-duration: .55s; }
+.boku-shuffle-card.decided { padding: 22px 30px; }
+.boku-pin-spin-glow .boku-pin-dot {
+  box-shadow: 0 0 0 3px rgba(10,10,10,.55), 0 0 22px 6px rgba(255,214,140,.55) !important;
+  transition: box-shadow .35s ease;
+}
+.boku-mood-track { scrollbar-width: none; }
+.boku-mood-track::-webkit-scrollbar { display: none; }
+.boku-owner-frame-lg { width: 112px; height: 112px; border-radius: 32px; }
+.boku-owner-frame-lg .boku-owner-cat { width: 30px; height: 30px; }
+.boku-owner-frame-lg .boku-owner-cat svg { width: 16px !important; height: 16px !important; }
+.boku-today-card { animation: boku-row-soft .6s cubic-bezier(.22,1,.36,1) both; animation-delay: .12s; }
+.boku-pref-tile:active { transform: scale(.985); }
+.boku-night .boku-pref-map { background: #1c1c1e; border-color: #3f3f46; color: #fafafa; }
+.boku-night .boku-mood-card { border-color: #3f3f46; }
+@media (prefers-reduced-motion: reduce) {
+  .boku-today-card, .boku-mood-card, .boku-pref-tile { animation: none; transition: none; }
+  .boku-mood-track { scroll-behavior: auto; }
+}

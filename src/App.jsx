@@ -305,6 +305,19 @@ function weatherLine(w) {
       return `${w.area}は曇り空（${t}）。ゆっくり巡る日。`;
   }
 }
+// 今日のおすすめ1軒: 日付で決まる（毎日同じ店にならない）× 時間帯 × 天気。
+function todayPickPlace(date = new Date(), weather = null) {
+  const seed = date.getFullYear() * 372 + (date.getMonth() + 1) * 31 + date.getDate();
+  const rnd = seededRandom(seed * 7919 + timeSlot(date.getHours()).length);
+  let best = PLACES[0]; let bestScore = -Infinity;
+  for (const pl of PLACES) {
+    let score = rnd() * 3;
+    if ((pl.slots || []).includes(timeSlot(date.getHours()))) score += 4;
+    score += weatherScore(pl, weather) * 2.2;
+    if (score > bestScore) { bestScore = score; best = pl; }
+  }
+  return best;
+}
 const WEATHER_ICON = { clear: Sun, cloudy: Cloud, fog: CloudFog, rain: CloudRain, snow: CloudSnow, thunder: CloudLightning };
 
 // 季節モード: 月で自動切替。粒子は控えめに、色味だけ季節を感じる。
@@ -699,6 +712,8 @@ export default function App() {
     } catch { return null; }
   });
   const [showMoods, setShowMoods] = useState(false);
+  const [ownerSpotId, setOwnerSpotId] = useState(null); // 店主スポットライト
+  const longPressRef = useRef({ timer: null, fired: false });
   const [celebration, setCelebration] = useState('');
   const [rarePick, setRarePick] = useState(false);
   const celebrationTimerRef = useRef(null);
@@ -950,7 +965,7 @@ export default function App() {
         : `称号を${ids.length}つ解放！「${first?.name}」ほか`;
       const t = setTimeout(() => {
         celebrate(text);
-        play('fanfare'); buzz([15, 50, 15, 50, 30]);
+        play('fanfare'); buzz([10, 60, 18]);
         confetti(window.innerWidth / 2, window.innerHeight * 0.32, 70);
       }, 450);
       return () => clearTimeout(t);
@@ -1068,14 +1083,15 @@ export default function App() {
     const onKey = (e) => {
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
       if (e.key === 'Escape') {
-        if (showMoods) setShowMoods(false);
+        if (ownerSpotId) setOwnerSpotId(null);
+        else if (showMoods) setShowMoods(false);
         else if (showRequest) setShowRequest(false);
         else if (showBadges) setShowBadges(false);
         else setSelectedId(null);
         return;
       }
       // モーダル中・開始前・ボタン上のスペース（ボタン自体の操作）では抽選しない
-      if (!started || showMoods || showRequest || showBadges) return;
+      if (!started || showMoods || showRequest || showBadges || ownerSpotId) return;
       if (e.key === ' ' && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'A') { e.preventDefault(); shuffleRef.current(); }
       if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
         const list = placesRef.current;
@@ -1087,7 +1103,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [selectedId, showMoods, showRequest, showBadges, started]);
+  }, [selectedId, showMoods, showRequest, showBadges, started, ownerSpotId]);
 
   useEffect(() => { setSheetExpanded(false); }, [selectedId]);
   // 地図の高さが変わる（スクロールで畳む）たびに MapLibre に追従させる
@@ -1360,8 +1376,8 @@ const map = mapRef.current;
 if (map) {
 const bearing = Math.random() * 24 - 12;
 play('whoosh');
-map.flyTo({ center: [place.lng, place.lat], zoom: 12.5, duration: 780, curve: 1.45, bearing, pitch: 32, offset: [0, -56], essential: true });
-map.once('moveend', () => map.easeTo({ center: [place.lng, place.lat], offset: [0, -56], bearing: 0, pitch: 18, duration: 420, easing: (t) => 1 - Math.pow(1 - t, 3) }));
+map.flyTo({ center: [place.lng, place.lat], zoom: 12.5, duration: reducedMotion ? 0 : 1050, curve: 1.3, bearing: bearing / 2, pitch: 26, offset: [0, -56], essential: true });
+map.once('moveend', () => map.easeTo({ center: [place.lng, place.lat], offset: [0, -56], bearing: 0, pitch: 16, duration: reducedMotion ? 0 : 650, easing: (t) => 1 - Math.pow(1 - t, 3) }));
 }
 };
 
@@ -1381,33 +1397,33 @@ const rare = Math.random() < 0.08; // たまにレア演出（変動報酬）
 setRarePick(rare);
 setSelectedId(null);
 play('whoosh'); buzz(10);
-mapRef.current?.easeTo({ bearing: (mapRef.current?.getBearing() || 0) + 160, pitch: 30, duration: 1150, essential: true });
+mapRef.current?.easeTo({ bearing: (mapRef.current?.getBearing() || 0) + 72, pitch: 24, duration: reducedMotion ? 0 : 1500, essential: true });
 let step = 0;
-const total = 11;
+const total = 9;
 let lastId = null;
 const spin = () => {
 step += 1;
 if (step < total) {
-play('tick');
+play('land', step); if (step % 3 === 0) buzz(4);
 let cand = pool[Math.floor(Math.random() * pool.length)];
 if (pool.length > 1 && cand.id === lastId) cand = pool[(pool.indexOf(cand) + 1) % pool.length];
 lastId = cand.id;
 setSpinId(cand.id);
-shuffleTimersRef.current.push(setTimeout(spin, 45 + step * step * 1.7));
+shuffleTimersRef.current.push(setTimeout(spin, reducedMotion ? 30 : 60 + step * step * 5));
 } else {
 setSpinId(final.id);
 setDecidedId(final.id);
 if (rare) bumpBadgeStats((st) => ({ rare: st.rare + 1 }));
 play('fanfare');
 buzz([15, 50, 15, 50, 30]);
-confetti(window.innerWidth / 2, window.innerHeight * 0.42, rare ? 95 : 42);
+confetti(window.innerWidth / 2, window.innerHeight * 0.42, rare ? 64 : 26);
 if (rare) shuffleTimersRef.current.push(setTimeout(() => play('save'), 220));
 shuffleTimersRef.current.push(setTimeout(() => {
 setShuffling(false);
 setSpinId(null);
 setDecidedId(null);
 focusPlace(final, true);
-}, 720));
+}, reducedMotion ? 350 : 900));
 }
 };
 spin();
@@ -1511,26 +1527,60 @@ animationDelay: `${pt.delay}s`,
 ))}
 </div>
 )}
-{!started && (
-<button
-onClick={(e) => { setStarted(true); play('fanfare'); buzz([12, 40, 12]); confetti(e.clientX, e.clientY, 36); }}
-aria-label={`BOKU MAPをはじめる。${todayKyushuLine(now).full}`}
-className="boku-splash fixed inset-0 z-[3000] flex flex-col items-center justify-center bg-[#0a0a0a] text-white"
+{!started && (() => {
+const today = todayKyushuLine(now);
+const pick = todayPickPlace(now, weather);
+const pickSaved = saved.includes(pick.id);
+const start = (e) => { setStarted(true); play('fanfare'); buzz([12, 40, 12]); confetti(e.clientX || window.innerWidth / 2, e.clientY || window.innerHeight / 2, 24); };
+return (
+<div
+onClick={start}
+aria-label={`BOKU MAP。${today.full}。今日のおすすめは${pick.name}`}
+className="boku-splash fixed inset-0 z-[3000] flex cursor-pointer flex-col items-center justify-center overflow-y-auto bg-[#0a0a0a] px-6 py-8 text-white"
 >
-<img src={BOKU_LOGO} alt="BOKU" className="boku-splash-logo h-28 w-28 rounded-3xl bg-white object-cover" />
-<span className="mt-6 text-4xl font-extrabold tracking-tight">
+<img src={BOKU_LOGO} alt="BOKU" className="boku-splash-logo h-24 w-24 shrink-0 rounded-3xl bg-white object-cover" />
+<span className="mt-5 text-4xl font-extrabold tracking-tight">
 {'BOKU MAP'.split('').map((ch, i) => (
 <span key={i} className="boku-letter boku-splash-letter" style={{ animationDelay: `${i * 55}ms` }}>{ch === ' ' ? '\u00A0' : ch}</span>
 ))}
 </span>
-{(() => { const today = todayKyushuLine(now); return (
-<span className="mt-5 max-w-[19rem] px-6 text-center text-[13px] leading-relaxed font-bold text-neutral-400">
+<span className="mt-4 max-w-[20rem] text-center text-[13px] leading-relaxed font-bold text-neutral-400">
 <span className="text-neutral-200">{today.label}</span>｜{today.body}
+{weather && <span className="mt-1 block text-neutral-500">{weatherLine(weather)}</span>}
 </span>
-); })()}
-<span className="boku-splash-cta mt-9 rounded-full bg-white px-6 py-3 text-sm font-extrabold text-[#0a0a0a]">タップしてはじめる</span>
+<div className="boku-today-card mt-6 w-full max-w-[21rem] rounded-3xl border border-white/15 bg-white/[0.06] p-4 text-left" onClick={(e) => e.stopPropagation()}>
+<p className="text-[10px] font-extrabold tracking-[0.22em] text-neutral-400">今日のおすすめ</p>
+<div className="mt-2.5 flex items-center gap-3">
+<span aria-hidden="true" className="boku-photo-frame boku-owner-frame shrink-0" style={catVars(pick.category)}>
+<OwnerAvatar place={pick} />
+<span className="boku-owner-cat" dangerouslySetInnerHTML={{ __html: CATEGORY_ICONS[pick.category] || FALLBACK_ICON }} />
+</span>
+<span className="min-w-0 flex-1">
+<span className="block truncate text-base font-extrabold tracking-tight">{pick.name}</span>
+<span className="block truncate text-[11px] font-bold text-neutral-400">{pick.prefecture}・{pick.city}｜{pick.person}</span>
+<span className="mt-1 block text-[13px] leading-snug font-bold text-neutral-200">「{pick.quote}」</span>
+</span>
+</div>
+<div className="mt-3.5 flex gap-2">
+<button
+onClick={(e) => { toggleSave(pick.id, e); if (!pickSaved) celebrate('今日のおすすめを保存した'); }}
+aria-pressed={pickSaved}
+className={`inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-full text-sm font-extrabold ${pickSaved ? 'bg-white text-[#0a0a0a]' : 'border border-white/40 text-white'}`}
+>
+<Bookmark size={15} className={pickSaved ? 'fill-current' : ''} /> {pickSaved ? '保存済み' : '保存しておく'}
 </button>
-)}
+<button
+onClick={(e) => { e.stopPropagation(); setStarted(true); play('pop'); buzz(10); setTimeout(() => focusPlace(pick), 60); }}
+className="inline-flex min-h-[44px] flex-1 items-center justify-center rounded-full bg-white text-sm font-extrabold text-[#0a0a0a]"
+>
+この店を見る →
+</button>
+</div>
+</div>
+<button onClick={(e) => { e.stopPropagation(); start(e); }} className="boku-splash-cta mt-6 shrink-0 rounded-full bg-white px-6 py-3 text-sm font-extrabold text-[#0a0a0a]">タップしてはじめる</button>
+</div>
+);
+})()}
 <header className="flex items-center gap-2 bg-[#0a0a0a] px-3 py-1.5 text-white sm:px-5 sm:py-2.5">
 <button
 onClick={(e) => {
@@ -1599,7 +1649,7 @@ className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-f
 )}
 </p>
 ); })()}
-<span className="hidden shrink-0 items-center gap-1 whitespace-nowrap text-[11px] font-extrabold text-neutral-600 min-[420px]:inline-flex" aria-label={`スタンプ ${visited.length}/${PLACES.length}`}>
+<span className="hidden shrink-0 items-center gap-1 whitespace-nowrap text-[11px] font-extrabold text-neutral-600 min-[420px]:inline-flex" aria-label={`行った店 ${visited.length}/${PLACES.length}`}>
 <Stamp size={13} /> {visited.length >= PLACES.length ? '全店制覇！' : `${visited.length}/${PLACES.length}`}
 </span>
 <button
@@ -1625,7 +1675,7 @@ className={`inline-flex shrink-0 items-center rounded-full p-1.5 ${seasonOn ? 'b
 </button>
 ); })()}
 </div>
-<div className={`boku-progress-track overflow-hidden rounded-full bg-neutral-200 transition-all duration-300 ${listCompact ? 'mt-0 h-0 opacity-0' : 'mt-1.5 h-[3px] opacity-100'}`} role="progressbar" aria-valuenow={visited.length} aria-valuemin={0} aria-valuemax={PLACES.length} aria-label={`スタンプ ${visited.length}/${PLACES.length}。${(() => { const vp = new Set(PLACES.filter((pl) => visited.includes(pl.id)).map((pl) => pl.prefecture)); return vp.size >= 7 ? '7県制覇' : `県制覇まであと${7 - vp.size}県`; })()}`}>
+<div className={`boku-progress-track overflow-hidden rounded-full bg-neutral-200 transition-all duration-300 ${listCompact ? 'mt-0 h-0 opacity-0' : 'mt-1.5 h-[3px] opacity-100'}`} role="progressbar" aria-valuenow={visited.length} aria-valuemin={0} aria-valuemax={PLACES.length} aria-label={`行った店 ${visited.length}/${PLACES.length}。${(() => { const vp = new Set(PLACES.filter((pl) => visited.includes(pl.id)).map((pl) => pl.prefecture)); return vp.size >= 7 ? '7県制覇' : `県制覇まであと${7 - vp.size}県`; })()}`}>
 <div className="boku-progress-fill h-full rounded-full bg-[#0a0a0a] transition-all duration-700" style={{ width: `${(visited.length / PLACES.length) * 100}%` }} />
 </div>
 {/* 2行目: 検索はアイコン化。主役は「一軒」と「気分コース」 */}
@@ -1779,7 +1829,12 @@ aria-label="詳細を閉じる"
 </span>
 <div className="min-w-0">
 {selected.person && (
-<p className="text-sm font-extrabold text-neutral-600">{selected.person}</p>
+<p className="flex items-center gap-2 text-sm font-extrabold text-neutral-600">
+{selected.person}
+<button onClick={() => { play('pop'); buzz(10); setOwnerSpotId(selected.id); }} className="shrink-0 rounded-full border border-neutral-300 px-2.5 py-1 text-[11px] font-extrabold text-neutral-600">
+店主を大きく見る
+</button>
+</p>
 )}
 {selected.quote && (<p className={`mt-0.5 border-l-2 border-[#0a0a0a] pl-2.5 text-sm leading-snug font-bold ${sheetExpanded ? '' : 'line-clamp-2'}`}>「{selected.quote}」</p>)}
 </div>
@@ -1933,9 +1988,21 @@ return (
 <li key={place.id} className="boku-row" style={{ animationDelay: `${Math.min(idx, 12) * 26}ms` }}>
 <button
 data-place-card={place.id}
-onClick={() => focusPlace(place)}
+onClick={() => { if (longPressRef.current.fired) { longPressRef.current.fired = false; return; } focusPlace(place); }}
+onPointerDown={() => {
+  longPressRef.current.fired = false;
+  clearTimeout(longPressRef.current.timer);
+  longPressRef.current.timer = setTimeout(() => {
+    longPressRef.current.fired = true;
+    play('pop'); buzz(14); setOwnerSpotId(place.id);
+  }, 520);
+}}
+onPointerUp={() => clearTimeout(longPressRef.current.timer)}
+onPointerLeave={() => clearTimeout(longPressRef.current.timer)}
+onPointerCancel={() => clearTimeout(longPressRef.current.timer)}
+onContextMenu={(e) => e.preventDefault()}
 aria-pressed={active}
-aria-label={`${place.name}の詳細を開く${saved.includes(place.id) ? '。保存中' : ''}${visited.includes(place.id) ? '。行った' : ''}`}
+aria-label={`${place.name}の詳細を開く。長押しで店主${saved.includes(place.id) ? '。保存中' : ''}${visited.includes(place.id) ? '。行った' : ''}`}
 style={catVars(place.category)}
 className={`relative flex min-h-[76px] w-full items-center gap-3 rounded-2xl border p-2.5 text-left shadow-sm transition sm:min-h-[96px] sm:p-4 ${
 active
@@ -2002,7 +2069,7 @@ active
 </ul>
 )}
 <p className="pt-4 pb-4 text-center text-[11px] leading-relaxed text-neutral-400">
-気になる店をタップして巡ろう。保存・スタンプ・称号も。<br />BETA版 — 掲載店・店主・住所はすべて架空です
+気になる店をタップして巡ろう。保存・行った・称号も。カード長押しで店主。<br />BETA版 — 掲載店・店主・住所はすべて架空です
 </p>
 </section>
 
@@ -2012,7 +2079,7 @@ active
 </div>
 )}
 
-{started && !showRequest && !showMoods && !showBadges && !selected && !shuffling && (() => {
+{started && !showRequest && !showMoods && !showBadges && !ownerSpotId && !selected && !shuffling && (() => {
 let label; let action;
 const courseNext = course?.ids.map((id) => PLACES.find((pl) => pl.id === id)).find((pl) => pl && !visited.includes(pl.id));
 const savedNext = PLACES.find((pl) => saved.includes(pl.id) && !visited.includes(pl.id));
@@ -2039,7 +2106,7 @@ return (
 );
 })()}
 
-{!showRequest && !showBadges && !selected && (
+{!showRequest && !showBadges && !ownerSpotId && !selected && (
 <button
 onClick={() => { play('pop'); buzz(10); setShowRequest(true); }}
 aria-label="お店をリクエスト。あなたの街のお店・人、教えて"
@@ -2059,6 +2126,8 @@ className="boku-request-fab fixed z-[900] flex min-h-[52px] items-center gap-2.5
 {showRequest && <RequestModal onClose={() => setShowRequest(false)} onRequest={() => bumpBadgeStats((st) => ({ requests: st.requests + 1 }))} />}
 {showBadges && (
 <BadgeModal
+visited={visited}
+onPickPrefecture={(pref) => { setShowBadges(false); play('chip'); buzz(8); setPrefecture(pref); setSelectedId(null); fitPlaces(mapRef.current, PLACES.filter((pl) => pl.prefecture === pref), { duration: 850, maxZoom: 9.2 }); }}
 badges={badgeList}
 titleId={titleBadge?.id || null}
 onClose={() => setShowBadges(false)}
@@ -2072,12 +2141,45 @@ onClose={() => setShowMoods(false)}
 onPick={(moodId) => makeCourse(moodId)}
 />
 )}
+{ownerSpotId && (() => {
+const pl = PLACES.find((x) => x.id === ownerSpotId);
+if (!pl) return null;
+const isSaved = saved.includes(pl.id);
+return (
+<div className="boku-backdrop fixed inset-0 z-[1100] flex items-end justify-center bg-black/60 sm:items-center" onClick={() => setOwnerSpotId(null)}>
+<div className="boku-modal boku-owner-spot max-h-[92%] w-full max-w-md overflow-y-auto rounded-t-3xl bg-[#0a0a0a] p-6 text-white sm:rounded-3xl" role="dialog" aria-modal="true" aria-label={`${pl.person}のひとこと`} onClick={(e) => e.stopPropagation()}>
+<div className="flex items-start justify-between">
+<p className="text-[11px] font-extrabold tracking-[0.25em] text-neutral-400">店主のひとこと</p>
+<button autoFocus onClick={() => setOwnerSpotId(null)} className="boku-close-btn !bg-white/10 !text-white" aria-label="閉じる"><X size={20} /></button>
+</div>
+<div className="mt-4 flex flex-col items-center text-center">
+<span aria-hidden="true" className="boku-photo-frame boku-owner-frame boku-owner-frame-lg" style={catVars(pl.category)}>
+<OwnerAvatar place={pl} />
+<span className="boku-owner-cat" dangerouslySetInnerHTML={{ __html: CATEGORY_ICONS[pl.category] || FALLBACK_ICON }} />
+</span>
+<p className="mt-4 text-lg font-extrabold tracking-tight">{pl.person}</p>
+<p className="mt-1 text-xs font-bold text-neutral-400">{pl.name}｜{pl.prefecture}・{pl.city}｜{pl.category}</p>
+<p className="mt-5 max-w-[18rem] text-[22px] leading-relaxed font-extrabold tracking-tight">「{pl.quote}」</p>
+<p className="mt-4 max-w-[19rem] text-sm leading-relaxed text-neutral-400">{pl.note}</p>
+</div>
+<div className="mt-6 flex gap-2">
+<button onClick={(e) => toggleSave(pl.id, e)} aria-pressed={isSaved} className={`inline-flex min-h-[48px] flex-1 items-center justify-center gap-1.5 rounded-full text-sm font-extrabold ${isSaved ? 'bg-white text-[#0a0a0a]' : 'border border-white/40 text-white'}`}>
+<Bookmark size={15} className={isSaved ? 'fill-current' : ''} /> {isSaved ? '保存済み' : '保存'}
+</button>
+<button onClick={() => { setOwnerSpotId(null); focusPlace(pl); }} className="inline-flex min-h-[48px] flex-1 items-center justify-center rounded-full bg-white text-sm font-extrabold text-[#0a0a0a]">
+この店を見る →
+</button>
+</div>
+</div>
+</div>
+);
+})()}
 </div>
 );
 }
 
 
-function BadgeModal({ badges, titleId, onClose, onSelectTitle }) {
+function BadgeModal({ badges, titleId, onClose, onSelectTitle, visited = [], onPickPrefecture }) {
   const unlockedCount = badges.filter((b) => b.unlocked).length;
   return (
     <div className="boku-backdrop fixed inset-0 z-[1000] flex items-end justify-center bg-black/50 sm:items-center" onClick={onClose}>
@@ -2102,6 +2204,56 @@ function BadgeModal({ badges, titleId, onClose, onSelectTitle }) {
             <X size={20} />
           </button>
         </div>
+        {(() => {
+          const prefs = PREFECTURES.filter((pf) => pf !== 'すべて');
+          const visitedPrefs = new Set(PLACES.filter((pl) => visited.includes(pl.id)).map((pl) => pl.prefecture));
+          const completePrefs = prefs.filter((pf) => PLACES.filter((pl) => pl.prefecture === pf).every((pl) => visited.includes(pl.id)));
+          // 九州の並びに寄せたタイル配置（北→南）
+          const pos = { '福岡': '1 / 2', '佐賀': '1 / 1', '長崎': '2 / 1', '大分': '2 / 3', '熊本': '2 / 2', '宮崎': '3 / 3', '鹿児島': '3 / 2' };
+          return (
+            <div className="boku-pref-map mt-5 rounded-3xl border border-neutral-200 bg-white p-4">
+              <div className="flex items-baseline justify-between gap-2">
+                <h3 className="text-sm font-extrabold tracking-tight">県制覇マップ</h3>
+                <p className="text-[11px] font-extrabold text-neutral-500">
+                  {visitedPrefs.size}/7県{completePrefs.length ? `・制覇 ${completePrefs.length}県` : ''}
+                </p>
+              </div>
+              <p className="mt-1 text-[11px] leading-relaxed font-bold text-neutral-500">
+                行った県から色づきます。7県で「九州一周」、2県すべて巡ると「県制覇者」。
+              </p>
+              <div className="mt-3 grid grid-cols-3 gap-2" role="list" aria-label="県ごとの訪問状況">
+                {prefs.map((pf) => {
+                  const total = PLACES.filter((pl) => pl.prefecture === pf).length;
+                  const done = PLACES.filter((pl) => pl.prefecture === pf && visited.includes(pl.id)).length;
+                  const complete = done === total && total > 0;
+                  const startedPref = done > 0;
+                  const [row, col] = pos[pf].split(' / ');
+                  return (
+                    <button
+                      key={pf}
+                      role="listitem"
+                      onClick={() => onPickPrefecture?.(pf)}
+                      aria-label={`${pf} ${done}/${total}軒${complete ? '、制覇' : startedPref ? '、訪問中' : '、未訪問'}。${pf}の店を見る`}
+                      style={{ gridRow: row, gridColumn: col }}
+                      className={`boku-pref-tile min-h-[64px] rounded-2xl border p-2.5 text-left transition-all duration-500 ${complete ? 'border-[#0a0a0a] bg-[#0a0a0a] text-white' : startedPref ? 'border-neutral-800 bg-neutral-200 text-[#0a0a0a]' : 'border-neutral-200 bg-neutral-50 text-neutral-400'}`}
+                    >
+                      <span className="flex items-center justify-between gap-1">
+                        <span className="text-sm font-extrabold tracking-tight">{pf}</span>
+                        {complete && <Check size={14} aria-hidden="true" />}
+                      </span>
+                      <span className={`mt-1 block text-[11px] font-extrabold ${complete ? 'text-neutral-300' : 'text-neutral-500'}`}>
+                        {complete ? '制覇' : `${done}/${total}軒`}
+                      </span>
+                      <span className={`mt-1.5 block h-1 overflow-hidden rounded-full ${complete ? 'bg-white/25' : 'bg-neutral-200'}`} aria-hidden="true">
+                        <span className={`block h-full rounded-full transition-all duration-700 ${complete ? 'bg-white' : 'bg-neutral-800'}`} style={{ width: `${total ? (done / total) * 100 : 0}%` }} />
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })()}
         <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
           {badges.map((badge) => {
             const Icon = badge.icon;
@@ -2156,6 +2308,20 @@ function BadgeModal({ badges, titleId, onClose, onSelectTitle }) {
 }
 
 function MoodModal({ weather, onClose, onPick }) {
+const [index, setIndex] = useState(0);
+const trackRef = useRef(null);
+const goTo = (i) => {
+  const next = Math.max(0, Math.min(MOODS.length - 1, i));
+  setIndex(next);
+  const el = trackRef.current;
+  if (el) el.scrollTo({ left: next * el.clientWidth, behavior: 'smooth' });
+};
+const onScroll = (e) => {
+  const el = e.currentTarget;
+  const i = Math.round(el.scrollLeft / Math.max(1, el.clientWidth));
+  if (i !== index) setIndex(Math.max(0, Math.min(MOODS.length - 1, i)));
+};
+const mood = MOODS[index];
 return (
 <div className="boku-backdrop fixed inset-0 z-[1000] flex items-end justify-center bg-black/50 sm:items-center" onClick={onClose}>
 <div className="boku-modal max-h-[92%] w-full max-w-md overflow-y-auto rounded-t-3xl bg-[#fafafa] p-5 sm:rounded-3xl" role="dialog" aria-modal="true" aria-label="気分コース" onClick={(e) => e.stopPropagation()}>
@@ -2167,33 +2333,64 @@ return (
 </div>
 <h2 className="mt-1.5 text-xl font-extrabold tracking-tight">今日はどんな気分？</h2>
 <p className="mt-1 text-sm text-neutral-500">
-気分に合わせて3軒のコースを作ります。時間帯{weather ? 'と天気' : ''}も加味します。
+カードを横にめくるか、下からタップ。3軒のコースを作ります{weather ? '（天気も加味）' : ''}。
 </p>
 </div>
 <button autoFocus onClick={onClose} className="boku-close-btn" aria-label="閉じる">
 <X size={20} />
 </button>
 </div>
-<div className="mt-4 space-y-2">
-{MOODS.map((mood) => {
-const Icon = mood.icon;
-return (
-<button
-key={mood.id}
-onClick={() => onPick(mood.id)}
-className="boku-mood-btn flex w-full items-center gap-3.5 rounded-2xl border border-neutral-300 bg-white p-4 text-left shadow-sm"
+
+<div
+ref={trackRef}
+onScroll={onScroll}
+className="boku-mood-track mt-4 flex snap-x snap-mandatory overflow-x-auto scroll-smooth [-webkit-overflow-scrolling:touch]"
+aria-label="気分カード。横にスワイプできます"
 >
-<span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#0a0a0a] text-white">
-<Icon size={19} />
+{MOODS.map((m, i) => {
+const Icon = m.icon;
+const active = i === index;
+return (
+<div key={m.id} className="w-full shrink-0 snap-center px-0.5" aria-hidden={!active}>
+<div className={`boku-mood-card flex min-h-[168px] flex-col justify-between rounded-3xl border p-5 transition-all duration-500 ${active ? 'border-[#0a0a0a] bg-[#0a0a0a] text-white' : 'border-neutral-200 bg-white text-neutral-400'}`}>
+<span className={`flex h-12 w-12 items-center justify-center rounded-full ${active ? 'bg-white text-[#0a0a0a]' : 'bg-neutral-100 text-neutral-400'}`}>
+<Icon size={22} />
 </span>
-<span className="min-w-0 flex-1">
-<span className="block text-base font-extrabold tracking-tight">{mood.label}</span>
-<span className="block truncate text-xs font-bold text-neutral-500">{mood.desc}</span>
+<span>
+<span className="block text-2xl font-extrabold tracking-tight">{m.label}</span>
+<span className={`mt-1 block text-sm font-bold ${active ? 'text-neutral-300' : 'text-neutral-400'}`}>{m.desc}</span>
 </span>
-<span aria-hidden="true" className="shrink-0 text-lg font-extrabold text-neutral-400">→</span>
-</button>
+</div>
+</div>
 );
 })}
+</div>
+
+<div className="mt-3 flex items-center justify-between">
+<button onClick={() => goTo(index - 1)} disabled={index === 0} aria-label="前の気分" className="inline-flex min-h-[44px] items-center rounded-full border border-neutral-300 px-4 text-sm font-extrabold disabled:opacity-35">← 前</button>
+<div className="flex items-center gap-1.5" aria-hidden="true">
+{MOODS.map((m, i) => (
+<span key={m.id} className={`h-1.5 rounded-full transition-all duration-500 ${i === index ? 'w-6 bg-[#0a0a0a]' : 'w-1.5 bg-neutral-300'}`} />
+))}
+</div>
+<button onClick={() => goTo(index + 1)} disabled={index === MOODS.length - 1} aria-label="次の気分" className="inline-flex min-h-[44px] items-center rounded-full border border-neutral-300 px-4 text-sm font-extrabold disabled:opacity-35">次 →</button>
+</div>
+
+<button onClick={() => onPick(mood.id)} className="mt-3 inline-flex min-h-[52px] w-full items-center justify-center rounded-full bg-[#0a0a0a] text-sm font-extrabold text-white">
+「{mood.label}」で3軒巡る →
+</button>
+
+<div className="mt-3 flex flex-wrap justify-center gap-1.5" aria-label="気分をタップで選ぶ">
+{MOODS.map((m, i) => (
+<button
+key={m.id}
+onClick={() => goTo(i)}
+aria-pressed={i === index}
+className={`min-h-[40px] rounded-full px-3.5 text-[13px] font-extrabold transition-all duration-300 ${i === index ? 'bg-[#0a0a0a] text-white' : 'border border-neutral-300 bg-white text-neutral-600'}`}
+>
+{m.label}
+</button>
+))}
 </div>
 <p className="mt-3 text-center text-[11px] text-neutral-400">
 BETA版につき掲載店は架空です。コースは提案です
