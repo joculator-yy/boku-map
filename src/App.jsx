@@ -510,7 +510,8 @@ function matchesQuery(place, query) {
 }
 
 // シェア画像: コース／保存マップをCanvasで描いて画像として共有・保存する。
-// 外部送信なし（端末内生成）。1080x1350（SNSフィード向け 4:5）。
+// 外部送信なし（端末内生成）。1080x1920（Stories縦型 9:16）。
+// 黒い帯に歩く人のBOKUロゴ、余白を広く取り、店名と店主のひとことを主役に。
 function truncateToWidth(ctx, text, maxWidth) {
   let t = String(text || '');
   if (ctx.measureText(t).width <= maxWidth) return t;
@@ -520,25 +521,42 @@ function truncateToWidth(ctx, text, maxWidth) {
 async function makeShareImage({ title, subtitle, places, numbered = true }) {
   if (!places?.length) return null;
   try { await document.fonts.ready; } catch {}
-  const W = 1080; const H = 1350;
+  const W = 1080; const H = 1920; const M = 72;
   const canvas = document.createElement('canvas');
   canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d');
   const font = (w, size) => `${w} ${size}px "Jost", "Noto Sans JP", sans-serif`;
-  // 背景とヘッダー
+  const rr = (x, y, w, h, r) => { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); };
+  // 背景とヘッダー（ロゴ＋BOKU MAP＋今日の九州）
   ctx.fillStyle = '#fafafa'; ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = '#0a0a0a'; ctx.fillRect(0, 0, W, 168);
-  ctx.fillStyle = '#ffffff';
-  ctx.font = font(800, 56); ctx.textBaseline = 'middle';
-  ctx.fillText('BOKU MAP', 56, 66);
-  ctx.font = font(700, 30); ctx.fillStyle = '#d4d4d4';
-  ctx.fillText(truncateToWidth(ctx, subtitle, W - 112), 56, 126);
-  ctx.font = font(800, 44); ctx.fillStyle = '#0a0a0a';
-  ctx.fillText(truncateToWidth(ctx, title, W - 112), 56, 222);
+  ctx.fillStyle = '#0a0a0a'; ctx.fillRect(0, 0, W, 232);
+  let textX = M;
+  try {
+    const logo = await new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = reject;
+      img.src = BOKU_LOGO;
+    });
+    ctx.save(); rr(M, 46, 140, 140, 32); ctx.clip();
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(M, 46, 140, 140);
+    ctx.drawImage(logo, M, 46, 140, 140);
+    ctx.restore();
+    textX = M + 176;
+  } catch { /* ロゴが読めなければ文字だけ */ }
+  ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+  ctx.fillStyle = '#ffffff'; ctx.font = font(800, 64);
+  ctx.fillText('BOKU MAP', textX, 92);
+  ctx.fillStyle = '#d4d4d4';
+  let subSize = 31; ctx.font = font(700, subSize);
+  while (subSize > 23 && ctx.measureText(subtitle).width > W - textX - M) { subSize -= 1; ctx.font = font(700, subSize); }
+  ctx.fillText(truncateToWidth(ctx, subtitle, W - textX - M), textX, 156);
+  // タイトル
+  ctx.fillStyle = '#0a0a0a'; ctx.font = font(800, 58);
+  ctx.fillText(truncateToWidth(ctx, title, W - M * 2), M, 322);
   // ミニマップ（対象店の範囲に寄せ、全店を薄く文脈表示）
-  const mapX = 56; const mapY = 272; const mapW = W - 112; const mapH = 400;
-  ctx.fillStyle = '#eef1ee';
-  ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(mapX, mapY, mapW, mapH, 28); else ctx.rect(mapX, mapY, mapW, mapH); ctx.fill();
+  const mapX = M; const mapY = 392; const mapW = W - M * 2; const mapH = 600;
+  ctx.fillStyle = '#eef1ee'; rr(mapX, mapY, mapW, mapH, 36); ctx.fill();
   const lngs = places.map((pl) => pl.lng); const lats = places.map((pl) => pl.lat);
   const padLng = Math.max(0.22, (Math.max(...lngs) - Math.min(...lngs)) * 0.28);
   const padLat = Math.max(0.18, (Math.max(...lats) - Math.min(...lats)) * 0.28);
@@ -548,16 +566,15 @@ async function makeShareImage({ title, subtitle, places, numbered = true }) {
     mapX + ((pl.lng - minLng) / (maxLng - minLng)) * mapW,
     mapY + (1 - (pl.lat - minLat) / (maxLat - minLat)) * mapH,
   ];
-  ctx.save();
-  ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(mapX, mapY, mapW, mapH, 28); else ctx.rect(mapX, mapY, mapW, mapH); ctx.clip();
+  ctx.save(); rr(mapX, mapY, mapW, mapH, 36); ctx.clip();
   PLACES.forEach((pl) => {
     if (places.includes(pl)) return;
     const [x, y] = proj(pl);
     ctx.fillStyle = '#c9cdc9';
-    ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI * 2); ctx.fill();
   });
   if (places.length >= 2) {
-    ctx.strokeStyle = '#0a0a0a'; ctx.lineWidth = 4; ctx.setLineDash([2, 14]);
+    ctx.strokeStyle = '#0a0a0a'; ctx.lineWidth = 5; ctx.setLineDash([2, 16]);
     ctx.lineCap = 'round';
     ctx.beginPath();
     places.forEach((pl, i) => { const [x, y] = proj(pl); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
@@ -566,42 +583,43 @@ async function makeShareImage({ title, subtitle, places, numbered = true }) {
   places.forEach((pl, i) => {
     const [x, y] = proj(pl);
     ctx.fillStyle = '#0a0a0a';
-    ctx.beginPath(); ctx.arc(x, y, 26, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 4; ctx.stroke();
-    ctx.fillStyle = '#ffffff'; ctx.font = font(800, 30);
-    ctx.textAlign = 'center';
+    ctx.beginPath(); ctx.arc(x, y, 30, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 5; ctx.stroke();
+    ctx.fillStyle = '#ffffff'; ctx.font = font(800, 34); ctx.textAlign = 'center';
     ctx.fillText(numbered ? String(i + 1) : '★', x, y + 1);
     ctx.textAlign = 'left';
   });
   ctx.restore();
-  // 店リスト
-  const listTop = mapY + mapH + 44;
-  const footerH = 92;
-  const avail = H - footerH - listTop;
-  const rowH = Math.min(118, avail / Math.max(places.length, 1));
-  const showQuote = places.length <= 5;
+  // 店リスト（店名・場所と店主・ひとこと）
+  const listTop = mapY + mapH + 56;
+  const footerY = H - 84;
+  const avail = footerY - 56 - listTop;
+  const rowH = Math.min(236, avail / Math.max(places.length, 1));
+  const showQuote = rowH >= 118;
   places.forEach((pl, i) => {
     const y = listTop + i * rowH;
+    const cy = y + rowH / 2;
     ctx.fillStyle = '#0a0a0a';
-    ctx.beginPath(); ctx.arc(84, y + rowH / 2 - (showQuote ? 14 : 0), 24, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#ffffff'; ctx.font = font(800, 28); ctx.textAlign = 'center';
-    ctx.fillText(numbered ? String(i + 1) : '★', 84, y + rowH / 2 - (showQuote ? 13 : -1));
+    ctx.beginPath(); ctx.arc(M + 28, cy - (showQuote ? rowH * 0.14 : 0), 28, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff'; ctx.font = font(800, 32); ctx.textAlign = 'center';
+    ctx.fillText(numbered ? String(i + 1) : '★', M + 28, cy - (showQuote ? rowH * 0.14 - 1 : -1));
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#0a0a0a'; ctx.font = font(800, showQuote ? 40 : 34);
-    ctx.fillText(truncateToWidth(ctx, pl.name, W - 210), 132, y + (showQuote ? 26 : rowH / 2 - 16));
-    ctx.fillStyle = '#737373'; ctx.font = font(700, 26);
-    const meta = `${pl.prefecture}・${pl.city} / ${pl.category}${pl.person ? ` / ${pl.person}` : ''}`;
-    ctx.fillText(truncateToWidth(ctx, meta, W - 210), 132, y + (showQuote ? 66 : rowH / 2 + 22));
+    const tx = M + 84; const tw = W - tx - M;
+    ctx.fillStyle = '#0a0a0a'; ctx.font = font(800, showQuote ? 46 : 38);
+    ctx.fillText(truncateToWidth(ctx, pl.name, tw), tx, y + (showQuote ? rowH * 0.24 : rowH / 2 - 20));
+    ctx.fillStyle = '#737373'; ctx.font = font(700, 29);
+    const meta = `${pl.prefecture}・${pl.city}｜${pl.category}${pl.person ? `｜${pl.person}` : ''}`;
+    ctx.fillText(truncateToWidth(ctx, meta, tw), tx, y + (showQuote ? rowH * 0.52 : rowH / 2 + 24));
     if (showQuote && pl.quote) {
-      ctx.fillStyle = '#404040'; ctx.font = font(700, 27);
-      ctx.fillText(truncateToWidth(ctx, `「${pl.quote}」`, W - 210), 132, y + 102);
+      ctx.fillStyle = '#404040'; ctx.font = font(700, 30);
+      ctx.fillText(truncateToWidth(ctx, `「${pl.quote}」`, tw), tx, y + rowH * 0.8);
     }
   });
   // フッター
-  ctx.fillStyle = '#a3a3a3'; ctx.font = font(700, 25);
-  ctx.fillText('BETA版 — 掲載店は架空です', 56, H - 52);
+  ctx.fillStyle = '#a3a3a3'; ctx.font = font(700, 27);
+  ctx.fillText('BETA版 — 掲載店は架空です', M, footerY);
   ctx.textAlign = 'right';
-  ctx.fillText('joculator-yy.github.io/boku-map', W - 56, H - 52);
+  ctx.fillText('joculator-yy.github.io/boku-map', W - M, footerY);
   ctx.textAlign = 'left';
   return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
 }
@@ -1496,6 +1514,7 @@ animationDelay: `${pt.delay}s`,
 {!started && (
 <button
 onClick={(e) => { setStarted(true); play('fanfare'); buzz([12, 40, 12]); confetti(e.clientX, e.clientY, 36); }}
+aria-label={`BOKU MAPをはじめる。${todayKyushuLine(now).full}`}
 className="boku-splash fixed inset-0 z-[3000] flex flex-col items-center justify-center bg-[#0a0a0a] text-white"
 >
 <img src={BOKU_LOGO} alt="BOKU" className="boku-splash-logo h-28 w-28 rounded-3xl bg-white object-cover" />
@@ -1504,7 +1523,12 @@ className="boku-splash fixed inset-0 z-[3000] flex flex-col items-center justify
 <span key={i} className="boku-letter boku-splash-letter" style={{ animationDelay: `${i * 55}ms` }}>{ch === ' ' ? '\u00A0' : ch}</span>
 ))}
 </span>
-<span className="boku-splash-cta mt-12 rounded-full bg-white px-6 py-3 text-sm font-extrabold text-[#0a0a0a]">タップしてはじめる</span>
+{(() => { const today = todayKyushuLine(now); return (
+<span className="mt-5 max-w-[19rem] px-6 text-center text-[13px] leading-relaxed font-bold text-neutral-400">
+<span className="text-neutral-200">{today.label}</span>｜{today.body}
+</span>
+); })()}
+<span className="boku-splash-cta mt-9 rounded-full bg-white px-6 py-3 text-sm font-extrabold text-[#0a0a0a]">タップしてはじめる</span>
 </button>
 )}
 <header className="flex items-center gap-2 bg-[#0a0a0a] px-3 py-1.5 text-white sm:px-5 sm:py-2.5">
@@ -1575,7 +1599,7 @@ className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-f
 )}
 </p>
 ); })()}
-<span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[11px] font-extrabold text-neutral-600" aria-label={`スタンプ ${visited.length}/${PLACES.length}`}>
+<span className="hidden shrink-0 items-center gap-1 whitespace-nowrap text-[11px] font-extrabold text-neutral-600 min-[420px]:inline-flex" aria-label={`スタンプ ${visited.length}/${PLACES.length}`}>
 <Stamp size={13} /> {visited.length >= PLACES.length ? '全店制覇！' : `${visited.length}/${PLACES.length}`}
 </span>
 <button
@@ -1622,14 +1646,14 @@ className="boku-chip inline-flex w-11 shrink-0 items-center justify-center round
 <Search size={17} />
 </button>
 <button onClick={shuffle} disabled={shuffling} className={`boku-shuffle boku-chip-active inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#0a0a0a] px-3 text-sm font-extrabold text-white transition-all duration-300 ${listCompact ? 'py-2' : 'py-2'} ${shuffling ? 'opacity-70' : ''}`}>
-<Shuffle size={15} className={shuffling ? 'animate-spin' : ''} /> {shuffling ? '選んでる…' : SLOT_LABEL[timeSlot()]}
+<Shuffle size={15} className={shuffling ? 'animate-spin' : ''} /> {shuffling ? '選んでる…' : `${SLOT_LABEL[timeSlot()]}を引く`}
 </button>
 <button
 onClick={() => { play('pop'); buzz(10); setShowMoods(true); }}
 disabled={shuffling}
 className={`boku-course-btn inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 text-sm font-bold transition-all duration-300 ${listCompact ? 'py-2' : 'py-2'} ${course ? 'boku-chip-active bg-[#0a0a0a] text-white' : 'border border-[#0a0a0a]'}`}
 >
-<Heart size={15} /> 気分コース
+<Heart size={15} /> 気分で3軒巡る
 </button>
 </>
 )}
@@ -1911,6 +1935,7 @@ return (
 data-place-card={place.id}
 onClick={() => focusPlace(place)}
 aria-pressed={active}
+aria-label={`${place.name}の詳細を開く${saved.includes(place.id) ? '。保存中' : ''}${visited.includes(place.id) ? '。行った' : ''}`}
 style={catVars(place.category)}
 className={`relative flex min-h-[76px] w-full items-center gap-3 rounded-2xl border p-2.5 text-left shadow-sm transition sm:min-h-[96px] sm:p-4 ${
 active
@@ -1946,9 +1971,9 @@ active
 </span>
 ) : null}
 </span>
-<span className={`boku-card-meta mt-0.5 block truncate text-[11px] font-bold tracking-wide ${active ? 'text-neutral-300' : 'text-neutral-500'}`}>
+<span className={`boku-card-meta mt-0.5 block truncate text-[10.5px] font-bold tracking-wide ${active ? 'text-neutral-300' : 'text-neutral-500'}`}>
 {place.prefecture}・{place.city}
-{place.person? ` / ${place.person}`: ''} / {place.category}
+{place.person? `｜${place.person}`: ''}｜{place.category}
 </span>
 {place.quote && (
 <span className={`boku-card-quote mt-1 block truncate border-l-2 pl-2 text-[13px] leading-snug font-extrabold ${active ? 'border-white/40 text-neutral-100' : 'text-neutral-700'}`} style={active ? undefined : { borderColor: '#d6d3d1' }}>
@@ -1964,7 +1989,11 @@ active
 : `${place.dist.toFixed(1)}km`}
 </span>
 )}
-{saved.includes(place.id) && <Bookmark size={15} aria-label="保存中" className={active ? 'fill-white text-white' : 'fill-[#0a0a0a] text-[#0a0a0a]'} />}
+{saved.includes(place.id) && (
+<span className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-extrabold whitespace-nowrap ${active ? 'bg-white text-[#0a0a0a]' : 'bg-[#0a0a0a] text-white'}`}>
+<Bookmark size={11} aria-hidden="true" className="fill-current" />保存
+</span>
+)}
 </span>
 </button>
 </li>
