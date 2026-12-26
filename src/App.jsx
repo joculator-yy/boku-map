@@ -155,7 +155,7 @@ const SLOT_LABEL={morning:'朝の一軒',day:'昼の一軒',night:'夜の一軒'
 const CATEGORIES = ['すべて', ...new Set(PLACES.map((p) => p.category))];
 
 
-// 店主の顔: ベータは似顔絵風SVG線画。実店に戻すときは data.js の各店に
+// 店主の顔: ベータは架空店主のイメージ写真（owner-photos.js を遅延読み込み）。実店に戻すときは data.js の各店に
 // ownerPhoto: 'URL' を足すだけで写真に差し替わる（下の OwnerAvatar 参照）。
 const OWNER_STYLES = {
   'hikari-no': { hair: 'bun', acc: 'none' },
@@ -170,9 +170,10 @@ const OWNER_STYLES = {
   'kago-asa': { hair: 'bun', acc: 'cap' },
   'kirishima-kashi': { hair: 'bob', acc: 'none' },
 };
-function OwnerAvatar({ place, className = '' }) {
-  if (place.ownerPhoto) {
-    return <img src={place.ownerPhoto} alt={`${place.person || place.name}の写真`} className={`boku-owner-photo ${className}`} loading="lazy" />;
+function OwnerAvatar({ place, photo, className = '' }) {
+  const src = place.ownerPhoto || photo;
+  if (src) {
+    return <img src={src} alt={`${place.person || place.name}のイメージ写真`} className={`boku-owner-photo ${className}`} loading="lazy" decoding="async" />;
   }
   const st = OWNER_STYLES[place.id] || { hair: 'short', acc: 'none' };
   const hair = {
@@ -713,6 +714,11 @@ export default function App() {
   });
   const [showMoods, setShowMoods] = useState(false);
   const [ownerSpotId, setOwnerSpotId] = useState(null); // 店主スポットライト
+  const [ownerPhotos, setOwnerPhotos] = useState({});
+  const [prefPulse, setPrefPulse] = useState(null); // 行った瞬間に県が色づく演出
+  const prefPulseTimerRef = useRef(null);
+  useEffect(() => { let live = true; import('./owner-photos.js').then((m) => { if (live) setOwnerPhotos(m.OWNER_PHOTOS || {}); }).catch(() => {}); return () => { live = false; }; }, []);
+  useEffect(() => () => clearTimeout(prefPulseTimerRef.current), []);
   const longPressRef = useRef({ timer: null, fired: false });
   const [celebration, setCelebration] = useState('');
   const [rarePick, setRarePick] = useState(false);
@@ -1033,6 +1039,9 @@ export default function App() {
     const adding = !visited.includes(place.id);
     if (adding) {
       const next = [...visited, place.id];
+      setPrefPulse({ pref: place.prefecture, key: Date.now(), done: PLACES.filter((pl) => pl.prefecture === place.prefecture && next.includes(pl.id)).length, total: PLACES.filter((pl) => pl.prefecture === place.prefecture).length });
+      clearTimeout(prefPulseTimerRef.current);
+      prefPulseTimerRef.current = setTimeout(() => setPrefPulse(null), 2200);
       play('fanfare'); buzz([15, 50, 15]);
       confetti(e?.clientX, e?.clientY, next.length >= PLACES.length ? 90 : 30);
       // 小さな達成を祝う: 節目・県制覇・コース制覇
@@ -1287,7 +1296,8 @@ export default function App() {
       const placesIn = group.places;
       const label = group.prefs.join('・');
       const el = document.createElement('button');
-      el.className = 'boku-cluster';
+      el.className = `boku-cluster${placesIn.some((pl) => (pl.slots || []).includes('night')) ? ' boku-cluster-night' : ''}`;
+      el.dataset.placeIds = placesIn.map((pl) => pl.id).join(',');
       const lat = placesIn.reduce((a, pl) => a + pl.lat, 0) / placesIn.length;
       const lng = placesIn.reduce((a, pl) => a + pl.lng, 0) / placesIn.length;
       const shortLabel = group.prefs.length >= 3 ? `${group.prefs[0]}ほか` : label;
@@ -1364,7 +1374,8 @@ export default function App() {
     Object.entries(markersRef.current).forEach(([id, marker]) => {
       const el = marker.getElement?.();
       if (!el) return;
-      el.classList.toggle('boku-pin-focus', id === focusId && id !== selectedId && !shuffling);
+      const inCluster = (el.dataset.placeIds || '').split(',').includes(focusId);
+      el.classList.toggle('boku-pin-focus', (id === focusId || inCluster) && focusId !== selectedId && !shuffling);
       el.classList.toggle('boku-pin-spin-glow', id === spinId);
     });
   }, [focusId, spinId, selectedId, shuffling, places, myPos]);
@@ -1552,7 +1563,7 @@ className="boku-splash fixed inset-0 z-[3000] flex cursor-pointer flex-col items
 <p className="text-[10px] font-extrabold tracking-[0.22em] text-neutral-400">今日のおすすめ</p>
 <div className="mt-2.5 flex items-center gap-3">
 <span aria-hidden="true" className="boku-photo-frame boku-owner-frame shrink-0" style={catVars(pick.category)}>
-<OwnerAvatar place={pick} />
+<OwnerAvatar place={pick} photo={ownerPhotos[pick.id]} />
 <span className="boku-owner-cat" dangerouslySetInnerHTML={{ __html: CATEGORY_ICONS[pick.category] || FALLBACK_ICON }} />
 </span>
 <span className="min-w-0 flex-1">
@@ -1708,6 +1719,13 @@ className={`boku-course-btn inline-flex flex-1 items-center justify-center gap-1
 </>
 )}
 </div>
+{(searchOpen || query) && (
+<div className="boku-search-words mt-2 flex gap-1.5 overflow-x-auto" aria-label="気分ワードで探す">
+{['朝', '夜', 'うつわ', 'おしゃれ', 'のんびり', '雨の日', 'コーヒー'].map((w) => (
+<button key={w} onClick={() => { play('chip'); buzz(8); setQuery(query === w ? '' : w); }} aria-pressed={query === w} className={chip(query === w)}>{w}</button>
+))}
+</div>
+)}
 {/* 3行目: 県・カテゴリ・保存を1行に統合 */}
 <div className={`boku-chip-row flex items-center gap-1.5 overflow-x-auto transition-all duration-300 ${listCompact ? 'mt-1.5' : 'mt-2'}`}>
 {PREFECTURES.map((pref) => (
@@ -1731,22 +1749,15 @@ className={chip(prefecture === pref)}
 {cat}
 </button>
 ))}
-<button onClick={() => { play('chip'); buzz(8); setSavedOnly((v) => !v); }} aria-pressed={savedOnly} className={chip(savedOnly)}>
-<Bookmark size={13} className="mr-1 inline" />保存{saved.length ? ` ${saved.length}` : ''}
-</button>
 <button onClick={() => {
 play('chip'); buzz(8);
-const next = !savedMapOnly;
-setSavedMapOnly(next);
-if (next) {
-const pts = PLACES.filter((pl) => saved.includes(pl.id));
-if (pts.length) { play('whoosh'); fitPlaces(mapRef.current, pts, { duration: 850, maxZoom: 9.2 }); }
-else celebrate('保存した店はまだない。気になる店を保存してみて');
-} else {
-play('whoosh'); fitPlaces(mapRef.current, places.length ? places : PLACES, { duration: 850, maxZoom: 7.4 });
-}
-}} aria-pressed={savedMapOnly} className={chip(savedMapOnly)} title="保存した店のピンだけを地図に表示">
-<MapIcon size={13} className="mr-1 inline" />保存マップ{saved.length ? ` ${saved.length}` : ''}
+const next = !(savedOnly || savedMapOnly);
+if (next && !saved.length) { celebrate('保存した店はまだない。気になる店を保存してみて'); return; }
+setSavedOnly(next); setSavedMapOnly(next); setSelectedId(null);
+play('whoosh');
+fitPlaces(mapRef.current, next ? PLACES.filter((pl) => saved.includes(pl.id)) : PLACES, { duration: 850, maxZoom: next ? 9.2 : 7.4 });
+}} aria-pressed={savedOnly || savedMapOnly} className={`${chip(savedOnly || savedMapOnly)} boku-saved-shortcut`} title="保存した店だけをリストと地図に表示">
+<Bookmark size={13} className="mr-1 inline" />保存だけ{saved.length ? ` ${saved.length}` : ''}
 </button>
 {saved.length > 0 && (
 <button onClick={shareSavedImage} className={chip(false)} title="保存マップを画像でシェア・保存">
@@ -1824,7 +1835,7 @@ aria-label="詳細を閉じる"
 <h2 className="mt-1.5 pr-10 text-xl leading-tight font-extrabold tracking-tight">{selected.name}</h2>
 <div className="mt-1 flex items-center gap-2.5" style={catVars(selected.category)}>
 <span aria-hidden="true" className="boku-photo-frame boku-owner-frame boku-owner-frame-sm">
-<OwnerAvatar place={selected} />
+<OwnerAvatar place={selected} photo={ownerPhotos[selected.id]} />
 <span className="boku-owner-cat" dangerouslySetInnerHTML={{ __html: CATEGORY_ICONS[selected.category] || FALLBACK_ICON }} />
 </span>
 <div className="min-w-0">
@@ -2004,7 +2015,7 @@ onContextMenu={(e) => e.preventDefault()}
 aria-pressed={active}
 aria-label={`${place.name}の詳細を開く。長押しで店主${saved.includes(place.id) ? '。保存中' : ''}${visited.includes(place.id) ? '。行った' : ''}`}
 style={catVars(place.category)}
-className={`relative flex min-h-[76px] w-full items-center gap-3 rounded-2xl border p-2.5 text-left shadow-sm transition sm:min-h-[96px] sm:p-4 ${
+className={`relative flex min-h-[76px] w-full items-center gap-3 rounded-2xl border p-2.5 text-left shadow-sm transition sm:min-h-[96px] sm:p-4 ${place.id === focusId && !active ? 'boku-card-focus ' : ''}${
 active
 ? 'border-[#0a0a0a] bg-[#0a0a0a] text-white shadow-md'
 : 'border-neutral-200 bg-white text-[#0a0a0a] active:bg-neutral-50'
@@ -2016,7 +2027,7 @@ active
 </span>
 )}
 <span aria-hidden="true" className="boku-photo-frame boku-owner-frame" style={catVars(place.category)}>
-<OwnerAvatar place={place} />
+<OwnerAvatar place={place} photo={ownerPhotos[place.id]} />
 <span className="boku-owner-cat" dangerouslySetInnerHTML={{ __html: CATEGORY_ICONS[place.category] || FALLBACK_ICON }} />
 </span>
 <span className="min-w-0 flex-1">
@@ -2078,6 +2089,16 @@ active
 <span aria-hidden="true">✦</span> {celebration}
 </div>
 )}
+{prefPulse && (
+<div key={prefPulse.key} className="boku-pref-pulse" role="status" aria-label={`${prefPulse.pref} ${prefPulse.done}/${prefPulse.total}軒`}>
+<span className="boku-pref-pulse-tiles" aria-hidden="true">
+{PREFECTURES.filter((pf) => pf !== 'すべて').map((pf) => (
+<span key={pf} className={`boku-pref-pulse-tile${pf === prefPulse.pref ? ' is-target' : ''}${PLACES.some((pl) => pl.prefecture === pf && visited.includes(pl.id)) ? ' is-visited' : ''}`}>{pf.slice(0, 1)}</span>
+))}
+</span>
+<span>{prefPulse.pref}が色づいた {prefPulse.done}/{prefPulse.total}軒</span>
+</div>
+)}
 
 {started && !showRequest && !showMoods && !showBadges && !ownerSpotId && !selected && !shuffling && (() => {
 let label; let action;
@@ -2127,6 +2148,7 @@ className="boku-request-fab fixed z-[900] flex min-h-[52px] items-center gap-2.5
 {showBadges && (
 <BadgeModal
 visited={visited}
+pulsePref={prefPulse?.pref || null}
 onPickPrefecture={(pref) => { setShowBadges(false); play('chip'); buzz(8); setPrefecture(pref); setSelectedId(null); fitPlaces(mapRef.current, PLACES.filter((pl) => pl.prefecture === pref), { duration: 850, maxZoom: 9.2 }); }}
 badges={badgeList}
 titleId={titleBadge?.id || null}
@@ -2154,7 +2176,7 @@ return (
 </div>
 <div className="mt-4 flex flex-col items-center text-center">
 <span aria-hidden="true" className="boku-photo-frame boku-owner-frame boku-owner-frame-lg" style={catVars(pl.category)}>
-<OwnerAvatar place={pl} />
+<OwnerAvatar place={pl} photo={ownerPhotos[pl.id]} />
 <span className="boku-owner-cat" dangerouslySetInnerHTML={{ __html: CATEGORY_ICONS[pl.category] || FALLBACK_ICON }} />
 </span>
 <p className="mt-4 text-lg font-extrabold tracking-tight">{pl.person}</p>
@@ -2179,7 +2201,7 @@ return (
 }
 
 
-function BadgeModal({ badges, titleId, onClose, onSelectTitle, visited = [], onPickPrefecture }) {
+function BadgeModal({ badges, titleId, onClose, onSelectTitle, visited = [], onPickPrefecture, pulsePref = null }) {
   const unlockedCount = badges.filter((b) => b.unlocked).length;
   return (
     <div className="boku-backdrop fixed inset-0 z-[1000] flex items-end justify-center bg-black/50 sm:items-center" onClick={onClose}>
@@ -2235,7 +2257,7 @@ function BadgeModal({ badges, titleId, onClose, onSelectTitle, visited = [], onP
                       onClick={() => onPickPrefecture?.(pf)}
                       aria-label={`${pf} ${done}/${total}軒${complete ? '、制覇' : startedPref ? '、訪問中' : '、未訪問'}。${pf}の店を見る`}
                       style={{ gridRow: row, gridColumn: col }}
-                      className={`boku-pref-tile min-h-[64px] rounded-2xl border p-2.5 text-left transition-all duration-500 ${complete ? 'border-[#0a0a0a] bg-[#0a0a0a] text-white' : startedPref ? 'border-neutral-800 bg-neutral-200 text-[#0a0a0a]' : 'border-neutral-200 bg-neutral-50 text-neutral-400'}`}
+                      className={`boku-pref-tile min-h-[64px] rounded-2xl border p-2.5 text-left transition-all duration-500 ${pf === pulsePref ? 'boku-pref-tile-pulse ' : ''}${complete ? 'border-[#0a0a0a] bg-[#0a0a0a] text-white' : startedPref ? 'border-neutral-800 bg-neutral-200 text-[#0a0a0a]' : 'border-neutral-200 bg-neutral-50 text-neutral-400'}`}
                     >
                       <span className="flex items-center justify-between gap-1">
                         <span className="text-sm font-extrabold tracking-tight">{pf}</span>

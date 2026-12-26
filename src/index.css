@@ -860,3 +860,59 @@ button:disabled { cursor: default; }
   .boku-today-card, .boku-mood-card, .boku-pref-tile { animation: none; transition: none; }
   .boku-mood-track { scroll-behavior: auto; }
 }
+
+/* --- 2026-12-26 owner photos + five UX refinements --- */
+.boku-owner-photo { object-position: 50% 32%; }
+.boku-card-focus { border-color: #a8a29e !important; box-shadow: 0 4px 16px rgba(10,10,10,.12) !important; }
+.boku-night .boku-card-focus { border-color: #71717a !important; }
+.boku-pin-focus .boku-pin-dot, .boku-cluster.boku-pin-focus .boku-cluster-dot {
+  box-shadow: 0 0 0 3px rgba(10,10,10,.55), 0 0 0 7px rgba(255,214,140,.35), 0 8px 20px rgba(10,10,10,.35);
+  transition: box-shadow .45s cubic-bezier(.22,1,.36,1);
+}
+.boku-cluster.boku-pin-focus { z-index: 6; }
+.boku-cluster.boku-pin-focus .boku-cluster-label { background: #0a0a0a; color: #fff; }
+.boku-night .boku-cluster.boku-pin-focus .boku-cluster-label { background: #fafafa; color: #0a0a0a; }
+.boku-saved-shortcut { order: -1; font-weight: 800; }
+.boku-search-words { scrollbar-width: none; padding-bottom: 1px; }
+.boku-search-words::-webkit-scrollbar { display: none; }
+.boku-pref-pulse {
+  position: fixed; left: 50%; bottom: calc(max(0.75rem, env(safe-area-inset-bottom)) + 68px);
+  transform: translateX(-50%); z-index: 1190;
+  display: flex; align-items: center; gap: 10px;
+  background: rgba(10,10,10,.94); color: #fff; border: 1px solid rgba(255,214,140,.55);
+  border-radius: 9999px; padding: 9px 16px 9px 12px;
+  font-size: 13px; font-weight: 800; white-space: nowrap; pointer-events: none;
+  box-shadow: 0 12px 32px rgba(10,10,10,.35);
+  animation: boku-pref-pulse-in .55s cubic-bezier(.22,1,.36,1) both;
+}
+.boku-pref-pulse-tiles { display: inline-flex; gap: 3px; }
+.boku-pref-pulse-tile {
+  width: 20px; height: 20px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center;
+  background: #3f3f46; color: #a1a1aa; font-size: 10px; font-weight: 800;
+}
+.boku-pref-pulse-tile.is-visited { background: #e7e5e4; color: #0a0a0a; }
+.boku-pref-pulse-tile.is-target { animation: boku-pref-tile-color 1.15s cubic-bezier(.22,1,.36,1) both; }
+@keyframes boku-pref-tile-color {
+  0% { background: #3f3f46; color: #a1a1aa; transform: scale(.82); }
+  55% { background: #ffd68c; color: #3a2a12; transform: scale(1.18); }
+  100% { background: #fafafa; color: #0a0a0a; transform: scale(1); }
+}
+@keyframes boku-pref-pulse-in { 0% { opacity: 0; transform: translateX(-50%) translateY(10px); } 100% { opacity: 1; transform: translateX(-50%) translateY(0); } }
+.boku-pref-tile-pulse { animation: boku-pref-tile-soft 1.2s cubic-bezier(.22,1,.36,1) both; }
+@keyframes boku-pref-tile-soft { 0% { box-shadow: 0 0 0 0 rgba(255,214,140,.0); } 45% { box-shadow: 0 0 0 5px rgba(255,214,140,.55); } 100% { box-shadow: 0 0 0 0 rgba(255,214,140,0); } }
+/* Night: only night-open shops carry warm light; the rest rest */
+.boku-night .boku-pin:not(.boku-pin-night-open) .boku-pin-dot { opacity: .62; }
+.boku-night .boku-pin:not(.boku-pin-night-open) .boku-pin-label { opacity: .78; }
+.boku-night .boku-pin-night-open .boku-pin-dot {
+  box-shadow: 0 0 0 2px rgba(255,214,140,.32), 0 0 18px 5px rgba(255,190,90,.42);
+}
+.boku-night .boku-pin-night-open .boku-pin-dot::after { animation-duration: 4.2s; }
+.boku-night .boku-cluster-night .boku-cluster-dot {
+  background: #fff7e6; color: #5c3d10; border-color: #e8a94e;
+  box-shadow: 0 0 16px 3px rgba(255,190,90,.38);
+}
+.boku-night .boku-cluster:not(.boku-cluster-night) .boku-cluster-dot { opacity: .72; }
+@media (prefers-reduced-motion: reduce) {
+  .boku-pref-pulse, .boku-pref-pulse-tile.is-target, .boku-pref-tile-pulse { animation: none; }
+  .boku-pin-focus .boku-pin-dot { transition: none; }
+}
