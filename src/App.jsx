@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 // MapLibre 本体は初回表示を軽くするため動的 import（下の地図初期化 effect）。
-import { Bookmark, Check, Clock, Cloud, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Copy, Instagram, LocateFixed, MapPin, Navigation, Plus, Search, Moon, Route, Share2, Shuffle, Stamp, Sun, Volume2, VolumeX, X, ChevronUp, ChevronDown, Snowflake, Flower2, Leaf, Heart, Sparkles, RotateCcw, Award, Sunrise, MoonStar, Coffee, Crown, Compass, Route as RouteIcon, Dices, Send, Umbrella, Footprints, Map as MapIcon, Palette, ImageDown } from 'lucide-react';
+import { Bookmark, Check, Clock, Cloud, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Copy, Instagram, LocateFixed, MapPin, Navigation, Plus, Search, Moon, Route, Share2, Shuffle, Stamp, Sun, Volume2, VolumeX, X, ChevronUp, ChevronDown, Snowflake, Flower2, Leaf, Heart, Sparkles, RotateCcw, Award, Sunrise, MoonStar, Coffee, Crown, Compass, Route as RouteIcon, Dices, Send, Umbrella, Footprints, Map as MapIcon, Palette, ImageDown, AtSign } from 'lucide-react';
 import { PLACES, PREFECTURES } from './data.js';
 import { BOKU_LOGO } from './boku-logo-data.js';
 
+const BOKU_INSTAGRAM_URL = 'https://www.instagram.com/boku_magazine/';
+const BOKU_THREADS_URL = 'https://www.threads.net/@boku_magazine';
 const KYUSHU_CENTER = [130.68, 32.59]; // [lng, lat] 11軒の中心付近
 
 // カテゴリ別のお店アイコン（絵文字ではなくSVG線画）。24x24 / stroke。
@@ -574,6 +576,9 @@ async function makeShareImage({ title, subtitle, places, numbered = true }) {
   let subSize = 31; ctx.font = font(700, subSize);
   while (subSize > 23 && ctx.measureText(subtitle).width > W - textX - M) { subSize -= 1; ctx.font = font(700, subSize); }
   ctx.fillText(truncateToWidth(ctx, subtitle, W - textX - M), textX, 156);
+  ctx.textAlign = 'right'; ctx.fillStyle = '#ffffff'; ctx.font = font(800, 36);
+  ctx.fillText('@boku_magazine', W - M, 92);
+  ctx.textAlign = 'left';
   // タイトル
   ctx.fillStyle = '#0a0a0a'; ctx.font = font(800, 58);
   ctx.fillText(truncateToWidth(ctx, title, W - M * 2), M, 322);
@@ -918,7 +923,7 @@ export default function App() {
       subtitle: todayKyushuLine(now).full,
       places: pts,
     });
-    const result = await shareImageFile(blob, 'boku-map-course.png', `BOKU MAP｜気分コース「${mood?.label || ''}」`);
+    const result = await shareImageFile(blob, 'boku-map-course.png', `BOKU MAP｜気分コース「${mood?.label || ''}」 @boku_magazine`);
     if (result === 'downloaded') celebrate('コース画像を保存したよ');
     else if (result === 'failed') celebrate('画像を作れなかった。もう一度試して');
   };
@@ -937,7 +942,7 @@ export default function App() {
       places: pts,
       numbered: false,
     });
-    const result = await shareImageFile(blob, 'boku-map-saved.png', 'BOKU MAP｜保存マップ');
+    const result = await shareImageFile(blob, 'boku-map-saved.png', 'BOKU MAP｜保存マップ @boku_magazine');
     if (result === 'downloaded') celebrate('保存マップ画像を保存したよ');
     else if (result === 'failed') celebrate('画像を作れなかった。もう一度試して');
   };
@@ -1651,7 +1656,7 @@ className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-f
 <Share2 size={14} /> <span className="hidden min-[420px]:inline">シェア</span>
 </button>
 <a
-href="https://www.instagram.com/boku_magazine/"
+href={BOKU_INSTAGRAM_URL}
 target="_blank"
 rel="noreferrer"
 className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-white px-2.5 py-1.5 text-xs font-bold text-[#0a0a0a] sm:px-3.5"
@@ -1883,16 +1888,6 @@ aria-label="詳細を閉じる"
 </>
 )}
 <div className="boku-chip-row mt-2.5 flex gap-2 overflow-x-auto pb-0.5 [-webkit-overflow-scrolling:touch]">
-{sheetExpanded && selected.instagram && (
-<a
-href={`https://www.instagram.com/${selected.instagram}/`}
-target="_blank"
-rel="noreferrer"
-className="boku-chip-active inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#0a0a0a] px-3.5 py-2 text-xs font-bold whitespace-nowrap text-white"
->
-<Instagram size={14} /> @{selected.instagram} →
-</a>
-)}
 <button
 onClick={(e) => toggleSave(selected.id, e)}
 className={`boku-action-btn inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold whitespace-nowrap ${actionPulse?.id === selected.id && actionPulse.type === 'saved' ? 'is-action-pulse ' : ''}${saved.includes(selected.id) ? 'boku-chip-active bg-[#0a0a0a] text-white' : 'border border-neutral-300'}`}
@@ -1919,6 +1914,24 @@ className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-
 >
 <Share2 size={14} /> シェア
 </button>
+<a
+href={selected.instagram ? `https://www.instagram.com/${selected.instagram}/` : BOKU_INSTAGRAM_URL}
+target="_blank"
+rel="noreferrer"
+aria-label="Instagramで見る（@boku_magazine）"
+className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-neutral-300 px-3.5 py-2 text-xs font-bold whitespace-nowrap"
+>
+<Instagram size={14} /> Instagramで見る
+</a>
+<a
+href={BOKU_THREADS_URL}
+target="_blank"
+rel="noreferrer"
+aria-label="Threadsで話す（@boku_magazine）"
+className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-neutral-300 px-3.5 py-2 text-xs font-bold whitespace-nowrap"
+>
+<AtSign size={14} /> Threadsで話す
+</a>
 <button
 onClick={shuffle}
 className="boku-chip-active inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#0a0a0a] px-3.5 py-2 text-xs font-bold whitespace-nowrap text-white"
@@ -1950,6 +1963,13 @@ className={`ml-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap 
 <p role="status" className="mb-2 rounded-full bg-neutral-200 px-3.5 py-1.5 text-center text-xs font-bold text-neutral-600">
 {locateMsg}
 </p>
+)}
+{(savedOnly || savedMapOnly) && saved.length > 0 && (
+<div className="mb-2 flex items-center gap-2 rounded-2xl bg-white px-3 py-2 shadow-sm ring-1 ring-neutral-200">
+<p className="hidden min-w-0 flex-1 truncate text-xs font-extrabold min-[480px]:block">保存した店、次はここで</p>
+<a href={BOKU_INSTAGRAM_URL} target="_blank" rel="noreferrer" aria-label="Instagramで見る（@boku_magazine）" className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#0a0a0a] px-3 py-1.5 text-[11px] font-bold whitespace-nowrap text-white"><Instagram size={13} /> Instagramで見る</a>
+<a href={BOKU_THREADS_URL} target="_blank" rel="noreferrer" aria-label="Threadsで話す（@boku_magazine）" className="inline-flex shrink-0 items-center gap-1 rounded-full border border-neutral-300 px-3 py-1.5 text-[11px] font-bold whitespace-nowrap"><AtSign size={13} /> Threadsで話す</a>
+</div>
 )}
 {course && (() => {
 const mood = MOODS.find((m) => m.id === course.mood);
@@ -2550,7 +2570,7 @@ className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full b
 {copied? 'コピーした': copyFailed? 'コピーできなかった': '文章をコピー'}
 </button>
 <a
-href="https://www.instagram.com/boku_magazine/"
+href={BOKU_INSTAGRAM_URL}
 target="_blank"
 rel="noreferrer"
 onClick={() => onRequest?.()}
