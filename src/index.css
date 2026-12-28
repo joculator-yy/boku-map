@@ -916,3 +916,39 @@ button:disabled { cursor: default; }
   .boku-pref-pulse, .boku-pref-pulse-tile.is-target, .boku-pref-tile-pulse { animation: none; }
   .boku-pin-focus .boku-pin-dot { transition: none; }
 }
+
+/* --- 2026-12-28 UI/UX: gentle map, quieter cards, tactile states, today hero, dock priority --- */
+.boku-sheet { animation: boku-sheet-gentle .68s cubic-bezier(.22,1,.36,1) backwards; }
+@keyframes boku-sheet-gentle { 0% { transform: translateY(18px); opacity: 0; } 100% { transform: translateY(0); opacity: 1; } }
+.boku-pin.active .boku-pin-dot { transition: transform .55s cubic-bezier(.22,1,.36,1), box-shadow .55s ease, background .35s ease; }
+.boku-place-card { transition: background .45s ease, color .45s ease, border-color .45s ease, box-shadow .45s ease, transform .35s cubic-bezier(.22,1,.36,1); }
+.boku-card-name { font-size: 16.5px; letter-spacing: -.018em; }
+.boku-place-card .boku-card-meta { margin-top: 2px; font-size: 10px; letter-spacing: .035em; opacity: .86; }
+.boku-place-card .boku-card-quote { margin-top: 5px; font-size: 13.5px; line-height: 1.35; }
+.boku-place-card[aria-pressed="true"] .boku-card-meta { opacity: .72; }
+.boku-action-btn, .boku-state-badge { position: relative; }
+.is-action-pulse { animation: boku-action-pulse .72s cubic-bezier(.22,1,.36,1) both; }
+@keyframes boku-action-pulse {
+  0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255,214,140,.0); }
+  38% { transform: scale(1.055); box-shadow: 0 0 0 6px rgba(255,214,140,.42); }
+  100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255,214,140,.0); }
+}
+.boku-today-owner { width: 72px; height: 72px; border-radius: 22px; }
+.boku-today-owner .boku-owner-cat { width: 24px; height: 24px; }
+.boku-today-card { box-shadow: 0 24px 60px rgba(0,0,0,.34), inset 0 1px 0 rgba(255,255,255,.08); }
+.boku-next-action.is-dock-primary { background: #0a0a0a; color: #fff; border-color: #0a0a0a; box-shadow: 0 10px 28px rgba(10,10,10,.30); }
+.boku-next-action.is-dock-secondary { background: rgba(255,255,255,.96); color: #0a0a0a; }
+.boku-request-fab.is-dock-secondary { background: rgba(255,255,255,.97); color: #0a0a0a; border: 1px solid #e3e1de; box-shadow: 0 6px 20px rgba(10,10,10,.14) !important; }
+.boku-request-fab.is-dock-secondary > span:first-child { background: #0a0a0a; color: #fff; }
+.boku-request-fab.is-dock-secondary .text-neutral-300 { color: #737373; }
+.boku-night .boku-next-action.is-dock-primary { background: #fafafa; color: #0a0a0a; border-color: #fafafa; }
+.boku-night .boku-next-action.is-dock-secondary { background: #1c1c1e; color: #fafafa; border-color: #3f3f46; }
+.boku-night .boku-request-fab.is-dock-secondary { background: #1c1c1e; color: #fafafa; border-color: #3f3f46; }
+.boku-night .boku-request-fab.is-dock-secondary > span:first-child { background: #fafafa; color: #0a0a0a; }
+.boku-night .boku-request-fab.is-dock-secondary .text-neutral-300 { color: #a3a3a3; }
+@media (prefers-reduced-motion: reduce) {
+  .boku-sheet, .is-action-pulse { animation: none; }
+  .boku-place-card, .boku-pin.active .boku-pin-dot { transition: none; }
+}
+@media (max-width: 639px) { .boku-place-card { min-height: 87px; } }
+.boku-night .boku-next-action.is-dock-secondary { background: rgba(28,28,30,.78); color: #d4d4d4; }
