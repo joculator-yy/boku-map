@@ -114,22 +114,34 @@ function tone(freq, { type = 'sine', dur = 0.15, gain = 0.08, delay = 0, slideTo
   osc.start(t);
   osc.stop(t + dur + 0.05);
 }
-const SCALE = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5]; // C D E G A C
+// 音の使い分け（2026-12-28 ゆきち指示）
+// 通常タップ／ピン／カード = 木のポップ、保存・行った・制覇などのご褒美 = 鈴、
+// 引く・今日のおすすめ・気分コースなど発見の場面 = 水滴。
+const woodPop = (from = 620, to = 240, gain = 0.14) =>
+  tone(from, { dur: 0.09, gain, slideTo: to });
+const bell = (gain = 0.08, delay = 0) => {
+  tone(1568, { dur: 0.5, gain, delay });
+  tone(2349, { dur: 0.35, gain: gain * 0.38, delay });
+};
+const waterDrop = (from = 900, to = 1500, gain = 0.1, dur = 0.16) =>
+  tone(from, { dur, gain, slideTo: to });
 const sounds = {
-  tap: () => tone(740, { type: 'triangle', dur: 0.07, gain: 0.05 }),
-  chip: () => { tone(880, { type: 'triangle', dur: 0.08, gain: 0.05 }); tone(1318.5, { dur: 0.1, gain: 0.03, delay: 0.03 }); },
-  place: (i = 0) => { const f = SCALE[i % SCALE.length]; tone(f, { type: 'triangle', dur: 0.35, gain: 0.09 }); tone(f * 2, { dur: 0.25, gain: 0.025, delay: 0.02 }); },
-  save: () => [880, 1174.66].forEach((f, i) => tone(f, { type: 'sine', dur: 0.42, gain: 0.045, delay: i * 0.09 })),
-  visited: () => [659.25, 880, 1046.5].forEach((f, i) => tone(f, { type: 'sine', dur: 0.5, gain: 0.04, delay: i * 0.11 })),
-  unsave: () => tone(659.25, { type: 'triangle', dur: 0.18, gain: 0.05, slideTo: 523.25 }),
-  tick: () => tone(1568, { type: 'square', dur: 0.03, gain: 0.015 }),
-  fanfare: () => [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, { type: 'triangle', dur: 0.45, gain: 0.08, delay: i * 0.09 })),
-  sonar: () => { tone(1046.5, { dur: 0.6, gain: 0.06 }); tone(1046.5, { dur: 0.6, gain: 0.04, delay: 0.35 }); },
-  pop: () => tone(520, { dur: 0.12, gain: 0.07, slideTo: 940 }),
-  close: () => tone(740, { type: 'triangle', dur: 0.12, gain: 0.04, slideTo: 494 }),
-  whoosh: () => tone(220, { type: 'triangle', dur: 0.55, gain: 0.035, slideTo: 660 }),
-  land: (i = 0) => tone(392 + (i % 6) * 65, { type: 'triangle', dur: 0.12, gain: 0.04 }),
-  ripple: (lng) => tone(392 + ((lng - 129) / 3) * 392, { type: 'triangle', dur: 0.4, gain: 0.05 }),
+  // 木のポップ系：日常の操作
+  tap: () => woodPop(),
+  chip: () => woodPop(700, 300, 0.11),
+  place: () => woodPop(),
+  pop: () => woodPop(),
+  close: () => woodPop(520, 220, 0.1),
+  unsave: () => woodPop(560, 260, 0.1),
+  // 鈴系：ご褒美
+  save: () => bell(),
+  visited: () => { bell(); tone(2093, { dur: 0.4, gain: 0.035, delay: 0.18 }); },
+  fanfare: () => { bell(0.085); bell(0.06, 0.24); },
+  // 水滴系：発見
+  drop: () => waterDrop(),
+  whoosh: () => waterDrop(),
+  sonar: () => { waterDrop(900, 1500, 0.09); tone(1200, { dur: 0.16, gain: 0.05, delay: 0.3, slideTo: 1800 }); },
+  land: (i = 0) => waterDrop(720 + i * 70, 1180 + i * 70, 0.055, 0.08),
 };
 const buzz = (ms = 10) => { try { navigator.vibrate?.(ms); } catch {} };
 
@@ -780,7 +792,15 @@ export default function App() {
   }), [badgeCtx, badgeState.unlocked]);
   const unlockedBadges = badgeList.filter((b) => b.unlocked);
   const titleBadge = badgeList.find((b) => b.id === badgeState.title && b.unlocked) || unlockedBadges[0] || null;
-  const play = (name, arg) => { if (soundOn) { try { sounds[name](arg); } catch {} } };
+  const lastPlayRef = useRef(0);
+  const play = (name, arg) => {
+    if (!soundOn) return;
+    const nowMs = performance.now();
+    const reward = name === 'save' || name === 'visited' || name === 'fanfare';
+    if (!reward && nowMs - lastPlayRef.current < 70) return;
+    lastPlayRef.current = nowMs;
+    try { sounds[name](arg); } catch {}
+  };
   const mapRef = useRef(null);
   const playRef = useRef(play);
   const tapCountRef = useRef({});
@@ -887,7 +907,7 @@ export default function App() {
     setCourse({ mood: moodId, ids });
     setShowMoods(false);
     setSelectedId(null);
-    play('fanfare'); buzz([12, 40, 12]);
+    play('drop'); buzz([12, 40, 12]);
     const pts = ids.map((id) => PLACES.find((pl) => pl.id === id)).filter(Boolean);
     setTimeout(() => fitPlaces(mapRef.current, pts, { duration: 850, maxZoom: 9 }), 60);
   };
@@ -1060,12 +1080,12 @@ export default function App() {
       clearTimeout(prefPulseTimerRef.current);
       prefPulseTimerRef.current = setTimeout(() => setPrefPulse(null), 2200);
       pulseAction(place.id, 'visited');
-      play('visited'); buzz([10, 45, 14]);
-      confetti(e?.clientX, e?.clientY, next.length >= PLACES.length ? 72 : 18);
-      // 小さな達成を祝う: 節目・県制覇・コース制覇
+      // 小さな達成を祝う: 節目・県制覇・コース制覇（制覇級は鈴を大きく）
       const prefPlaces = PLACES.filter((pl) => pl.prefecture === place.prefecture);
       const prefDone = prefPlaces.every((pl) => next.includes(pl.id));
       const courseDone = course && course.ids.every((id) => next.includes(id));
+      play(prefDone || courseDone || next.length >= PLACES.length ? 'fanfare' : 'visited'); buzz([10, 45, 14]);
+      confetti(e?.clientX, e?.clientY, next.length >= PLACES.length ? 72 : 18);
       // 称号用のイベント記録（雨の日の訪問・コース制覇は店/コースごとに1回だけ）
       bumpBadgeStats((st) => {
         const patch = {};
@@ -1348,8 +1368,6 @@ export default function App() {
       el.setAttribute('aria-label', place.name);
       el.addEventListener('click', (e) => {
         e.stopPropagation();
-        playRef.current('place', PLACES.indexOf(place)); buzz(10); setSelectedId(place.id);
-        map.easeTo({ center: [place.lng, place.lat], zoom: Math.max(map.getZoom(), 9.7), offset: [0, -64], duration: 920, easing: (t) => 1 - Math.pow(1 - t, 3), essential: true });
         const now = Date.now();
         const rec = tapCountRef.current[place.id] || { n: 0, t: 0 };
         rec.n = now - rec.t < 900 ? rec.n + 1 : 1; rec.t = now;
@@ -1359,7 +1377,11 @@ export default function App() {
           el.classList.remove('boku-spin'); void el.offsetWidth; el.classList.add('boku-spin');
           playRef.current('fanfare'); buzz([12, 40, 12, 40, 24]);
           confetti(e.clientX, e.clientY, 30);
+        } else {
+          playRef.current('place', PLACES.indexOf(place)); buzz(10);
         }
+        setSelectedId(place.id);
+        map.easeTo({ center: [place.lng, place.lat], zoom: Math.max(map.getZoom(), 9.7), offset: [0, -64], duration: 920, easing: (t) => 1 - Math.pow(1 - t, 3), essential: true });
       });
       markersRef.current[place.id] = new markerCtorRef.current({ element: el, anchor: 'center' })
         .setLngLat([place.lng, place.lat])
@@ -1431,7 +1453,7 @@ let lastId = null;
 const spin = () => {
 step += 1;
 if (step < total) {
-play('land', step); if (step % 3 === 0) buzz(4);
+if (step > 1) play('land', step); if (step % 3 === 0) buzz(4);
 let cand = pool[Math.floor(Math.random() * pool.length)];
 if (pool.length > 1 && cand.id === lastId) cand = pool[(pool.indexOf(cand) + 1) % pool.length];
 lastId = cand.id;
@@ -1441,7 +1463,7 @@ shuffleTimersRef.current.push(setTimeout(spin, reducedMotion ? 30 : 60 + step * 
 setSpinId(final.id);
 setDecidedId(final.id);
 if (rare) bumpBadgeStats((st) => ({ rare: st.rare + 1 }));
-play('fanfare');
+play('drop');
 buzz([15, 50, 15, 50, 30]);
 confetti(window.innerWidth / 2, window.innerHeight * 0.42, rare ? 64 : 26);
 if (rare) shuffleTimersRef.current.push(setTimeout(() => play('save'), 220));
@@ -1563,7 +1585,7 @@ animationDelay: `${pt.delay}s`,
 const today = todayKyushuLine(now);
 const pick = todayPickPlace(now, weather);
 const pickSaved = saved.includes(pick.id);
-const start = (e) => { setStarted(true); play('fanfare'); buzz([12, 40, 12]); confetti(e.clientX || window.innerWidth / 2, e.clientY || window.innerHeight / 2, 24); };
+const start = (e) => { setStarted(true); play('drop'); buzz([12, 40, 12]); confetti(e.clientX || window.innerWidth / 2, e.clientY || window.innerHeight / 2, 24); };
 return (
 <div
 onClick={start}
@@ -1603,7 +1625,7 @@ className={`boku-action-btn inline-flex min-h-[46px] flex-1 items-center justify
 <Bookmark size={15} className={pickSaved ? 'fill-current' : ''} /> {pickSaved ? '保存済み' : '保存しておく'}
 </button>
 <button
-onClick={(e) => { e.stopPropagation(); setStarted(true); play('pop'); buzz(10); setTimeout(() => focusPlace(pick), 60); }}
+onClick={(e) => { e.stopPropagation(); setStarted(true); play('drop'); buzz(10); setTimeout(() => focusPlace(pick, true), 60); }}
 className="inline-flex min-h-[46px] flex-[1.25] items-center justify-center rounded-full bg-white text-sm font-extrabold text-[#0a0a0a]"
 >
 この店を見る →
@@ -1617,7 +1639,7 @@ className="inline-flex min-h-[46px] flex-[1.25] items-center justify-center roun
 <header className="flex items-center gap-2 bg-[#0a0a0a] px-3 py-1.5 text-white sm:px-5 sm:py-2.5">
 <button
 onClick={(e) => {
-play('fanfare'); buzz([10, 40, 10]);
+play('pop'); buzz([10, 40, 10]);
 confetti(e.clientX, e.clientY + 10, 18);
 e.currentTarget.classList.remove('boku-wave');
 void e.currentTarget.offsetWidth;
@@ -1643,7 +1665,7 @@ className="inline-flex items-center rounded-full border border-white/40 p-2"
 {night ? <Sun size={14} /> : <Moon size={14} />}
 </button>
 <button
-onClick={() => { setSoundOn((v) => !v); if (!soundOn) setTimeout(() => sounds.chip(), 30); }}
+onClick={() => { setSoundOn((v) => !v); if (!soundOn) setTimeout(() => sounds.tap(), 30); }}
 aria-label={soundOn ? '音を消す' : '音を出す'}
 className="inline-flex items-center rounded-full border border-white/40 p-2"
 >
@@ -1732,7 +1754,7 @@ className="boku-chip inline-flex w-11 shrink-0 items-center justify-center round
 <Shuffle size={15} className={shuffling ? 'animate-spin' : ''} /> {shuffling ? '選んでる…' : `${SLOT_LABEL[timeSlot()]}を引く`}
 </button>
 <button
-onClick={() => { play('pop'); buzz(10); setShowMoods(true); }}
+onClick={() => { play('drop'); buzz(10); setShowMoods(true); }}
 disabled={shuffling}
 className={`boku-course-btn inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 text-sm font-bold transition-all duration-300 ${listCompact ? 'py-2' : 'py-2'} ${course ? 'boku-chip-active bg-[#0a0a0a] text-white' : 'border border-[#0a0a0a]'}`}
 >
@@ -1757,7 +1779,6 @@ onClick={() => {
 play('chip'); buzz(8);
 setPrefecture(pref);
 setSelectedId(null);
-play('whoosh');
 fitPlaces(mapRef.current, pref === 'すべて' ? PLACES : PLACES.filter((p) => p.prefecture === pref), { duration: 850, maxZoom: pref === 'すべて' ? 7.4 : 9.2 });
 }}
 className={chip(prefecture === pref)}
@@ -1776,7 +1797,6 @@ play('chip'); buzz(8);
 const next = !(savedOnly || savedMapOnly);
 if (next && !saved.length) { celebrate('保存した店はまだない。気になる店を保存してみて'); return; }
 setSavedOnly(next); setSavedMapOnly(next); setSelectedId(null);
-play('whoosh');
 fitPlaces(mapRef.current, next ? PLACES.filter((pl) => saved.includes(pl.id)) : PLACES, { duration: 850, maxZoom: next ? 9.2 : 7.4 });
 }} aria-pressed={savedOnly || savedMapOnly} className={`${chip(savedOnly || savedMapOnly)} boku-saved-shortcut`} title="保存した店だけをリストと地図に表示">
 <Bookmark size={13} className="mr-1 inline" />保存だけ{saved.length ? ` ${saved.length}` : ''}
@@ -2003,7 +2023,7 @@ return pl ? `${i + 1}. ${pl.name}` : null;
 <button onClick={() => makeCourse(course.mood, course.ids)} className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-xs font-extrabold text-[#0a0a0a]">
 <RotateCcw size={13} /> もう一度作る
 </button>
-<button onClick={() => { play('pop'); setShowMoods(true); }} className="inline-flex items-center gap-1.5 rounded-full border border-white/50 px-3.5 py-2 text-xs font-bold text-white">
+<button onClick={() => { play('drop'); setShowMoods(true); }} className="inline-flex items-center gap-1.5 rounded-full border border-white/50 px-3.5 py-2 text-xs font-bold text-white">
 気分を変える
 </button>
 <button onClick={shareCourse} className="inline-flex items-center gap-1.5 rounded-full border border-white/50 px-3.5 py-2 text-xs font-bold text-white">
@@ -2154,7 +2174,7 @@ label = `${nextPref}の店を見る（あと${7 - visitedPrefs.size}県）`;
 action = () => { play('chip'); buzz(8); setPrefecture(nextPref); fitPlaces(mapRef.current, PLACES.filter((pl) => pl.prefecture === nextPref), { duration: 850, maxZoom: 9.2 }); };
 } else {
 label = '気分コースを作る';
-action = () => { play('pop'); buzz(10); setShowMoods(true); };
+action = () => { play('drop'); buzz(10); setShowMoods(true); };
 }
 return (
 <button onClick={action} className={`boku-next-action ${dockNextPrimary ? 'is-dock-primary' : 'is-dock-secondary'}`} aria-label={label}>
