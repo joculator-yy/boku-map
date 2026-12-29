@@ -370,6 +370,28 @@ function todayPickPlace(date = new Date(), weather = null) {
   }
   return best;
 }
+// TODAY'S PICK 3軒: 1軒目は従来のおすすめ、残りは県が重ならないよう順に。
+function todayPickPlaces(date = new Date(), weather = null) {
+  const seed = date.getFullYear() * 372 + (date.getMonth() + 1) * 31 + date.getDate();
+  const rnd = seededRandom(seed * 7919 + timeSlot(date.getHours()).length);
+  const scored = PLACES.map((pl) => {
+    let score = rnd() * 3;
+    if ((pl.slots || []).includes(timeSlot(date.getHours()))) score += 4;
+    score += weatherScore(pl, weather) * 2.2;
+    return { pl, score };
+  }).sort((a, b) => b.score - a.score);
+  const picks = [];
+  for (const { pl } of scored) {
+    if (picks.length >= 3) break;
+    if (picks.some((p) => p.prefecture === pl.prefecture)) continue;
+    picks.push(pl);
+  }
+  for (const { pl } of scored) {
+    if (picks.length >= 3) break;
+    if (!picks.includes(pl)) picks.push(pl);
+  }
+  return picks;
+}
 function todayPickReason(place, date = new Date(), weather = null) {
   const slot = timeSlot(date.getHours());
   const slotText = slot === 'morning' ? '朝に合う一軒' : slot === 'day' ? '昼に合う一軒' : '夜に合う一軒';
@@ -780,6 +802,8 @@ export default function App() {
   const [soundOn, setSoundOn] = useState(() => storageGet('boku-map-sound') !== 'off');
   const [shuffling, setShuffling] = useState(false);
   const [started, setStarted] = useState(false);
+  const [pickStep, setPickStep] = useState(0); // TODAY'S PICK: 0〜2を選ぶ、3で結果
+  const [pickGoIds, setPickGoIds] = useState([]); // GOした店（わたしの九州へ）
   const [visitStreak] = useState(() => {
     const day = (d) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
     const today = day(new Date());
@@ -1711,14 +1735,25 @@ animationDelay: `${pt.delay}s`,
 )}
 {!started && (() => {
 const today = todayKyushuLine(now, weather);
-const pick = todayPickPlace(now, weather);
-const pickSaved = saved.includes(pick.id);
+const picks = todayPickPlaces(now, weather);
+const pick = picks[Math.min(pickStep, picks.length - 1)];
+const pickDone = pickStep >= picks.length;
+const pickGoPlaces = picks.filter((pl) => pickGoIds.includes(pl.id));
+const answerPick = (go, e) => {
+  e.stopPropagation();
+  if (go) {
+    setPickGoIds((prev) => (prev.includes(pick.id) ? prev : [...prev, pick.id]));
+    if (!saved.includes(pick.id)) toggleSave(pick.id, e);
+    else { play('save'); buzz([9, 38, 11]); }
+  } else { play('pop'); buzz(8); }
+  setPickStep((s) => s + 1);
+};
 const visitedPrefsCount = new Set(PLACES.filter((pl) => visited.includes(pl.id)).map((pl) => pl.prefecture)).size;
 const start = (e) => { setStarted(true); play('drop'); buzz([12, 40, 12]); confetti(e.clientX || window.innerWidth / 2, e.clientY || window.innerHeight / 2, 24); };
 return (
 <div
 onClick={start}
-aria-label={`BOKU MAP。${today.full}。今日のおすすめは${pick.name}`}
+aria-label={`BOKU MAP。${today.full}。今日のおすすめ3軒、行きたいか選んで`}
 className="boku-splash boku-cover fixed inset-0 z-[3000] flex cursor-pointer flex-col items-stretch justify-start overflow-y-auto px-5 py-8"
 >
 <div className="boku-cover-meta justify-end"><span>BETA ISSUE</span></div>
@@ -1734,33 +1769,44 @@ className="boku-splash boku-cover fixed inset-0 z-[3000] flex cursor-pointer fle
 
 </span>
 <div className="boku-today-card mt-5 w-full p-[18px] text-left" onClick={(e) => e.stopPropagation()}>
-<div className="flex items-center justify-between gap-3"><p className="boku-caption">TODAY'S PICK — 今日のおすすめ</p><span className="boku-slot-tag">{SLOT_LABEL[timeSlot(now.getHours())]}</span></div>
+<div className="flex items-center justify-between gap-3"><p className="boku-caption">TODAY'S PICKS — 今日の3軒</p><span className="boku-slot-tag">{pickDone ? '3 / 3' : `${pickStep + 1} / 3`}</span></div>
+<div className="boku-pick-progress" aria-hidden="true">{picks.map((pl, i) => <span key={pl.id} className={i < pickStep ? 'is-done' : i === pickStep ? 'is-now' : ''} />)}</div>
+{!pickDone ? (
+<div key={pick.id} className="boku-pick-face">
 <div className="mt-3 flex items-center gap-3.5">
 <span aria-hidden="true" className="boku-photo-frame boku-owner-frame boku-today-owner shrink-0" style={catVars(pick.category)}>
 <OwnerAvatar place={pick} photo={ownerPhotos[pick.id]} />
 <span className="boku-owner-cat" dangerouslySetInnerHTML={{ __html: CATEGORY_ICONS[pick.category] || FALLBACK_ICON }} />
 </span>
 <span className="min-w-0 flex-1">
-<span className="block text-[19px] leading-snug font-extrabold tracking-tight">「{pick.quote}」</span>
+<span className="boku-caption block">No.0{pickStep + 1} — {pick.prefecture}・{pick.city}</span>
+<span className="mt-1.5 block text-[19px] leading-snug font-extrabold tracking-tight">「{pick.quote}」</span>
 <span className="mt-2 block truncate text-[13px] font-extrabold">{pick.name}</span>
-<span className="boku-caption mt-0.5 block truncate">{pick.prefecture}・{pick.city}｜{pick.person}</span>
+<span className="boku-caption mt-0.5 block truncate">{pick.person}{saved.includes(pick.id) ? '｜SAVED 保存済み' : ''}</span>
 </span>
 </div>
-<div className="mt-3.5 flex gap-2">
-<button
-onClick={(e) => toggleSave(pick.id, e)}
-aria-pressed={pickSaved}
-className={`boku-action-btn inline-flex min-h-[46px] flex-1 items-center justify-center gap-1.5 rounded-full text-sm font-extrabold ${actionPulse?.id === pick.id && actionPulse.type === 'saved' ? 'is-action-pulse ' : ''}${pickSaved ? 'boku-btn-ink' : 'boku-btn-line'}`}
->
-<Bookmark size={15} strokeWidth={1.75} className={pickSaved ? 'fill-current' : ''} /> <span className="boku-en">{pickSaved ? 'SAVED' : 'SAVE'}</span>{pickSaved ? `保存済み・${saved.length}軒` : '保存しておく'}
-</button>
-<button
-onClick={(e) => { e.stopPropagation(); setStarted(true); play('drop'); buzz(10); setTimeout(() => focusPlace(pick, true), 60); }}
-className="boku-btn-ink inline-flex min-h-[46px] flex-[1.25] items-center justify-center text-sm font-extrabold"
->
-この店を見る →
-</button>
+<div className="boku-pick-actions mt-4 flex gap-2">
+<button onClick={(e) => answerPick(false, e)} aria-label={`${pick.name}は行きたくない、次へ`} className="boku-pick-pass inline-flex min-h-[50px] flex-1 items-center justify-center text-[15px] font-extrabold tracking-[0.18em]">PASS</button>
+<button onClick={(e) => answerPick(true, e)} aria-label={`${pick.name}に行きたい、保存して次へ`} className="boku-pick-go inline-flex min-h-[50px] flex-[1.35] items-center justify-center text-[15px] font-extrabold tracking-[0.18em]">GO →</button>
 </div>
+<p className="boku-pick-note">GOで、わたしの九州へ保存</p>
+</div>
+) : (
+<div className="boku-pick-face">
+<p className="mt-3 text-[19px] leading-snug font-extrabold tracking-tight">{pickGoPlaces.length ? `GO ${pickGoPlaces.length}軒。` : '今日は、PASSで。'}</p>
+{pickGoPlaces.length > 0 && (
+<ul className="boku-pick-result">
+{pickGoPlaces.map((pl) => <li key={pl.id}><span>{pl.name}</span><span className="boku-caption">{pl.prefecture}・{pl.city}</span></li>)}
+</ul>
+)}
+<div className="mt-4 flex gap-2">
+{pickGoPlaces.length > 0 && (
+<button onClick={(e) => { e.stopPropagation(); setStarted(true); setSavedOnly(true); setSavedMapOnly(true); play('drop'); buzz(10); }} className="boku-pick-go inline-flex min-h-[50px] flex-[1.35] items-center justify-center text-sm font-extrabold">わたしの九州を見る →</button>
+)}
+<button onClick={(e) => { e.stopPropagation(); start(e); }} className="boku-pick-pass inline-flex min-h-[50px] flex-1 items-center justify-center text-sm font-extrabold">地図を見る</button>
+</div>
+</div>
+)}
 </div>
 <div className="mt-4 flex w-full shrink-0 items-center justify-between gap-3">
 {(saved.length > 0 || visited.length > 0) && (

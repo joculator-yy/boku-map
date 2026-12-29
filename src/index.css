@@ -1529,3 +1529,27 @@ header :focus-visible { outline-color: var(--boku-ink); }
   .boku-list-head .boku-map-toggle svg { display: none; }
   .boku-panel-tabs { gap: 5px; }
 }
+
+/* TODAY'S PICKS: three quiet choices, PASS / GO */
+.boku-pick-progress { display: flex; gap: 6px; margin-top: 12px; }
+.boku-pick-progress span { height: 2px; flex: 1; background: rgba(17,17,16,.14); }
+.boku-pick-progress span.is-done { background: var(--boku-ink); }
+.boku-pick-progress span.is-now { background: var(--boku-accent); }
+.boku-pick-face { animation: boku-row-soft .45s cubic-bezier(.22,1,.36,1) both; }
+.boku-cover .boku-pick-pass {
+  background: transparent; color: #8a857a; border: 1px solid rgba(17,17,16,.28);
+  border-radius: 2px; text-decoration: none; padding-left: 0;
+}
+.boku-cover .boku-pick-go {
+  background: var(--boku-ink); color: #fff; border: 1px solid var(--boku-ink);
+  border-radius: 2px;
+}
+.boku-cover .boku-pick-pass:active, .boku-cover .boku-pick-go:active { transform: scale(.985); }
+.boku-pick-note { margin-top: 10px; text-align: center; font-size: 10px; font-weight: 700; letter-spacing: .14em; color: #a39d91; }
+.boku-pick-result { margin-top: 12px; border-top: 1px solid var(--boku-rule); }
+.boku-pick-result li {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+  padding: 9px 0; border-bottom: 1px solid var(--boku-rule);
+  font-size: 13px; font-weight: 800;
+}
+@media (prefers-reduced-motion: reduce) { .boku-pick-face { animation: none; } }
