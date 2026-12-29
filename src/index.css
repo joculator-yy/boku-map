@@ -1453,3 +1453,42 @@ header :focus-visible { outline-color: var(--boku-ink); }
 .boku-cover .boku-btn-line { border: none; text-decoration: underline; text-decoration-color: rgba(17,17,16,.35); text-underline-offset: 5px; padding-left: 2px; }
 /* captions: smaller, wider tracking, quieter (magazine credit line) */
 .boku-caption { font-size: 9.5px; letter-spacing: .22em; color: #8a857a; }
+
+/* お店 | Threads: horizontal pager, magazine tabs, hairlines only */
+.boku-list { padding-left: 0; padding-right: 0; }
+.boku-list-head { margin-left: 0; margin-right: 0; padding: 10px 16px; flex: none; }
+.boku-panel-tabs { display: flex; align-items: baseline; gap: 9px; }
+.boku-list-head .boku-panel-tabs button {
+  font-size: 15px; font-weight: 800; letter-spacing: .02em;
+  color: #a39d91 !important; padding: 4px 1px;
+  border-bottom: 2px solid transparent !important;
+}
+.boku-list-head .boku-panel-tabs button[aria-pressed="true"] {
+  color: var(--boku-ink) !important; border-bottom-color: var(--boku-accent) !important;
+}
+.boku-panel-sep { color: #c9c3b8; font-size: 12px; font-weight: 400; }
+.boku-night .boku-list-head .boku-panel-tabs button { color: #6b6b6b !important; }
+.boku-night .boku-list-head .boku-panel-tabs button[aria-pressed="true"] { color: #fafafa !important; }
+.boku-night .boku-panel-sep { color: #444; }
+.boku-pager {
+  flex: 1; min-height: 0; display: flex;
+  overflow-x: auto; overflow-y: hidden;
+  scroll-snap-type: x mandatory; overscroll-behavior-x: contain;
+  scrollbar-width: none; -webkit-overflow-scrolling: touch;
+}
+.boku-pager::-webkit-scrollbar { display: none; }
+.boku-pane {
+  flex: 0 0 100%; min-width: 0;
+  overflow-y: auto; overscroll-behavior-y: contain;
+  scroll-snap-align: start; scroll-snap-stop: always;
+  padding: 2px 16px 92px; -webkit-overflow-scrolling: touch;
+}
+@media (min-width: 640px) { .boku-pane { padding: 12px 20px 112px; } }
+.boku-pane-threads .boku-social-foot { margin-top: 12px; border-top: none; padding-top: 0; }
+.boku-pane-threads .boku-social-foot h3 { font-size: 19px !important; letter-spacing: -.01em; margin-top: 6px; }
+.boku-quiet-links { display: flex; gap: 22px; margin-top: 30px; }
+.boku-quiet-links a {
+  font-size: 12px; font-weight: 700; padding: 6px 0; color: inherit;
+  text-decoration: underline; text-decoration-color: rgba(17,17,16,.35); text-underline-offset: 5px;
+}
+.boku-night .boku-quiet-links a { text-decoration-color: rgba(255,255,255,.4); }

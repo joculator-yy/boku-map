@@ -785,6 +785,8 @@ export default function App() {
     } catch { return 1; }
   });
   const [listCompact, setListCompact] = useState(false);
+  const [panel, setPanel] = useState('shops'); // お店 | Threads（横スワイプ）
+  const pagerRef = useRef(null);
   const [mapExpanded, setMapExpanded] = useState(false); // リストを畳んで地図を大きく
   const listDragRef = useRef(null);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -1265,6 +1267,7 @@ export default function App() {
 
   useEffect(() => {
     if (!selectedId) return;
+    setPanel('shops');
     document.querySelector(`[data-place-card="${selectedId}"]`)
       ?.scrollIntoView({ block: 'center', behavior: reducedMotion ? 'auto' : 'smooth' });
   }, [selectedId, reducedMotion]);
@@ -2086,7 +2089,7 @@ className="boku-chip-active inline-flex shrink-0 items-center gap-1.5 rounded-fu
 )}
 </div>
 
-<section ref={listRef} onScroll={(e) => { const y = e.currentTarget.scrollTop; setListCompact((v) => (y > 28 ? true : y < 6 ? false : v)); }} className={`boku-list relative z-10 -mt-8 min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain rounded-t-3xl bg-neutral-100 px-3 pt-0.5 shadow-[0_-10px_28px_rgba(10,10,10,0.18)] sm:mt-0 sm:rounded-none sm:shadow-none [-webkit-overflow-scrolling:touch] sm:px-5 sm:pt-3 ${selected ? 'pb-[264px] sm:pb-28' : 'pb-[92px] sm:pb-28'}`}>
+<section className="boku-list relative z-10 -mt-8 flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-3xl bg-neutral-100 shadow-[0_-10px_28px_rgba(10,10,10,0.18)] sm:mt-0 sm:rounded-none sm:shadow-none">
 <div
 className="boku-list-head sticky top-0 z-10 -mx-3 flex touch-pan-y items-center gap-2 bg-neutral-100 px-3 py-1 sm:-mx-5 sm:px-5"
 onPointerDown={(e) => { if (!e.target.closest('button')) listDragRef.current = { y: e.clientY }; }}
@@ -2100,8 +2103,12 @@ onPointerUp={(e) => {
 onPointerCancel={() => { listDragRef.current = null; }}
 >
 <span aria-hidden="true" className="boku-list-grab" />
-<h2 className="shrink-0 whitespace-nowrap"><span className="text-[15px] font-extrabold tracking-tight">お店リスト</span></h2>
-<span className="shrink-0 text-xs font-bold whitespace-nowrap text-neutral-400">{places.length}件{nearSort ? '・近い順' : ''}</span>
+<nav aria-label="お店リストとThreadsの切り替え" className="boku-panel-tabs shrink-0">
+<button type="button" aria-pressed={panel === 'shops'} onClick={() => { play('pop'); buzz(8); setPanel('shops'); pagerRef.current?.scrollTo({ left: 0, behavior: reducedMotion ? 'auto' : 'smooth' }); }}>お店</button>
+<span aria-hidden="true" className="boku-panel-sep">|</span>
+<button type="button" aria-pressed={panel === 'threads'} onClick={() => { play('pop'); buzz(8); setPanel('threads'); const el = pagerRef.current; el?.scrollTo({ left: el.clientWidth, behavior: reducedMotion ? 'auto' : 'smooth' }); }}>Threads</button>
+</nav>
+<span className="shrink-0 text-xs font-bold whitespace-nowrap text-neutral-400">{panel === 'shops' ? `${places.length}件${nearSort ? '・近い順' : ''}` : '@boku_magazine'}</span>
 <button
 onClick={() => { play('pop'); buzz(10); setMapExpanded((v) => !v); }}
 aria-pressed={mapExpanded}
@@ -2110,6 +2117,7 @@ className={`boku-map-toggle inline-flex shrink-0 items-center gap-1 whitespace-n
 >
 <MapIcon size={14} /> {mapExpanded ? 'リストに戻す' : '地図を大きく'}
 </button>
+{panel === 'shops' && (
 <button
 onClick={locate}
 aria-pressed={nearSort}
@@ -2119,7 +2127,10 @@ className={`ml-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap 
 >
 <LocateFixed size={14} className={locating ? 'animate-pulse' : ''} /> {locating ? '取得中…' : nearSort ? '近い順 ✓' : '近い順'}
 </button>
+)}
 </div>
+<div ref={pagerRef} className="boku-pager" onScroll={(e) => { const el = e.currentTarget; if (!el.clientWidth) return; const next = Math.round(el.scrollLeft / el.clientWidth) > 0 ? 'threads' : 'shops'; setPanel((v) => (v === next ? v : next)); }}>
+<div ref={listRef} onScroll={(e) => { const y = e.currentTarget.scrollTop; setListCompact((v) => (y > 28 ? true : y < 6 ? false : v)); }} className={`boku-pane boku-pane-shops ${selected ? 'pb-[264px] sm:pb-28' : 'pb-[92px] sm:pb-28'}`}>
 {locateMsg && (
 <p role="status" className="mb-2 rounded-full bg-neutral-200 px-3.5 py-1.5 text-center text-xs font-bold text-neutral-600">
 {locateMsg}
@@ -2239,7 +2250,8 @@ return (
 <button
 data-place-card={place.id}
 onClick={() => { if (longPressRef.current.fired && longPressRef.current.id === place.id) { longPressRef.current.fired = false; longPressRef.current.id = null; return; } longPressRef.current.fired = false; longPressRef.current.id = null; focusPlace(place); }}
-onPointerDown={() => {
+onPointerDown={(e) => {
+  longPressRef.current.x = e.clientX; longPressRef.current.y = e.clientY;
   longPressRef.current.fired = false;
   clearTimeout(longPressRef.current.timer);
   longPressRef.current.timer = setTimeout(() => {
@@ -2247,6 +2259,7 @@ onPointerDown={() => {
     play('pop'); buzz(14); setOwnerSpotId(place.id);
   }, 520);
 }}
+onPointerMove={(e) => { if (Math.abs(e.clientX - (longPressRef.current.x || 0)) > 10 || Math.abs(e.clientY - (longPressRef.current.y || 0)) > 10) clearTimeout(longPressRef.current.timer); }}
 onPointerUp={() => clearTimeout(longPressRef.current.timer)}
 onPointerLeave={() => clearTimeout(longPressRef.current.timer)}
 onPointerCancel={() => clearTimeout(longPressRef.current.timer)}
@@ -2318,6 +2331,15 @@ active
 })}
 </ul>
 )}
+<div className="boku-quiet-links">
+<a href={BOKU_INSTAGRAM_URL} target="_blank" rel="noreferrer">Instagram</a>
+<a href={BOKU_NOTE_URL} target="_blank" rel="noreferrer">note</a>
+</div>
+<p className="pt-4 pb-4 text-center text-[10px] leading-relaxed tracking-[0.14em] text-neutral-400 uppercase">
+BETA版 — 掲載店・店主・住所はすべて架空です
+</p>
+</div>
+<div onScroll={(e) => { const y = e.currentTarget.scrollTop; setListCompact((v) => (y > 28 ? true : y < 6 ? false : v)); }} className={`boku-pane boku-pane-threads ${selected ? 'pb-[264px] sm:pb-28' : 'pb-[92px] sm:pb-28'}`}>
 <div className="boku-social-foot">
 <div className="flex items-baseline justify-between gap-3">
 <p className="boku-caption">THREADS — @boku_magazine</p>
@@ -2344,6 +2366,8 @@ active
 <p className="pt-4 pb-4 text-center text-[10px] leading-relaxed tracking-[0.14em] text-neutral-400 uppercase">
 BETA版 — 掲載店・店主・住所はすべて架空です
 </p>
+</div>
+</div>
 </div>
 </section>
 
