@@ -573,7 +573,7 @@ function truncateToWidth(ctx, text, maxWidth) {
   while (t.length > 1 && ctx.measureText(`${t}…`).width > maxWidth) t = t.slice(0, -1);
   return `${t}…`;
 }
-async function makeShareImage({ title, subtitle, places, numbered = true }) {
+async function makeShareImage({ title, subtitle, places, numbered = true, progress = null }) {
   if (!places?.length) return null;
   try { await document.fonts.ready; } catch {}
   const W = 1080; const H = 1920; const M = 72;
@@ -612,8 +612,18 @@ async function makeShareImage({ title, subtitle, places, numbered = true }) {
   // タイトル
   ctx.fillStyle = '#0a0a0a'; ctx.font = font(800, 58);
   ctx.fillText(truncateToWidth(ctx, title, W - M * 2), M, 322);
+  if (progress?.segments?.length) {
+    const gap = 10; const segW = (W - M * 2 - gap * (progress.segments.length - 1)) / progress.segments.length;
+    progress.segments.forEach((seg, i) => {
+      const x = M + i * (segW + gap);
+      ctx.fillStyle = seg.done ? '#0a0a0a' : '#e5e5e5'; rr(x, 356, segW, 46, 23); ctx.fill();
+      ctx.fillStyle = seg.done ? '#ffffff' : '#a3a3a3'; ctx.font = font(800, 25); ctx.textAlign = 'center';
+      ctx.fillText(seg.label, x + segW / 2, 380); ctx.textAlign = 'left';
+    });
+    if (progress.label) { ctx.fillStyle = '#737373'; ctx.font = font(800, 28); ctx.textAlign = 'right'; ctx.fillText(progress.label, W - M, 322); ctx.textAlign = 'left'; }
+  }
   // ミニマップ（対象店の範囲に寄せ、全店を薄く文脈表示）
-  const mapX = M; const mapY = 392; const mapW = W - M * 2; const mapH = 600;
+  const mapX = M; const mapY = progress?.segments?.length ? 430 : 392; const mapW = W - M * 2; const mapH = progress?.segments?.length ? 562 : 600;
   ctx.fillStyle = '#eef1ee'; rr(mapX, mapY, mapW, mapH, 36); ctx.fill();
   const lngs = places.map((pl) => pl.lng); const lats = places.map((pl) => pl.lat);
   const padLng = Math.max(0.22, (Math.max(...lngs) - Math.min(...lngs)) * 0.28);
@@ -769,6 +779,7 @@ export default function App() {
   const clusteredRef = useRef(true);
   const [spinId, setSpinId] = useState(null); // 抽選中に光るピン
   const [decidedId, setDecidedId] = useState(null); // 抽選が決まった瞬間
+  const [drawnId, setDrawnId] = useState(null); // 引いた一軒（Threadsで比べる入口）
   const [course, setCourse] = useState(() => {
     try {
       const raw = new URLSearchParams(window.location.search).get('course');
@@ -988,6 +999,14 @@ export default function App() {
     else if (result === 'failed') celebrate('画像を作れなかった。もう一度試して');
   };
 
+  const prefProgress = () => {
+    const visitedPrefs = new Set(PLACES.filter((pl) => visited.includes(pl.id)).map((pl) => pl.prefecture));
+    return {
+      visitedPrefs,
+      segments: PREFECTURES.filter((pf) => pf !== 'すべて').map((pf) => ({ label: pf, done: visitedPrefs.has(pf) })),
+      label: visitedPrefs.size >= 7 ? '九州一周' : `あと${7 - visitedPrefs.size}県`,
+    };
+  };
   const shareSavedImage = async () => {
     const pts = PLACES.filter((pl) => saved.includes(pl.id));
     if (!pts.length) {
@@ -996,14 +1015,37 @@ export default function App() {
       return;
     }
     play('pop'); buzz(10);
+    const savedPrefs = new Set(pts.map((pl) => pl.prefecture)).size;
+    const progress = prefProgress();
     const blob = await makeShareImage({
       title: `わたしの九州 ${pts.length}軒`,
-      subtitle: todayKyushuLine(now, weather).full,
+      subtitle: `保存${pts.length}軒・${savedPrefs}県｜行った${progress.visitedPrefs.size}/7県`,
       places: pts,
       numbered: false,
+      progress,
     });
-    const result = await shareImageFile(blob, 'boku-map-saved.png', 'BOKU MAP｜わたしの九州 @boku_magazine');
+    const result = await shareImageFile(blob, 'boku-map-saved.png', `わたしの九州は${pts.length}軒・${savedPrefs}県。あなたはどこ保存した？ @boku_magazine`);
     if (result === 'downloaded') celebrate('保存マップ画像を保存したよ');
+    else if (result === 'failed') celebrate('画像を作れなかった。もう一度試して');
+  };
+  const sharePrefectureImage = async () => {
+    const pts = PLACES.filter((pl) => visited.includes(pl.id));
+    if (!pts.length) {
+      play('close'); buzz(8);
+      celebrate('行った店を押すと、県制覇の画像が作れるよ');
+      return;
+    }
+    play('pop'); buzz(10);
+    const progress = prefProgress();
+    const blob = await makeShareImage({
+      title: `九州 ${progress.visitedPrefs.size}/7県`,
+      subtitle: progress.visitedPrefs.size >= 7 ? '九州一周。次はどこへ行こう' : `あと${7 - progress.visitedPrefs.size}県で九州一周`,
+      places: pts,
+      numbered: false,
+      progress,
+    });
+    const result = await shareImageFile(blob, 'boku-map-kyushu.png', `九州${progress.visitedPrefs.size}/7県。あなたはあと何県？ @boku_magazine`);
+    if (result === 'downloaded') celebrate('県制覇の画像を保存したよ');
     else if (result === 'failed') celebrate('画像を作れなかった。もう一度試して');
   };
 
@@ -1463,7 +1505,7 @@ export default function App() {
   }, [focusId, spinId, selectedId, shuffling, places, myPos]);
 
   const focusPlace = (place, silent = false) => {
-if (!silent) { play('place', PLACES.indexOf(place)); buzz(10); }
+if (!silent) { play('place', PLACES.indexOf(place)); buzz(10); setDrawnId(null); }
 setSelectedId(place.id);
 const map = mapRef.current;
 if (map) {
@@ -1483,6 +1525,7 @@ let final = pool[pool.length - 1];
 for (let i = 0; i < pool.length; i++) { r -= weights[i]; if (r <= 0) { final = pool[i]; break; } }
 setShuffling(true);
 setDecidedId(null);
+setDrawnId(null);
 const rare = Math.random() < 0.08; // たまにレア演出（変動報酬）
 setRarePick(rare);
 setSelectedId(null);
@@ -1503,6 +1546,7 @@ shuffleTimersRef.current.push(setTimeout(spin, reducedMotion ? 30 : 60 + step * 
 } else {
 setSpinId(final.id);
 setDecidedId(final.id);
+setDrawnId(final.id);
 if (rare) bumpBadgeStats((st) => ({ rare: st.rare + 1 }));
 play('drop');
 buzz([15, 50, 15, 50, 30]);
@@ -1564,6 +1608,13 @@ setLocateMsg(err?.code === 1
 },
 { timeout: 8000, maximumAge: 60000 }
 );
+};
+
+const answerDrawOnThreads = async (place) => {
+play('pop'); buzz(10);
+const url = `${window.location.origin}${window.location.pathname}?place=${place.id}`;
+const text = `BOKU MAPで${SLOT_LABEL[timeSlot()]}を引いたら、${place.person}さんの${place.name}（${place.prefecture}・${place.city}）が出た。\n「${place.quote}」\nあなたはどれが出た？\n${url}\n@boku_magazine ※ベータ版・掲載店は架空です`;
+if (await copyText(text)) celebrate('Threads用の文をコピーしたよ。貼って投稿してね');
 };
 
 const share = async (place) => {
@@ -1932,6 +1983,12 @@ aria-label="詳細を閉じる"
 </div>
 </div>
 <h2 className="mt-2 pr-10 text-[15px] leading-tight font-extrabold tracking-tight text-neutral-700">{selected.name}</h2>
+{drawnId === selected.id && (
+<div className="mt-2 flex items-center gap-2 rounded-full bg-[#0a0a0a] py-1 pr-1 pl-3.5 text-white">
+<span className="min-w-0 flex-1 truncate text-xs font-extrabold">あなたはどれが出た？</span>
+<a href={BOKU_THREADS_URL} target="_blank" rel="noreferrer" onClick={() => answerDrawOnThreads(selected)} aria-label="Threadsで答える。投稿文をコピーしてThreadsを開く" className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-3 py-2 text-[11px] font-extrabold whitespace-nowrap text-[#0a0a0a]"><AtSign size={13} /> Threadsで答える</a>
+</div>
+)}
 {sheetExpanded && (
 <>
 <p className="mt-2.5 text-sm leading-relaxed text-neutral-600">{selected.note}</p>
@@ -2047,6 +2104,7 @@ className={`ml-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap 
 {(savedOnly || savedMapOnly) && saved.length > 0 && (() => {
 const savedPlaces = PLACES.filter((pl) => saved.includes(pl.id));
 const savedPrefs = new Set(savedPlaces.map((pl) => pl.prefecture)).size;
+const visitedPrefs = new Set(PLACES.filter((pl) => visited.includes(pl.id)).map((pl) => pl.prefecture));
 return (
 <div className="boku-collection mb-2 rounded-3xl bg-[#0a0a0a] p-3.5 text-white shadow-md">
 <div className="flex items-center gap-3">
@@ -2058,10 +2116,16 @@ return (
 ))}
 </span>
 <span className="min-w-0 flex-1">
-<span className="block truncate text-sm font-extrabold tracking-tight">わたしの九州 {savedPlaces.length}軒</span>
+<span className="block truncate text-[13px] font-extrabold tracking-tight">わたしの九州 {savedPlaces.length}軒</span>
 <span className="block truncate text-[11px] font-bold text-neutral-400">{savedPrefs}県・{savedPlaces.map((pl) => pl.person).filter(Boolean).slice(0, 3).join('、')}{savedPlaces.length > 3 ? ' ほか' : ''}に会いに行く</span>
 </span>
 <button onClick={shareSavedImage} className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-3 py-2 text-[11px] font-extrabold whitespace-nowrap text-[#0a0a0a]"><ImageDown size={13} /> 画像でシェア</button>
+</div>
+<div className="mt-2.5 flex items-center gap-1" aria-label={`行った県 ${visitedPrefs.size}/7${visitedPrefs.size >= 7 ? '、九州一周' : `、あと${7 - visitedPrefs.size}県`}`}>
+{PREFECTURES.filter((pf) => pf !== 'すべて').map((pf) => (
+<span key={pf} className={`min-w-0 flex-1 rounded-full px-0.5 py-1 text-center text-[9px] font-extrabold tracking-tight whitespace-nowrap ${visitedPrefs.has(pf) ? 'bg-white text-[#0a0a0a]' : 'bg-white/15 text-neutral-500'}`}>{pf}</span>
+))}
+<span className="shrink-0 pl-1 text-[10px] font-extrabold text-neutral-300">{visitedPrefs.size >= 7 ? '九州一周' : `あと${7 - visitedPrefs.size}県`}</span>
 </div>
 <div className="mt-2.5 flex gap-2">
 <a href={BOKU_INSTAGRAM_URL} target="_blank" rel="noreferrer" aria-label="Instagramで見る（@boku_magazine）" className="inline-flex items-center gap-1 rounded-full border border-white/40 px-3 py-1.5 text-[11px] font-bold whitespace-nowrap"><Instagram size={13} /> Instagramで見る</a>
@@ -2279,14 +2343,14 @@ return (
 {!showRequest && !showBadges && !ownerSpotId && !selected && (
 <button
 onClick={() => { play('pop'); buzz(10); setShowRequest(true); }}
-aria-label="お店をリクエスト。あなたの街のお店・人、教えて"
+aria-label="この人、いいよって誰？推したい人・店を教えて"
 className={`boku-request-fab ${dockNextPrimary ? 'is-dock-secondary' : 'is-dock-primary'} fixed z-[900] flex min-h-[52px] items-center gap-2.5 rounded-full bg-[#0a0a0a] py-2 pr-4 pl-2 text-left text-white shadow-[0_10px_28px_rgba(10,10,10,0.38)] ring-1 ring-white/70 sm:min-w-[320px]`}
 >
 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[#0a0a0a]">
 <Plus size={22} strokeWidth={2.75} />
 </span>
 <span className="min-w-0 flex-1 leading-tight">
-<span className="block text-sm font-extrabold tracking-tight whitespace-nowrap">お店をリクエスト</span>
+<span className="block text-sm font-extrabold tracking-tight whitespace-nowrap">推したい人、誰？</span>
 </span>
 <span aria-hidden="true" className="shrink-0 text-lg font-extrabold">→</span>
 </button>
@@ -2296,6 +2360,7 @@ className={`boku-request-fab ${dockNextPrimary ? 'is-dock-secondary' : 'is-dock-
 {showBadges && (
 <BadgeModal
 visited={visited}
+onSharePrefecture={sharePrefectureImage}
 pulsePref={prefPulse?.pref || null}
 onPickPrefecture={(pref) => { setShowBadges(false); play('chip'); buzz(8); setPrefecture(pref); setSelectedId(null); fitPlaces(mapRef.current, PLACES.filter((pl) => pl.prefecture === pref), { duration: 850, maxZoom: 9.2 }); }}
 badges={badgeList}
@@ -2350,7 +2415,7 @@ return (
 }
 
 
-function BadgeModal({ badges, titleId, onClose, onSelectTitle, visited = [], onPickPrefecture, pulsePref = null }) {
+function BadgeModal({ badges, titleId, onClose, onSelectTitle, visited = [], onPickPrefecture, pulsePref = null, onSharePrefecture }) {
   const unlockedCount = badges.filter((b) => b.unlocked).length;
   return (
     <div className="boku-backdrop fixed inset-0 z-[1000] flex items-end justify-center bg-black/50 sm:items-center" onClick={onClose}>
@@ -2389,9 +2454,10 @@ function BadgeModal({ badges, titleId, onClose, onSelectTitle, visited = [], onP
                   {visitedPrefs.size}/7県{visitedPrefs.size >= 7 ? '・九州一周' : `・あと${7 - visitedPrefs.size}県`}{completePrefs.length ? `・制覇 ${completePrefs.length}県` : ''}
                 </p>
               </div>
-              <p className="mt-1 text-[11px] leading-relaxed font-bold text-neutral-500">
-                行った県から色づきます。7県で「九州一周」、2県すべて巡ると「県制覇者」。
-              </p>
+              <div className="mt-2 flex items-center justify-between gap-2">
+                <p className="text-[11px] leading-relaxed font-bold text-neutral-500">行った県から色づきます。</p>
+                <button onClick={onSharePrefecture} className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#0a0a0a] px-3 py-2 text-[11px] font-extrabold whitespace-nowrap text-white"><ImageDown size={13} /> 画像でシェア</button>
+              </div>
               <div className="mt-3 grid grid-cols-3 gap-2" role="list" aria-label="県ごとの訪問状況">
                 {prefs.map((pf) => {
                   const total = PLACES.filter((pl) => pl.prefecture === pf).length;
@@ -2579,9 +2645,10 @@ const [from, setFrom] = useState('');
 const [copied, setCopied] = useState(false);
 
 const text = [
-`店・人の名前：${name || '（未入力）'}`,
+'BOKU MAPに載せてほしい人・店',
+`名前：${name || '（未入力）'}`,
 `県：${prefecture}`,
-`おすすめの理由：${reason || '（未入力）'}`,
+`推し理由：${reason || '（未入力）'}`,
 from? `from：${from}`: null,
 ]
 .filter(Boolean)
@@ -2604,7 +2671,7 @@ const input =
 
 return (
 <div className="boku-backdrop fixed inset-0 z-[1000] flex items-end justify-center bg-black/50 sm:items-center" onClick={onClose}>
-<div className="boku-modal max-h-[92%] w-full max-w-md overflow-y-auto rounded-t-3xl bg-[#fafafa] p-5 sm:rounded-3xl" role="dialog" aria-modal="true" aria-label="お店をリクエスト" onClick={(e) => e.stopPropagation()}>
+<div className="boku-modal max-h-[92%] w-full max-w-md overflow-y-auto rounded-t-3xl bg-[#fafafa] p-5 sm:rounded-3xl" role="dialog" aria-modal="true" aria-label="この人、いいよって誰？" onClick={(e) => e.stopPropagation()}>
 <div className="flex items-start justify-between">
 <div>
 <div className="flex items-center gap-2">
@@ -2612,10 +2679,10 @@ return (
 <p className="text-[11px] font-bold tracking-[0.25em] text-neutral-500">REQUEST</p>
 </div>
 <h2 className="mt-1.5 text-xl font-extrabold tracking-tight">
-おすすめの店・人を教えて
+この人、いいよって誰？
 </h2>
 <p className="mt-1 text-sm text-neutral-500">
-あなたの街で「この人、いいよ」って誰？一言で教えて。自薦も歓迎。ここから会話が始まります。
+店でも、人でも。自薦も歓迎。
 </p>
 </div>
 <button autoFocus onClick={onClose} className="boku-close-btn" aria-label="閉じる">
@@ -2625,7 +2692,7 @@ return (
 
 <div className="mt-4 space-y-3">
 <label className="block">
-<span className="mb-1 block text-xs font-bold text-neutral-500">店・人の名前</span>
+<span className="mb-1 block text-xs font-bold text-neutral-500">人・店の名前</span>
 <input
 className={input}
 value={name}
@@ -2646,18 +2713,21 @@ onChange={(e) => setPrefecture(e.target.value)}
 </select>
 </label>
 <label className="block">
-<span className="mb-1 block text-xs font-bold text-neutral-500">おすすめの理由</span>
+<span className="mb-1 block text-xs font-bold text-neutral-500">推し理由</span>
 <div className="mb-2 flex flex-wrap gap-1.5">
-{['店主が素敵', '味が忘れられない', '街の空気がいい', '自薦です'].map((chipText) => (
-<button key={chipText} type="button" onClick={() => { onTap?.(); setReason((r) => (r.includes(chipText) ? r : r ? `${r}。${chipText}` : chipText)); }} className="min-h-[36px] rounded-full border border-neutral-300 bg-white px-3 text-xs font-extrabold text-neutral-600">{chipText}</button>
-))}
+{['人柄がいい', '仕事が丁寧', '会いに行きたくなる', '街に欠かせない', '自薦です'].map((chipText) => {
+const active = reason.split('。').includes(chipText);
+return (
+<button key={chipText} type="button" aria-pressed={active} onClick={() => { onTap?.(); setReason((r) => { const parts = r.split('。').map((x) => x.trim()).filter(Boolean); return (parts.includes(chipText) ? parts.filter((x) => x !== chipText) : [...parts, chipText]).join('。'); }); }} className={`min-h-[36px] rounded-full px-3 text-xs font-extrabold ${active ? 'bg-[#0a0a0a] text-white' : 'border border-neutral-300 bg-white text-neutral-600'}`}>{chipText}</button>
+);
+})}
 </div>
 <textarea
 className={input}
 rows={3}
 value={reason}
 onChange={(e) => setReason(e.target.value)}
-placeholder="どこが好きか、どんな人か、一言で"
+placeholder="どんな人か、一言で"
 />
 </label>
 <label className="block">
