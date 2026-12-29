@@ -7,6 +7,16 @@ import { BOKU_LOGO } from './boku-logo-data.js';
 
 const BOKU_INSTAGRAM_URL = 'https://www.instagram.com/boku_magazine/';
 const BOKU_THREADS_URL = 'https://www.threads.net/@boku_magazine';
+const BOKU_NOTE_URL = 'https://note.com/boku_official';
+// Threads直近投稿（2026-12-29取得・要約タイトル。原文はリンク先で）
+const THREADS_RECENT = [
+  { date: '2026-11-14', title: '取材先募集への補足 — 店名・アカウントを添えて', likes: 3, url: 'https://www.threads.com/@boku_magazine/post/Dfvurzkkozq' },
+  { date: '2026-11-14', title: '次の取材先、探してます — 九州でつくる人・営む人', likes: 111, url: 'https://www.threads.com/@boku_magazine/post/Dfvui4vEp2M' },
+  { date: '2026-11-02', title: 'chabbit — 世界の生活雑貨と服飾雑貨', likes: 6, url: 'https://www.threads.com/@boku_magazine/post/DfRIy4aEkWk' },
+  { date: '2026-10-24', title: 'POT OBAMA BEACH — 霧島のコーヒースタンド', likes: 24, url: 'https://www.threads.com/@boku_magazine/post/De4OZE0ks3m' },
+  { date: '2026-10-09', title: 'Blumo — ヴィンテージ雑貨と花器', likes: 13, url: 'https://www.threads.com/@boku_magazine/post/DeS6x6TEia4' },
+];
+const THREADS_UPDATED = '2026-12-29';
 const KYUSHU_CENTER = [130.68, 32.59]; // [lng, lat] 11軒の中心付近
 
 // カテゴリ別のお店アイコン（絵文字ではなくSVG線画）。24x24 / stroke。
@@ -1696,58 +1706,60 @@ return (
 <div
 onClick={start}
 aria-label={`BOKU MAP。${today.full}。今日のおすすめは${pick.name}`}
-className="boku-splash fixed inset-0 z-[3000] flex cursor-pointer flex-col items-center justify-center overflow-y-auto bg-[#0a0a0a] px-6 py-8 text-white"
+className="boku-splash boku-cover fixed inset-0 z-[3000] flex cursor-pointer flex-col items-stretch justify-start overflow-y-auto px-5 py-8"
 >
-<img src={BOKU_LOGO} alt="BOKU" className="boku-splash-logo h-14 w-14 shrink-0 rounded-3xl bg-white object-cover" />
-<span className="mt-3 text-[28px] font-extrabold tracking-tight">
+<div className="boku-cover-meta"><span>KYUSHU — PEOPLE &amp; SHOPS</span><span>BETA ISSUE</span></div>
+<img src={BOKU_LOGO} alt="BOKU" className="boku-splash-logo mt-5 h-14 w-14 shrink-0 bg-white object-cover" />
+<span className="boku-cover-title mt-2 text-[44px] leading-none font-extrabold tracking-tight">
 {'BOKU MAP'.split('').map((ch, i) => (
 <span key={i} className="boku-letter boku-splash-letter" style={{ animationDelay: `${i * 55}ms` }}>{ch === ' ' ? '\u00A0' : ch}</span>
 ))}
 </span>
-{visitStreak >= 2 && <span className="mt-3 rounded-full border border-white/20 px-3 py-1 text-[11px] font-extrabold text-neutral-200">おかえり・{visitStreak}日目</span>}
-<span className="mt-3 max-w-[20rem] text-center text-[12px] leading-relaxed font-bold text-neutral-400">
-<span className="text-neutral-200">{today.label}</span>｜{today.body}
+{visitStreak >= 2 && <span className="boku-cover-streak mt-3">おかえり・{visitStreak}日目</span>}
+<span className="boku-cover-today mt-3 text-[12px] leading-relaxed font-bold">
+<span>{today.label}</span>｜{today.body}
 
 </span>
-<div className="boku-today-card mt-5 w-full max-w-[21.5rem] rounded-[28px] border border-white/15 bg-white/[0.07] p-[18px] text-left" onClick={(e) => e.stopPropagation()}>
-<div className="flex items-center justify-between gap-3"><p className="text-[10px] font-extrabold tracking-[0.22em] text-neutral-400">今日のおすすめ</p><span className="rounded-full border border-white/20 px-2.5 py-1 text-[10px] font-extrabold text-neutral-300">{SLOT_LABEL[timeSlot(now.getHours())]}</span></div>
+<div className="boku-today-card mt-5 w-full p-[18px] text-left" onClick={(e) => e.stopPropagation()}>
+<div className="flex items-center justify-between gap-3"><p className="boku-caption">TODAY'S PICK — 今日のおすすめ</p><span className="boku-slot-tag">{SLOT_LABEL[timeSlot(now.getHours())]}</span></div>
 <div className="mt-3 flex items-center gap-3.5">
 <span aria-hidden="true" className="boku-photo-frame boku-owner-frame boku-today-owner shrink-0" style={catVars(pick.category)}>
 <OwnerAvatar place={pick} photo={ownerPhotos[pick.id]} />
 <span className="boku-owner-cat" dangerouslySetInnerHTML={{ __html: CATEGORY_ICONS[pick.category] || FALLBACK_ICON }} />
 </span>
 <span className="min-w-0 flex-1">
-<span className="block text-[17px] leading-snug font-extrabold tracking-tight text-neutral-50">「{pick.quote}」</span>
-<span className="mt-2 block truncate text-[13px] font-extrabold text-neutral-200">{pick.name}</span>
-<span className="block truncate text-[11px] font-bold text-neutral-400">{pick.prefecture}・{pick.city}｜{pick.person}</span>
+<span className="block text-[19px] leading-snug font-extrabold tracking-tight">「{pick.quote}」</span>
+<span className="mt-2 block truncate text-[13px] font-extrabold">{pick.name}</span>
+<span className="boku-caption mt-0.5 block truncate">{pick.prefecture}・{pick.city}｜{pick.person}</span>
 </span>
 </div>
 <div className="mt-3.5 flex gap-2">
 <button
 onClick={(e) => toggleSave(pick.id, e)}
 aria-pressed={pickSaved}
-className={`boku-action-btn inline-flex min-h-[46px] flex-1 items-center justify-center gap-1.5 rounded-full text-sm font-extrabold ${actionPulse?.id === pick.id && actionPulse.type === 'saved' ? 'is-action-pulse ' : ''}${pickSaved ? 'bg-white text-[#0a0a0a]' : 'border border-white/40 text-white'}`}
+className={`boku-action-btn inline-flex min-h-[46px] flex-1 items-center justify-center gap-1.5 rounded-full text-sm font-extrabold ${actionPulse?.id === pick.id && actionPulse.type === 'saved' ? 'is-action-pulse ' : ''}${pickSaved ? 'boku-btn-ink' : 'boku-btn-line'}`}
 >
 <Bookmark size={15} className={pickSaved ? 'fill-current' : ''} /> {pickSaved ? `保存済み・${saved.length}軒` : '保存しておく'}
 </button>
 <button
 onClick={(e) => { e.stopPropagation(); setStarted(true); play('drop'); buzz(10); setTimeout(() => focusPlace(pick, true), 60); }}
-className="inline-flex min-h-[46px] flex-[1.25] items-center justify-center rounded-full bg-white text-sm font-extrabold text-[#0a0a0a]"
+className="boku-btn-ink inline-flex min-h-[46px] flex-[1.25] items-center justify-center text-sm font-extrabold"
 >
 この店を見る →
 </button>
 </div>
 </div>
-<div className="mt-4 flex w-full max-w-[21.5rem] shrink-0 items-center justify-between gap-3">
+<div className="mt-4 flex w-full shrink-0 items-center justify-between gap-3">
 {(saved.length > 0 || visited.length > 0) && (
-<button onClick={(e) => { e.stopPropagation(); setStarted(true); setSavedOnly(saved.length > 0); setSavedMapOnly(saved.length > 0); play('pop'); buzz(10); }} className="rounded-full border border-white/30 px-4 py-2.5 text-[12px] font-extrabold text-white">わたしの九州 {saved.length}軒・{visitedPrefsCount >= 7 ? '九州一周' : `あと${7 - visitedPrefsCount}県`} →</button>
+<button onClick={(e) => { e.stopPropagation(); setStarted(true); setSavedOnly(saved.length > 0); setSavedMapOnly(saved.length > 0); play('pop'); buzz(10); }} className="boku-btn-line px-4 py-2.5 text-[12px] font-extrabold">わたしの九州 {saved.length}軒・{visitedPrefsCount >= 7 ? '九州一周' : `あと${7 - visitedPrefsCount}県`} →</button>
 )}
-<button onClick={(e) => { e.stopPropagation(); start(e); }} className="boku-splash-cta rounded-full px-4 py-2.5 text-[13px] font-extrabold text-neutral-300 underline decoration-neutral-600 underline-offset-4">地図だけ見る</button>
+<button onClick={(e) => { e.stopPropagation(); start(e); }} className="boku-splash-cta px-2 py-2.5 text-[13px] font-extrabold underline underline-offset-4">地図だけ見る</button>
 </div>
+<div className="boku-cover-foot"><span>FUKUOKA / SAGA / NAGASAKI / KUMAMOTO</span><span>OITA / MIYAZAKI / KAGOSHIMA</span></div>
 </div>
 );
 })()}
-<header className="flex items-center gap-2 bg-[#0a0a0a] px-3 py-1 text-white sm:px-5 sm:py-2.5">
+<header className="boku-masthead flex items-center gap-2 px-3 py-1 sm:px-5 sm:py-2.5">
 <button
 onClick={(e) => {
 play('pop'); buzz([10, 40, 10]);
@@ -1759,12 +1771,12 @@ e.currentTarget.classList.add('boku-wave');
 className="flex shrink-0 items-center gap-2 whitespace-nowrap text-base font-extrabold tracking-tight sm:text-lg"
 aria-label="BOKU MAP"
 >
-<img src={BOKU_LOGO} alt="BOKU" className="h-8 w-8 shrink-0 rounded-lg bg-white object-cover sm:h-9 sm:w-9" />
+<img src={BOKU_LOGO} alt="BOKU" className="h-8 w-8 shrink-0 bg-white object-cover sm:h-9 sm:w-9" />
 <span className="whitespace-nowrap">{'BOKU MAP'.split('').map((ch, i) => (
 <span key={i} className="boku-letter" style={{ animationDelay: `${i * 55}ms` }}>{ch === ' ' ? '\u00A0' : ch}</span>
 ))}</span>
 </button>
-<span className="shrink-0 whitespace-nowrap rounded-full border border-white/50 px-2 py-0.5 text-[9px] font-extrabold tracking-[0.15em] sm:px-2.5 sm:py-1 sm:text-[10px]">BETA</span>
+<span className="boku-beta-tag shrink-0 whitespace-nowrap px-1.5 py-0.5 text-[9px] font-extrabold tracking-[0.15em]">BETA</span>
 <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
 <button
 onClick={toggleNight}
@@ -1984,8 +1996,8 @@ aria-label="詳細を閉じる"
 >
 <X size={18} strokeWidth={2.75} />
 </button>
-<span className="inline-block max-w-[calc(100%-7rem)] truncate rounded-full bg-neutral-100 px-2.5 py-0.5 text-[11px] font-bold text-neutral-600">
-{selected.prefecture}・{selected.city}
+<span className="boku-caption inline-block max-w-[calc(100%-7rem)] truncate">
+No.{String(PLACES.findIndex((pl) => pl.id === selected.id) + 1).padStart(2, '0')} — {selected.prefecture}・{selected.city} / {selected.category}
 </span>
 <div className="mt-2 flex items-center gap-3" style={catVars(selected.category)}>
 <button type="button" onClick={() => { play('pop'); buzz(10); setOwnerSpotId(selected.id); }} aria-label={`${selected.person}の声を大きく見る`} className="boku-owner-voice-btn shrink-0">
@@ -2095,7 +2107,7 @@ onPointerUp={(e) => {
 onPointerCancel={() => { listDragRef.current = null; }}
 >
 <span aria-hidden="true" className="boku-list-grab" />
-<h2 className="shrink-0 text-sm font-extrabold tracking-tight whitespace-nowrap">お店リスト</h2>
+<h2 className="shrink-0 whitespace-nowrap"><span className="boku-caption mr-1.5">INDEX</span><span className="text-[15px] font-extrabold tracking-tight">お店リスト</span></h2>
 <span className="shrink-0 text-xs font-bold whitespace-nowrap text-neutral-400">{places.length}件{nearSort ? '・近い順' : ''}</span>
 <button
 onClick={() => { play('pop'); buzz(10); setMapExpanded((v) => !v); }}
@@ -2135,7 +2147,7 @@ return (
 ))}
 </span>
 <span className="min-w-0 flex-1">
-<span className="block truncate text-[13px] font-extrabold tracking-tight">わたしの九州 {savedPlaces.length}軒</span>
+<span className="boku-caption block !text-neutral-400">MY KYUSHU</span><span className="block truncate text-[15px] font-extrabold tracking-tight">わたしの九州 {savedPlaces.length}軒</span>
 <span className="block truncate text-[11px] font-bold text-neutral-400">{savedPrefs}県・{savedPlaces.map((pl) => pl.person).filter(Boolean).slice(0, 3).join('、')}{savedPlaces.length > 3 ? ' ほか' : ''}に会いに行く</span>
 </span>
 <button onClick={shareSavedImage} className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-3 py-2 text-[11px] font-extrabold whitespace-nowrap text-[#0a0a0a]"><ImageDown size={13} /> 画像でシェア</button>
@@ -2146,9 +2158,10 @@ return (
 ))}
 <span className="shrink-0 pl-1 text-[10px] font-extrabold text-neutral-300">{visitedPrefs.size >= 7 ? '九州一周' : `あと${7 - visitedPrefs.size}県`}</span>
 </div>
-<div className="mt-2.5 flex gap-2">
+<div className="mt-2.5 flex flex-wrap gap-2">
 <a href={BOKU_INSTAGRAM_URL} target="_blank" rel="noreferrer" aria-label="Instagramで見る（@boku_magazine）" className="inline-flex items-center gap-1 rounded-full border border-white/40 px-3 py-1.5 text-[11px] font-bold whitespace-nowrap"><Instagram size={13} /> Instagramで見る</a>
 <a href={BOKU_THREADS_URL} target="_blank" rel="noreferrer" aria-label="Threadsで話す（@boku_magazine）" className="inline-flex items-center gap-1 rounded-full border border-white/40 px-3 py-1.5 text-[11px] font-bold whitespace-nowrap"><AtSign size={13} /> Threadsで話す</a>
+<a href={BOKU_NOTE_URL} target="_blank" rel="noreferrer" aria-label="noteで読む（BOKU）" className="inline-flex items-center gap-1 rounded-full border border-white/40 px-3 py-1.5 text-[11px] font-bold whitespace-nowrap">noteで読む</a>
 </div>
 </div>
 );
@@ -2260,6 +2273,7 @@ active
 </span>
 )}
 <span aria-hidden="true" className="boku-photo-frame boku-owner-frame" style={catVars(place.category)}>
+<span className="boku-card-no">{String(idx + 1).padStart(2, '0')}</span>
 <OwnerAvatar place={place} photo={ownerPhotos[place.id]} />
 <span className="boku-owner-cat" dangerouslySetInnerHTML={{ __html: CATEGORY_ICONS[place.category] || FALLBACK_ICON }} />
 </span>
@@ -2311,9 +2325,33 @@ active
 })}
 </ul>
 )}
-<p className="pt-4 pb-4 text-center text-[11px] leading-relaxed text-neutral-400">
+<div className="boku-social-foot">
+<div className="flex items-baseline justify-between gap-3">
+<p className="boku-caption">THREADS — @boku_magazine</p>
+<p className="boku-caption">{THREADS_UPDATED} 更新</p>
+</div>
+<h3 className="mt-1 text-[17px] font-extrabold tracking-tight">直近の投稿</h3>
+<ul className="boku-threads-list">
+{THREADS_RECENT.map((post) => (
+<li key={post.url}>
+<a href={post.url} target="_blank" rel="noreferrer" aria-label={`Threads投稿 ${post.title}（${post.date}）を開く`}>
+<span className="boku-threads-date">{post.date.slice(5).replace('-', '/')}</span>
+<span className="min-w-0 flex-1 truncate">{post.title}</span>
+<span className="boku-threads-likes">♥ {post.likes}</span>
+<span aria-hidden="true">→</span>
+</a>
+</li>
+))}
+</ul>
+<div className="boku-social-links">
+<a href={BOKU_INSTAGRAM_URL} target="_blank" rel="noreferrer">Instagram</a>
+<a href={BOKU_THREADS_URL} target="_blank" rel="noreferrer">Threads</a>
+<a href={BOKU_NOTE_URL} target="_blank" rel="noreferrer">note</a>
+</div>
+<p className="pt-4 pb-4 text-center text-[10px] leading-relaxed tracking-[0.14em] text-neutral-400 uppercase">
 BETA版 — 掲載店・店主・住所はすべて架空です
 </p>
+</div>
 </section>
 
 {celebration && (

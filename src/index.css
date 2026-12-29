@@ -1065,3 +1065,215 @@ button:disabled { cursor: default; }
 .boku-place-card { border-radius: 22px; box-shadow: 0 2px 10px rgba(10,10,10,.05); }
 .boku-night .boku-place-card { box-shadow: none; }
 @media (prefers-reduced-motion: reduce) { .boku-collection button { transition: none; } }
+
+/* --- 2026-12-29 editorial / fashionable magazine unification ---
+   Atmosphere only (no copied logo, text or images): paper, ink, one warm
+   accent, hairline rules, issue numbers, English captions against Japanese
+   headlines, square photos and buttons. Heights and map behaviour unchanged. */
+:root {
+  --boku-paper: #f6f3ec;
+  --boku-ink: #111110;
+  --boku-accent: #c25e1e;
+  --boku-rule: rgba(17,17,16,.16);
+}
+body { background: var(--boku-paper); color: var(--boku-ink); }
+.season-winter, .season-spring, .season-summer, .season-autumn { background: var(--boku-paper); }
+.boku-caption {
+  font-size: 10px; font-weight: 800; letter-spacing: .18em;
+  text-transform: uppercase; color: #6f6a61;
+}
+.boku-btn-ink { background: var(--boku-ink); color: #fff; border: 1.5px solid var(--boku-ink); }
+.boku-btn-line { background: transparent; color: var(--boku-ink); border: 1.5px solid var(--boku-ink); }
+
+/* Cover (intro) */
+.boku-cover { background: var(--boku-paper); color: var(--boku-ink); }
+.boku-cover-meta {
+  display: flex; justify-content: space-between; gap: 12px;
+  border-top: 3px solid var(--boku-ink); border-bottom: 1px solid var(--boku-ink);
+  padding: 7px 0 6px;
+  font-size: 10px; font-weight: 800; letter-spacing: .18em; white-space: nowrap;
+}
+.boku-cover-title { letter-spacing: -.02em; }
+.boku-cover-streak {
+  align-self: flex-start; border: 1.5px solid var(--boku-ink);
+  padding: 3px 9px; font-size: 11px; font-weight: 800;
+}
+.boku-cover-today { border-left: 3px solid var(--boku-accent); padding-left: 10px; color: #555149; }
+.boku-cover-today > span:first-child { color: var(--boku-ink); }
+.boku-cover .boku-today-card {
+  background: #fff; color: var(--boku-ink);
+  border: 1.5px solid var(--boku-ink); border-radius: 2px;
+  box-shadow: 4px 4px 0 var(--boku-ink);
+}
+.boku-slot-tag {
+  border: 1.5px solid var(--boku-ink); padding: 2px 8px;
+  font-size: 10px; font-weight: 800; white-space: nowrap;
+}
+.boku-cover .boku-today-owner { width: 96px; height: 96px; }
+.boku-splash-cta { color: var(--boku-ink); text-decoration-color: var(--boku-accent); text-decoration-thickness: 2px; }
+
+/* Masthead */
+.boku-masthead {
+  background: var(--boku-paper); color: var(--boku-ink);
+  border-bottom: 3px solid var(--boku-ink);
+}
+.boku-masthead > button:first-child { font-size: 19px; letter-spacing: -.02em; }
+.boku-beta-tag { border: 1.5px solid var(--boku-ink); }
+.boku-masthead button, .boku-masthead a { border-radius: 2px !important; }
+.boku-masthead .border-white\/40 { border-color: var(--boku-ink) !important; }
+.boku-masthead a.bg-white { background: var(--boku-ink) !important; color: #fff !important; }
+.boku-night .boku-masthead { background: #0a0a0a; color: #fafafa; border-bottom-color: #fafafa; }
+.boku-night .boku-beta-tag { border-color: #fafafa; }
+.boku-night .boku-masthead .border-white\/40 { border-color: rgba(255,255,255,.45) !important; }
+.boku-night .boku-masthead a.bg-white { background: #fafafa !important; color: #0a0a0a !important; }
+header :focus-visible { outline-color: var(--boku-ink); }
+.boku-night header :focus-visible { outline-color: #fff; }
+
+/* Controls: index-page rows, square chips */
+.boku-controls { background: var(--boku-paper); border-bottom: 1px solid var(--boku-rule); }
+.boku-night .boku-controls { background: #0a0a0a; border-bottom-color: rgba(255,255,255,.18); }
+.boku-controls button, .boku-controls .boku-search,
+.boku-list-head button, .boku-sheet-inner button, .boku-sheet-inner a,
+.boku-modal button, .boku-modal input, .boku-modal select, .boku-modal textarea,
+.boku-cover button, .boku-next-action, .boku-request-fab,
+.boku-collection button, .boku-collection a,
+.boku-course-banner button, .boku-close-btn {
+  border-radius: 2px !important;
+}
+.boku-chip, .boku-badge-strip, .boku-search {
+  border: 1px solid rgba(17,17,16,.55) !important; background: transparent !important; color: var(--boku-ink);
+}
+.boku-chip-active { background: var(--boku-ink) !important; color: #fff !important; border-color: var(--boku-ink) !important; }
+.boku-course-btn { border: 1.5px solid var(--boku-ink) !important; }
+.boku-shuffle { border: 1.5px solid var(--boku-ink); }
+.boku-progress-track { gap: 2px !important; }
+.boku-progress-track > span { border-radius: 0 !important; }
+.boku-night .boku-chip, .boku-night .boku-badge-strip, .boku-night .boku-search {
+  border-color: rgba(255,255,255,.55) !important; color: #fafafa;
+}
+.boku-night .boku-chip-active { background: #fafafa !important; color: #0a0a0a !important; border-color: #fafafa !important; }
+.boku-night .boku-course-btn, .boku-night .boku-shuffle { border-color: #fafafa !important; }
+
+/* Photos are magazine plates: square, hairline frame, number tag */
+.boku-photo-frame { border-radius: 2px !important; border: 1px solid var(--boku-rule); }
+.boku-owner-cat { border-radius: 2px; right: 0; bottom: 0; border: none; border-top: 1px solid var(--boku-rule); border-left: 1px solid var(--boku-rule); }
+.boku-card-no {
+  position: absolute; top: 0; left: 0; z-index: 2;
+  background: var(--boku-ink); color: #fff;
+  font-size: 9px; font-weight: 800; letter-spacing: .08em; line-height: 1;
+  padding: 3px 5px;
+}
+.boku-face-stack-item { border-radius: 2px !important; box-shadow: 0 0 0 2px #0a0a0a; }
+.boku-owner-frame-lg { border-radius: 2px !important; }
+
+/* List = index page: flat rows divided by rules, no floating cards */
+.boku-list {
+  background: var(--boku-paper); border-radius: 0 !important;
+  border-top: 3px solid var(--boku-ink); box-shadow: none !important;
+}
+.boku-list-head {
+  background: var(--boku-paper); box-shadow: 0 1px 0 var(--boku-ink);
+  padding-top: 8px; padding-bottom: 8px;
+}
+.boku-list ul { gap: 0 !important; }
+.boku-place-card {
+  border-radius: 0 !important; border: none !important;
+  border-bottom: 1px solid var(--boku-rule) !important;
+  background: transparent !important; box-shadow: none !important;
+  padding-left: 4px !important; padding-right: 4px !important;
+}
+.boku-place-card[aria-pressed="true"] {
+  background: var(--boku-ink) !important; color: #fff;
+  box-shadow: inset 4px 0 0 var(--boku-accent) !important;
+}
+.boku-card-focus { box-shadow: inset 4px 0 0 var(--boku-accent) !important; border-color: transparent !important; }
+.boku-place-card .boku-card-quote { font-size: 15px; letter-spacing: -.01em; }
+.boku-place-card .boku-card-name { font-size: 14px; }
+.boku-place-card .boku-card-meta { font-size: 10px; letter-spacing: .06em; }
+.boku-state-badge, .boku-night-badge { border-radius: 2px !important; }
+.boku-list > p:last-of-type { letter-spacing: .14em; font-size: 10px; text-transform: uppercase; }
+.boku-night .boku-list { background: #0d0d0c; border-top-color: #fafafa; }
+.boku-night .boku-list-head { background: #0d0d0c; box-shadow: 0 1px 0 rgba(255,255,255,.55); }
+.boku-night .boku-place-card { border-bottom-color: rgba(255,255,255,.16) !important; background: transparent !important; }
+.boku-night .boku-place-card[aria-pressed="true"] { background: #fafafa !important; color: #0a0a0a; box-shadow: inset 4px 0 0 var(--boku-accent) !important; }
+.boku-night .boku-card-focus { box-shadow: inset 4px 0 0 #ffd68c !important; }
+
+/* Collection / course: black spread with rules */
+.boku-collection, .boku-course-banner {
+  border-radius: 2px !important; box-shadow: none !important;
+}
+.boku-collection .boku-caption { color: #a8a29e; }
+.boku-collection button, .boku-course-banner button { border-radius: 2px !important; }
+.boku-course-story button { border-radius: 2px !important; }
+.boku-course-num, .boku-pin-num { border-radius: 2px; }
+
+/* Detail sheet + modals: page, not bubble */
+.boku-sheet-inner {
+  border-radius: 2px 2px 0 0 !important; background: var(--boku-paper);
+  border-top: 3px solid var(--boku-ink); box-shadow: 0 -10px 30px rgba(17,17,16,.22);
+}
+@media (min-width: 640px) { .boku-sheet-inner { border-radius: 2px !important; border: 1.5px solid var(--boku-ink); } }
+.boku-sheet-inner h2 { font-size: 17px; color: var(--boku-ink); }
+.boku-modal {
+  border-radius: 2px !important; background: var(--boku-paper);
+  border-top: 3px solid var(--boku-ink);
+}
+@media (min-width: 640px) { .boku-modal { border: 1.5px solid var(--boku-ink); } }
+.boku-modal h2 { font-size: 24px; letter-spacing: -.02em; }
+.boku-badge-card, .boku-pref-map, .boku-pref-tile, .boku-mood-card { border-radius: 2px !important; }
+.boku-night .boku-sheet-inner { background: #141413; border-top-color: #fafafa; }
+.boku-night .boku-sheet-inner h2 { color: #fafafa; }
+.boku-night .boku-modal { background: #141413; border-top-color: #fafafa; }
+.boku-owner-spot { background: #0a0a0a; border-top-color: #fafafa; }
+
+/* Dock: two ruled bars */
+.boku-next-action, .boku-request-fab { border: 1.5px solid var(--boku-ink) !important; box-shadow: 0 8px 22px rgba(17,17,16,.18) !important; }
+.boku-request-fab > span:first-child { border-radius: 2px !important; }
+.boku-night .boku-next-action, .boku-night .boku-request-fab { border-color: rgba(255,255,255,.6) !important; box-shadow: 0 8px 22px rgba(0,0,0,.5) !important; }
+
+/* Pins stay legible; labels become captions */
+.boku-pin-label, .boku-cluster-label { border-radius: 2px; letter-spacing: .04em; }
+.boku-shuffle-card { border-radius: 2px; border: 1.5px solid var(--boku-ink); box-shadow: 0 14px 34px rgba(17,17,16,.28); }
+.boku-celebration, .boku-pref-pulse { border-radius: 2px; }
+
+/* Restraint: particles and tints whisper; motion stays slow and small */
+.boku-season-layer { opacity: .28; }
+.boku-season-tint { opacity: .25; }
+.boku-cover .boku-splash-logo { animation-duration: .8s; }
+@media (prefers-reduced-motion: reduce) { .boku-season-layer { display: none; } }
+
+.boku-cover-foot {
+  margin-top: auto; padding-top: 22px;
+  display: flex; flex-direction: column; gap: 3px;
+  border-top: 1px solid var(--boku-ink);
+  font-size: 9.5px; font-weight: 800; letter-spacing: .16em; color: #6f6a61;
+}
+.boku-badge-strip > span:first-child { border-radius: 2px !important; background: var(--boku-ink) !important; }
+.boku-night .boku-badge-strip > span:first-child { background: #fafafa !important; color: #0a0a0a; }
+.boku-night .boku-next-action.is-dock-secondary { background: #1c1c1e; color: #fafafa; }
+.boku-next-action.is-dock-secondary { background: #fff; }
+.boku-modal a { border-radius: 2px !important; }
+.boku-modal .bg-neutral-100 { border-radius: 2px !important; }
+.boku-collection .boku-face-stack-item { width: 36px; height: 36px; margin-left: -13px; }
+.boku-collection .boku-face-stack-item:first-child { margin-left: 0; }
+/* Social footer: Threads index + note, same editorial rules */
+.boku-social-foot { margin-top: 28px; border-top: 3px solid var(--boku-ink); padding-top: 14px; }
+.boku-threads-list { margin-top: 8px; }
+.boku-threads-list a {
+  display: flex; align-items: center; gap: 10px;
+  padding: 11px 2px; border-bottom: 1px solid var(--boku-rule);
+  font-size: 13px; font-weight: 800; letter-spacing: -.01em;
+}
+.boku-threads-date { font-size: 10px; letter-spacing: .12em; color: #6f6a61; flex: none; }
+.boku-threads-likes { font-size: 10px; color: #6f6a61; flex: none; }
+.boku-social-links { display: flex; gap: 8px; margin-top: 16px; }
+.boku-social-links a {
+  flex: 1; text-align: center; padding: 11px 4px;
+  border: 1.5px solid var(--boku-ink); border-radius: 2px;
+  font-size: 12px; font-weight: 800; letter-spacing: .06em;
+}
+.boku-social-links a:last-child { background: var(--boku-ink); color: #fff; }
+.boku-night .boku-social-foot { border-top-color: #fafafa; }
+.boku-night .boku-threads-list a { border-bottom-color: rgba(255,255,255,.16); }
+.boku-night .boku-social-links a { border-color: rgba(255,255,255,.6); }
+.boku-night .boku-social-links a:last-child { background: #fafafa; color: #0a0a0a; }
