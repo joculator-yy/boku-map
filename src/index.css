@@ -983,3 +983,30 @@ button:disabled { cursor: default; }
   .boku-collection, .boku-course-story li, .boku-modal { animation: none; }
   .boku-map-air { transition: none; }
 }
+
+/* --- 2026-12-29 いけてる: 削る・店主主役・一体感 --- */
+.boku-today-owner { width: 88px; height: 88px; border-radius: 26px; }
+.boku-today-card { padding: 20px; }
+@media (max-width: 639px) {
+  .boku-place-card .boku-photo-frame { width: 62px; height: 62px; border-radius: 19px; }
+  .boku-place-card { min-height: 87px; padding: 10px 12px; }
+}
+.boku-owner-frame-sm { width: 58px; height: 58px; border-radius: 18px; }
+.boku-card-focus { border-color: #0a0a0a !important; box-shadow: inset 3px 0 0 #e8a94e, 0 6px 20px rgba(10,10,10,.13) !important; }
+.boku-night .boku-card-focus { border-color: #fafafa !important; box-shadow: inset 3px 0 0 #ffd68c, 0 6px 20px rgba(0,0,0,.45) !important; }
+.boku-pin-focus .boku-pin-dot, .boku-cluster.boku-pin-focus .boku-cluster-dot {
+  box-shadow: 0 0 0 3px rgba(10,10,10,.65), 0 0 0 8px rgba(255,190,90,.42), 0 0 24px 6px rgba(255,190,90,.35);
+}
+.boku-night .boku-pin-night-open .boku-pin-dot {
+  background: #fff3d6; color: #5c3d10;
+  box-shadow: 0 0 0 2px rgba(255,214,140,.55), 0 0 26px 8px rgba(255,180,80,.52);
+}
+.boku-night .boku-pin.active .boku-pin-dot {
+  background: #ffd68c; color: #3a2a12;
+  box-shadow: 0 0 0 3px rgba(255,255,255,.75), 0 0 30px 9px rgba(255,180,80,.58);
+}
+.boku-night .boku-cluster-night .boku-cluster-dot { box-shadow: 0 0 24px 6px rgba(255,180,80,.5); }
+.is-action-pulse { animation-duration: .72s; }
+@media (prefers-reduced-motion: reduce) { .boku-card-focus { box-shadow: none !important; } }
+
+.boku-place-card .boku-card-quote { border-left: 0; padding-left: 0; }

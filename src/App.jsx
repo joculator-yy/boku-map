@@ -1180,7 +1180,7 @@ export default function App() {
   useEffect(() => {
     if (!selectedId) return;
     document.querySelector(`[data-place-card="${selectedId}"]`)
-      ?.scrollIntoView({ block: 'nearest', behavior: reducedMotion ? 'auto' : 'smooth' });
+      ?.scrollIntoView({ block: 'center', behavior: reducedMotion ? 'auto' : 'smooth' });
   }, [selectedId, reducedMotion]);
 
   useEffect(() => {
@@ -1195,7 +1195,7 @@ export default function App() {
     if (adding) pulseAction(id, 'saved');
     play(adding ? 'save' : 'unsave');
     buzz(adding ? [9, 38, 11] : 8);
-    if (adding) confetti(e?.clientX, e?.clientY, 14);
+    if (adding) { confetti(e?.clientX, e?.clientY, 14); celebrate(`わたしの九州 ${saved.length + 1}軒`); }
     setSaved((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   };
 
@@ -1610,37 +1610,36 @@ onClick={start}
 aria-label={`BOKU MAP。${today.full}。今日のおすすめは${pick.name}`}
 className="boku-splash fixed inset-0 z-[3000] flex cursor-pointer flex-col items-center justify-center overflow-y-auto bg-[#0a0a0a] px-6 py-8 text-white"
 >
-<img src={BOKU_LOGO} alt="BOKU" className="boku-splash-logo h-20 w-20 shrink-0 rounded-3xl bg-white object-cover" />
-<span className="mt-4 text-[34px] font-extrabold tracking-tight">
+<img src={BOKU_LOGO} alt="BOKU" className="boku-splash-logo h-14 w-14 shrink-0 rounded-3xl bg-white object-cover" />
+<span className="mt-3 text-[28px] font-extrabold tracking-tight">
 {'BOKU MAP'.split('').map((ch, i) => (
 <span key={i} className="boku-letter boku-splash-letter" style={{ animationDelay: `${i * 55}ms` }}>{ch === ' ' ? '\u00A0' : ch}</span>
 ))}
 </span>
-<span className="mt-4 max-w-[20rem] text-center text-[13px] leading-relaxed font-bold text-neutral-400">
+<span className="mt-3 max-w-[20rem] text-center text-[12px] leading-relaxed font-bold text-neutral-400">
 <span className="text-neutral-200">{today.label}</span>｜{today.body}
 
 </span>
-<div className="boku-today-card mt-6 w-full max-w-[21.5rem] rounded-[28px] border border-white/15 bg-white/[0.07] p-[18px] text-left" onClick={(e) => e.stopPropagation()}>
+<div className="boku-today-card mt-5 w-full max-w-[21.5rem] rounded-[28px] border border-white/15 bg-white/[0.07] p-[18px] text-left" onClick={(e) => e.stopPropagation()}>
 <div className="flex items-center justify-between gap-3"><p className="text-[10px] font-extrabold tracking-[0.22em] text-neutral-400">今日のおすすめ</p><span className="rounded-full border border-white/20 px-2.5 py-1 text-[10px] font-extrabold text-neutral-300">{SLOT_LABEL[timeSlot(now.getHours())]}</span></div>
-<p className="mt-2 text-[12px] leading-relaxed font-bold text-neutral-400">{todayPickReason(pick, now, weather)}</p>
-<div className="mt-2.5 flex items-center gap-3">
+<div className="mt-3 flex items-center gap-3.5">
 <span aria-hidden="true" className="boku-photo-frame boku-owner-frame boku-today-owner shrink-0" style={catVars(pick.category)}>
 <OwnerAvatar place={pick} photo={ownerPhotos[pick.id]} />
 <span className="boku-owner-cat" dangerouslySetInnerHTML={{ __html: CATEGORY_ICONS[pick.category] || FALLBACK_ICON }} />
 </span>
 <span className="min-w-0 flex-1">
-<span className="block truncate text-[19px] font-extrabold tracking-tight">{pick.name}</span>
+<span className="block text-[17px] leading-snug font-extrabold tracking-tight text-neutral-50">「{pick.quote}」</span>
+<span className="mt-2 block truncate text-[13px] font-extrabold text-neutral-200">{pick.name}</span>
 <span className="block truncate text-[11px] font-bold text-neutral-400">{pick.prefecture}・{pick.city}｜{pick.person}</span>
-<span className="mt-1.5 block text-[14px] leading-snug font-extrabold text-neutral-100">「{pick.quote}」</span>
 </span>
 </div>
 <div className="mt-3.5 flex gap-2">
 <button
-onClick={(e) => { toggleSave(pick.id, e); if (!pickSaved) celebrate('今日のおすすめを保存した'); }}
+onClick={(e) => toggleSave(pick.id, e)}
 aria-pressed={pickSaved}
 className={`boku-action-btn inline-flex min-h-[46px] flex-1 items-center justify-center gap-1.5 rounded-full text-sm font-extrabold ${actionPulse?.id === pick.id && actionPulse.type === 'saved' ? 'is-action-pulse ' : ''}${pickSaved ? 'bg-white text-[#0a0a0a]' : 'border border-white/40 text-white'}`}
 >
-<Bookmark size={15} className={pickSaved ? 'fill-current' : ''} /> {pickSaved ? '保存済み' : '保存しておく'}
+<Bookmark size={15} className={pickSaved ? 'fill-current' : ''} /> {pickSaved ? `保存済み・${saved.length}軒` : '保存しておく'}
 </button>
 <button
 onClick={(e) => { e.stopPropagation(); setStarted(true); play('drop'); buzz(10); setTimeout(() => focusPlace(pick, true), 60); }}
@@ -1650,7 +1649,7 @@ className="inline-flex min-h-[46px] flex-[1.25] items-center justify-center roun
 </button>
 </div>
 </div>
-<button onClick={(e) => { e.stopPropagation(); start(e); }} className="boku-splash-cta mt-6 shrink-0 rounded-full bg-white px-6 py-3 text-sm font-extrabold text-[#0a0a0a]">タップしてはじめる</button>
+<button onClick={(e) => { e.stopPropagation(); start(e); }} className="boku-splash-cta mt-5 shrink-0 rounded-full px-5 py-2.5 text-[13px] font-extrabold text-neutral-300 underline decoration-neutral-600 underline-offset-4">地図だけ見る</button>
 </div>
 );
 })()}
@@ -1881,9 +1880,7 @@ else setSheetExpanded((v) => !v);
 className="flex w-full touch-none flex-col items-center gap-1 py-1.5"
 >
 <span className="h-1.5 w-11 rounded-full bg-neutral-300" />
-<span className="inline-flex items-center gap-0.5 text-[11px] font-extrabold text-neutral-400">
-{sheetExpanded ? <>たたむ <ChevronDown size={13} /></> : <>引っ張って詳しく <ChevronUp size={13} /></>}
-</span>
+
 </button>
 <div className="relative">
 <button
@@ -1894,10 +1891,9 @@ aria-label="詳細を閉じる"
 <X size={18} strokeWidth={2.75} />
 </button>
 <span className="inline-block max-w-[calc(100%-7rem)] truncate rounded-full bg-neutral-100 px-2.5 py-0.5 text-[11px] font-bold text-neutral-600">
-{selected.prefecture}・{selected.city} / {selected.category}
+{selected.prefecture}・{selected.city}
 </span>
-<h2 className="mt-1.5 pr-10 text-xl leading-tight font-extrabold tracking-tight">{selected.name}</h2>
-<div className="mt-1 flex items-center gap-2.5" style={catVars(selected.category)}>
+<div className="mt-2 flex items-center gap-3" style={catVars(selected.category)}>
 <button type="button" onClick={() => { play('pop'); buzz(10); setOwnerSpotId(selected.id); }} aria-label={`${selected.person}の声を大きく見る`} className="boku-owner-voice-btn shrink-0">
 <span aria-hidden="true" className="boku-photo-frame boku-owner-frame boku-owner-frame-sm">
 <OwnerAvatar place={selected} photo={ownerPhotos[selected.id]} />
@@ -1906,11 +1902,12 @@ aria-label="詳細を閉じる"
 </button>
 <div className="min-w-0">
 {selected.person && (
-<p className="text-sm font-extrabold text-neutral-600">{selected.person}<span className="ml-2 text-[10px] font-bold text-neutral-400">写真タップで声を大きく</span></p>
+<p className="text-[11px] font-extrabold tracking-wide text-neutral-500">{selected.person}</p>
 )}
-{selected.quote && (<p className={`mt-0.5 border-l-2 border-[#0a0a0a] pl-2.5 text-sm leading-snug font-bold ${sheetExpanded ? '' : 'line-clamp-2'}`}>「{selected.quote}」</p>)}
+{selected.quote && (<p className={`mt-0.5 text-[16px] leading-snug font-extrabold tracking-tight ${sheetExpanded ? '' : 'line-clamp-2'}`}>「{selected.quote}」</p>)}
 </div>
 </div>
+<h2 className="mt-2 pr-10 text-[15px] leading-tight font-extrabold tracking-tight text-neutral-700">{selected.name}</h2>
 {sheetExpanded && (
 <>
 <p className="mt-2.5 text-sm leading-relaxed text-neutral-600">{selected.note}</p>
@@ -1931,7 +1928,7 @@ aria-label="詳細を閉じる"
 onClick={(e) => toggleSave(selected.id, e)}
 className={`boku-action-btn inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold whitespace-nowrap ${actionPulse?.id === selected.id && actionPulse.type === 'saved' ? 'is-action-pulse ' : ''}${saved.includes(selected.id) ? 'boku-chip-active bg-[#0a0a0a] text-white' : 'border border-neutral-300'}`}
 >
-<Bookmark size={14} /> {saved.includes(selected.id) ? '保存済み' : '保存'}
+<Bookmark size={14} /> {saved.includes(selected.id) ? `保存済み・${saved.length}軒` : '保存'}
 </button>
 <a
 href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${selected.name} ${selected.city}`)}`}
@@ -2140,10 +2137,12 @@ active
 <span className="boku-owner-cat" dangerouslySetInnerHTML={{ __html: CATEGORY_ICONS[place.category] || FALLBACK_ICON }} />
 </span>
 <span className="min-w-0 flex-1">
-<span className="flex min-w-0 items-center gap-2">
-<span className="boku-card-name min-w-0 truncate text-base leading-snug font-extrabold tracking-tight">
-{place.name}
+<span className="flex min-w-0 items-start gap-2">
+{place.quote && (
+<span className={`boku-card-quote min-w-0 flex-1 truncate text-[15px] leading-snug font-extrabold tracking-tight ${active ? 'text-neutral-50' : 'text-[#0a0a0a]'}`}>
+「{place.quote}」
 </span>
+)}
 {visited.includes(place.id) ? (
 <span className={`boku-state-badge shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap ${actionPulse?.id === place.id && actionPulse.type === 'visited' ? 'is-action-pulse ' : ''}${active ? 'border-white/60 text-white' : 'border-neutral-800 bg-neutral-800 text-white'}`}>
 行った ✓
@@ -2158,15 +2157,12 @@ active
 </span>
 ) : null}
 </span>
-<span className={`boku-card-meta mt-0.5 block truncate text-[10.5px] font-bold tracking-wide ${active ? 'text-neutral-300' : 'text-neutral-500'}`}>
-{place.prefecture}・{place.city}
-{place.person? `｜${place.person}`: ''}
+<span className="mt-1 flex min-w-0 items-baseline gap-2">
+<span className="boku-card-name shrink-0 truncate text-[13.5px] leading-snug font-extrabold tracking-tight">{place.name}</span>
+<span className={`boku-card-meta min-w-0 truncate text-[10px] font-bold tracking-wide ${active ? 'text-neutral-300' : 'text-neutral-500'}`}>
+{place.prefecture}・{place.city}{place.person ? `｜${place.person}` : ''}
 </span>
-{place.quote && (
-<span className={`boku-card-quote mt-1 block truncate border-l-2 pl-2 text-[13px] leading-snug font-extrabold ${active ? 'border-white/40 text-neutral-100' : 'text-neutral-700'}`} style={active ? undefined : { borderColor: '#d6d3d1' }}>
-「{place.quote}」
 </span>
-)}
 </span>
 <span className="flex shrink-0 flex-col items-end gap-1.5">
 {place.dist!= null && (
@@ -2189,7 +2185,7 @@ active
 </ul>
 )}
 <p className="pt-4 pb-4 text-center text-[11px] leading-relaxed text-neutral-400">
-気になる店をタップして巡ろう。保存・行った・称号も。カード長押しで店主。<br />BETA版 — 掲載店・店主・住所はすべて架空です
+BETA版 — 掲載店・店主・住所はすべて架空です
 </p>
 </section>
 
@@ -2247,7 +2243,6 @@ className={`boku-request-fab ${dockNextPrimary ? 'is-dock-secondary' : 'is-dock-
 </span>
 <span className="min-w-0 flex-1 leading-tight">
 <span className="block text-sm font-extrabold tracking-tight whitespace-nowrap">お店をリクエスト</span>
-<span className="block truncate text-[11px] font-bold text-neutral-300">あなたの街のお店・人、教えて</span>
 </span>
 <span aria-hidden="true" className="shrink-0 text-lg font-extrabold">→</span>
 </button>
