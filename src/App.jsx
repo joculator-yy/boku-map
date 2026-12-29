@@ -762,6 +762,18 @@ export default function App() {
   const [soundOn, setSoundOn] = useState(() => storageGet('boku-map-sound') !== 'off');
   const [shuffling, setShuffling] = useState(false);
   const [started, setStarted] = useState(false);
+  const [visitStreak] = useState(() => {
+    const day = (d) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+    const today = day(new Date());
+    try {
+      const prev = JSON.parse(storageGet('boku-map-visit') || 'null');
+      const yesterday = day(new Date(Date.now() - 86400000));
+      const streak = prev?.day === today ? Math.max(1, prev.streak || 1)
+        : prev?.day === yesterday ? (prev.streak || 1) + 1 : 1;
+      storageSet('boku-map-visit', JSON.stringify({ day: today, streak }));
+      return streak;
+    } catch { return 1; }
+  });
   const [listCompact, setListCompact] = useState(false);
   const [mapExpanded, setMapExpanded] = useState(false); // リストを畳んで地図を大きく
   const listDragRef = useRef(null);
@@ -1678,6 +1690,7 @@ animationDelay: `${pt.delay}s`,
 const today = todayKyushuLine(now, weather);
 const pick = todayPickPlace(now, weather);
 const pickSaved = saved.includes(pick.id);
+const visitedPrefsCount = new Set(PLACES.filter((pl) => visited.includes(pl.id)).map((pl) => pl.prefecture)).size;
 const start = (e) => { setStarted(true); play('drop'); buzz([12, 40, 12]); confetti(e.clientX || window.innerWidth / 2, e.clientY || window.innerHeight / 2, 24); };
 return (
 <div
@@ -1691,6 +1704,7 @@ className="boku-splash fixed inset-0 z-[3000] flex cursor-pointer flex-col items
 <span key={i} className="boku-letter boku-splash-letter" style={{ animationDelay: `${i * 55}ms` }}>{ch === ' ' ? '\u00A0' : ch}</span>
 ))}
 </span>
+{visitStreak >= 2 && <span className="mt-3 rounded-full border border-white/20 px-3 py-1 text-[11px] font-extrabold text-neutral-200">おかえり・{visitStreak}日目</span>}
 <span className="mt-3 max-w-[20rem] text-center text-[12px] leading-relaxed font-bold text-neutral-400">
 <span className="text-neutral-200">{today.label}</span>｜{today.body}
 
@@ -1724,7 +1738,12 @@ className="inline-flex min-h-[46px] flex-[1.25] items-center justify-center roun
 </button>
 </div>
 </div>
-<button onClick={(e) => { e.stopPropagation(); start(e); }} className="boku-splash-cta mt-5 shrink-0 rounded-full px-5 py-2.5 text-[13px] font-extrabold text-neutral-300 underline decoration-neutral-600 underline-offset-4">地図だけ見る</button>
+<div className="mt-4 flex w-full max-w-[21.5rem] shrink-0 items-center justify-between gap-3">
+{(saved.length > 0 || visited.length > 0) && (
+<button onClick={(e) => { e.stopPropagation(); setStarted(true); setSavedOnly(saved.length > 0); setSavedMapOnly(saved.length > 0); play('pop'); buzz(10); }} className="rounded-full border border-white/30 px-4 py-2.5 text-[12px] font-extrabold text-white">わたしの九州 {saved.length}軒・{visitedPrefsCount >= 7 ? '九州一周' : `あと${7 - visitedPrefsCount}県`} →</button>
+)}
+<button onClick={(e) => { e.stopPropagation(); start(e); }} className="boku-splash-cta rounded-full px-4 py-2.5 text-[13px] font-extrabold text-neutral-300 underline decoration-neutral-600 underline-offset-4">地図だけ見る</button>
+</div>
 </div>
 );
 })()}
@@ -2123,7 +2142,7 @@ return (
 </div>
 <div className="mt-2.5 flex items-center gap-1" aria-label={`行った県 ${visitedPrefs.size}/7${visitedPrefs.size >= 7 ? '、九州一周' : `、あと${7 - visitedPrefs.size}県`}`}>
 {PREFECTURES.filter((pf) => pf !== 'すべて').map((pf) => (
-<span key={pf} className={`min-w-0 flex-1 rounded-full px-0.5 py-1 text-center text-[9px] font-extrabold tracking-tight whitespace-nowrap ${visitedPrefs.has(pf) ? 'bg-white text-[#0a0a0a]' : 'bg-white/15 text-neutral-500'}`}>{pf}</span>
+<button key={pf} onClick={() => { if (visitedPrefs.has(pf)) return; play('pop'); buzz(8); setSavedOnly(false); setSavedMapOnly(false); setPrefecture(pf); }} aria-label={visitedPrefs.has(pf) ? `${pf}は行った` : `次は${pf}の店を見る`} className={`min-w-0 flex-1 rounded-full px-0.5 py-1.5 text-center text-[9px] font-extrabold tracking-tight whitespace-nowrap ${visitedPrefs.has(pf) ? 'bg-white text-[#0a0a0a]' : 'bg-white/10 text-neutral-200 ring-1 ring-white/15'}`}>{pf}</button>
 ))}
 <span className="shrink-0 pl-1 text-[10px] font-extrabold text-neutral-300">{visitedPrefs.size >= 7 ? '九州一周' : `あと${7 - visitedPrefs.size}県`}</span>
 </div>

@@ -1050,3 +1050,18 @@ button:disabled { cursor: default; }
 @media (prefers-reduced-motion: reduce) {
   .boku-pin, .boku-cluster, .boku-pin .boku-pin-dot, .boku-cluster-dot { transition: none; }
 }
+
+/* --- 2026-12-29 継続循環 + プロ仕様の整え ---
+   色は黒・白・暖色の灯りだけ。太さの差で階層を作り、影は一段だけ。 */
+.boku-splash { padding-top: max(2rem, env(safe-area-inset-top)); padding-bottom: max(2rem, env(safe-area-inset-bottom)); }
+.boku-today-card { border-radius: 28px; }
+.boku-today-card .boku-owner-photo { object-position: 50% 28%; }
+.boku-collection { border-radius: 24px; box-shadow: 0 12px 32px rgba(10,10,10,.18); }
+.boku-collection button { transition: transform .18s cubic-bezier(.22,1,.36,1), background .3s ease, color .3s ease; }
+.boku-collection button:active { transform: scale(.98); }
+.boku-place-card .boku-card-quote { font-size: 14px; line-height: 1.45; letter-spacing: .01em; }
+.boku-place-card .boku-card-name { font-size: 15.5px; letter-spacing: -.012em; }
+.boku-place-card .boku-card-meta { font-weight: 700; }
+.boku-place-card { border-radius: 22px; box-shadow: 0 2px 10px rgba(10,10,10,.05); }
+.boku-night .boku-place-card { box-shadow: none; }
+@media (prefers-reduced-motion: reduce) { .boku-collection button { transition: none; } }
