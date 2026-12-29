@@ -1846,19 +1846,12 @@ onClick={() => { play('chip'); buzz(8); setSeasonOn((v) => !v); }}
 aria-pressed={seasonOn}
 aria-label={`${SEASONS[season].label}の演出 ${seasonOn ? 'ON' : 'OFF'}`}
 title={`${SEASONS[season].label}の演出 ${seasonOn ? 'ON' : 'OFF'}`}
-className={`inline-flex shrink-0 items-center rounded-full p-1.5 ${seasonOn ? 'boku-chip-active bg-[#0a0a0a] text-white' : 'boku-chip border border-neutral-300 bg-white text-neutral-500'}`}
+className={`boku-season-toggle inline-flex shrink-0 items-center rounded-full p-1.5 ${seasonOn ? 'is-on' : ''}`}
 >
 <SeasonIcon size={14} />
 </button>
 ); })()}
 </div>
-{(() => { const vp = new Set(PLACES.filter((pl) => visited.includes(pl.id)).map((pl) => pl.prefecture)); return (
-<div className={`boku-progress-track flex gap-[3px] overflow-hidden transition-all duration-300 ${controlsCompact ? 'mt-0 h-0 opacity-0' : 'mt-1.5 h-[3px] opacity-100'}`} role="progressbar" aria-valuenow={vp.size} aria-valuemin={0} aria-valuemax={7} aria-label={vp.size >= 7 ? '九州7県制覇' : `行った県 ${vp.size}/7。あと${7 - vp.size}県`} title={vp.size >= 7 ? '九州7県制覇' : `あと${7 - vp.size}県で九州一周`}>
-{PREFECTURES.filter((pf) => pf !== 'すべて').map((pf) => (
-<span key={pf} className={`h-full flex-1 rounded-full transition-all duration-700 ${vp.has(pf) ? 'bg-[#0a0a0a]' : 'bg-neutral-200'}`} />
-))}
-</div>
-); })()}
 {/* 2行目: 検索はアイコン化。主役は「一軒」と「気分コース」 */}
 <div className={`flex gap-2 transition-all duration-300 ${controlsCompact ? 'mt-0' : 'mt-1.5'}`}>
 {(searchOpen || query) ? (
@@ -2107,7 +2100,7 @@ onPointerUp={(e) => {
 onPointerCancel={() => { listDragRef.current = null; }}
 >
 <span aria-hidden="true" className="boku-list-grab" />
-<h2 className="shrink-0 whitespace-nowrap"><span className="boku-caption mr-1.5">INDEX</span><span className="text-[15px] font-extrabold tracking-tight">お店リスト</span></h2>
+<h2 className="shrink-0 whitespace-nowrap"><span className="text-[15px] font-extrabold tracking-tight">お店リスト</span></h2>
 <span className="shrink-0 text-xs font-bold whitespace-nowrap text-neutral-400">{places.length}件{nearSort ? '・近い順' : ''}</span>
 <button
 onClick={() => { play('pop'); buzz(10); setMapExpanded((v) => !v); }}
