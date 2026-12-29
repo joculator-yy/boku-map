@@ -25,6 +25,13 @@ const INSTAGRAM_RECENT = [
   { date: '2026-09-04', title: 'Reprise 髙山元気さん — キャップからものづくり', likes: 201, url: 'https://www.instagram.com/reel/Dc3DHxHh7Zv/' },
 ];
 const INSTAGRAM_UPDATED = '2026-12-29';
+// note直近記事（2026-12-30取得・要約タイトル。原文はリンク先で）
+const NOTE_RECENT = [
+  { date: '2025-11-03', title: '大分・別府で出会う地獄と“塒（ねぐら）”', url: 'https://note.com/boku_official/n/n6fb46e4eda6e' },
+  { date: '2025-09-04', title: '服の循環 — 捨てるより、つなぐ', url: 'https://note.com/boku_official/n/n5da6762ba9b7' },
+  { date: '2025-08-18', title: 'はじめまして — 九州のヒト・モノ・コトへ', url: 'https://note.com/boku_official/n/n5fa24b9421ea' },
+];
+const NOTE_UPDATED = '2026-12-30';
 const KYUSHU_CENTER = [130.68, 32.59]; // [lng, lat] 11軒の中心付近
 
 // カテゴリ別のお店アイコン（絵文字ではなくSVG線画）。24x24 / stroke。
@@ -796,7 +803,7 @@ export default function App() {
     } catch { return 1; }
   });
   const [listCompact, setListCompact] = useState(false);
-  const [panel, setPanel] = useState('shops'); // お店 | Threads | Instagram（横スワイプ）
+  const [panel, setPanel] = useState('shops'); // SHOPS | Threads | Instagram | note（横スワイプ）
   const pagerRef = useRef(null);
   const [mapExpanded, setMapExpanded] = useState(false); // リストを畳んで地図を大きく
   const listDragRef = useRef(null);
@@ -1967,6 +1974,7 @@ fitPlaces(mapRef.current, next ? PLACES.filter((pl) => saved.includes(pl.id)) : 
 <div id="boku-map" className="h-full w-full" />
 <div className={`boku-map-air ${night ? 'is-night' : timeSlot(now.getHours()) === 'morning' ? 'is-morning' : 'is-day'} ${weather && ['rain', 'snow', 'thunder', 'fog'].includes(weather.kind) ? 'is-rain' : ''}`} aria-hidden="true" />
 {seasonOn && <div className={`boku-season-tint boku-tint-${season}`} aria-hidden="true" />}
+<button type="button" onClick={() => { play('pop'); buzz(10); setMapExpanded((v) => !v); }} aria-pressed={mapExpanded} aria-label={mapExpanded ? '地図を小さくしてリストに戻す' : '地図を大きくする'} className="boku-map-toggle-float"><MapIcon size={14} strokeWidth={1.75} aria-hidden="true" />{mapExpanded ? 'リストに戻す' : '地図を大きく'}</button>
 {(shuffling || decidedId) && (() => {
 const cand = PLACES.find((p) => p.id === (decidedId || spinId));
 if (!cand) return null;
@@ -2130,22 +2138,16 @@ onPointerUp={(e) => {
 onPointerCancel={() => { listDragRef.current = null; }}
 >
 <span aria-hidden="true" className="boku-list-grab" />
-<nav aria-label="SHOPSとThreadsとInstagramの切り替え" className="boku-panel-tabs shrink-0">
+<nav aria-label="SHOPSとThreadsとInstagramとnoteの切り替え" className="boku-panel-tabs shrink-0">
 <button type="button" aria-pressed={panel === 'shops'} onClick={() => { play('pop'); buzz(8); setPanel('shops'); pagerRef.current?.scrollTo({ left: 0, behavior: reducedMotion ? 'auto' : 'smooth' }); }} aria-label="お店リスト">SHOPS</button>
 <span aria-hidden="true" className="boku-panel-sep">|</span>
 <button type="button" aria-pressed={panel === 'threads'} onClick={() => { play('pop'); buzz(8); setPanel('threads'); const el = pagerRef.current; el?.scrollTo({ left: el.clientWidth, behavior: reducedMotion ? 'auto' : 'smooth' }); }}>Threads</button>
 <span aria-hidden="true" className="boku-panel-sep">|</span>
 <button type="button" aria-pressed={panel === 'instagram'} onClick={() => { play('pop'); buzz(8); setPanel('instagram'); const el = pagerRef.current; el?.scrollTo({ left: el.clientWidth * 2, behavior: reducedMotion ? 'auto' : 'smooth' }); }}>Instagram</button>
+<span aria-hidden="true" className="boku-panel-sep">|</span>
+<button type="button" aria-pressed={panel === 'note'} onClick={() => { play('pop'); buzz(8); setPanel('note'); const el = pagerRef.current; el?.scrollTo({ left: el.clientWidth * 3, behavior: reducedMotion ? 'auto' : 'smooth' }); }}>note</button>
 </nav>
-<span className="hidden shrink-0 text-xs font-bold whitespace-nowrap text-neutral-400 min-[420px]:inline">{panel === 'shops' ? `${places.length} SHOPS${nearSort ? ' · NEAR' : ''}` : '@boku_magazine'}</span>
-<button
-onClick={() => { play('pop'); buzz(10); setMapExpanded((v) => !v); }}
-aria-pressed={mapExpanded}
-aria-label={mapExpanded ? 'リストに戻す' : '地図を大きくする'}
-className={`boku-map-toggle inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1.5 text-xs font-extrabold transition-all duration-300 ${mapExpanded ? 'boku-chip-active bg-[#0a0a0a] text-white' : 'boku-chip border border-neutral-300 bg-white text-neutral-600'}`}
->
-<MapIcon size={14} strokeWidth={1.75} /> <span className="boku-en">{mapExpanded ? 'LIST' : 'MAP'}</span>{mapExpanded ? 'リストへ' : '地図を大きく'}
-</button>
+<span className="hidden shrink-0 text-xs font-bold whitespace-nowrap text-neutral-400 min-[420px]:inline">{panel === 'shops' ? `${places.length} SHOPS${nearSort ? ' · NEAR' : ''}` : panel === 'note' ? 'BOKU' : '@boku_magazine'}</span>
 {panel === 'shops' && (
 <button
 onClick={locate}
@@ -2158,7 +2160,7 @@ className={`ml-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap 
 </button>
 )}
 </div>
-<div ref={pagerRef} className="boku-pager" onScroll={(e) => { const el = e.currentTarget; if (!el.clientWidth) return; const idx = Math.round(el.scrollLeft / el.clientWidth); const next = idx >= 2 ? 'instagram' : idx === 1 ? 'threads' : 'shops'; setPanel((v) => (v === next ? v : next)); }}>
+<div ref={pagerRef} className="boku-pager" onScroll={(e) => { const el = e.currentTarget; if (!el.clientWidth) return; const idx = Math.round(el.scrollLeft / el.clientWidth); const next = idx >= 3 ? 'note' : idx === 2 ? 'instagram' : idx === 1 ? 'threads' : 'shops'; setPanel((v) => (v === next ? v : next)); }}>
 <div ref={listRef} onScroll={(e) => { const y = e.currentTarget.scrollTop; setListCompact((v) => (y > 28 ? true : y < 6 ? false : v)); }} className={`boku-pane boku-pane-shops ${selected ? 'pb-[264px] sm:pb-28' : 'pb-[92px] sm:pb-28'}`}>
 {locateMsg && (
 <p role="status" className="mb-2 rounded-full bg-neutral-200 px-3.5 py-1.5 text-center text-xs font-bold text-neutral-600">
@@ -2411,6 +2413,34 @@ BETA版 — 掲載店・店主・住所はすべて架空です
 <span className="boku-ig-thumb">{instagramThumbs[post.url] ? <img src={instagramThumbs[post.url]} alt="" loading="lazy" /> : <Instagram size={22} aria-hidden="true" />}</span>
 <span className="boku-ig-meta"><span>{post.date.slice(5).replace('-', '/')}</span><span>♥ {post.likes}</span></span>
 <span className="boku-ig-title">{post.title}</span>
+</a>
+</li>
+))}
+</ul>
+<div className="boku-social-links">
+<a href={BOKU_INSTAGRAM_URL} target="_blank" rel="noreferrer">Instagram</a>
+<a href={BOKU_THREADS_URL} target="_blank" rel="noreferrer">Threads</a>
+<a href={BOKU_NOTE_URL} target="_blank" rel="noreferrer">note</a>
+</div>
+<p className="pt-4 pb-4 text-center text-[10px] leading-relaxed tracking-[0.14em] text-neutral-400 uppercase">
+BETA版 — 掲載店・店主・住所はすべて架空です
+</p>
+</div>
+</div>
+<div onScroll={(e) => { const y = e.currentTarget.scrollTop; setListCompact((v) => (y > 28 ? true : y < 6 ? false : v)); }} className={`boku-pane boku-pane-note ${selected ? 'pb-[264px] sm:pb-28' : 'pb-[92px] sm:pb-28'}`}>
+<div className="boku-social-foot">
+<div className="flex items-baseline justify-between gap-3">
+<p className="boku-caption">NOTE — BOKU</p>
+<p className="boku-caption">{NOTE_UPDATED} 更新</p>
+</div>
+<h3 className="mt-1 text-[17px] font-extrabold tracking-tight">直近の記事</h3>
+<ul className="boku-threads-list">
+{NOTE_RECENT.map((post) => (
+<li key={post.url}>
+<a href={post.url} target="_blank" rel="noreferrer" aria-label={`note記事 ${post.title}（${post.date}）を開く`}>
+<span className="boku-threads-date">{post.date.replaceAll('-', '/')}</span>
+<span className="min-w-0 flex-1 truncate">{post.title}</span>
+<span aria-hidden="true">→</span>
 </a>
 </li>
 ))}

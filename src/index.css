@@ -1536,3 +1536,22 @@ header :focus-visible { outline-color: var(--boku-ink); }
   font-size: 13px; font-weight: 800;
 }
 @media (prefers-reduced-motion: reduce) { .boku-pick-face { animation: none; } }
+
+/* 2026-12-30 note面 + 地図ボタン表記 */
+.boku-pane-note .boku-social-foot { margin-top: 12px; border-top: none; padding-top: 0; }
+.boku-pane-note .boku-social-foot h3 { font-size: 19px !important; letter-spacing: -.01em; margin-top: 6px; }
+.boku-map-toggle-float {
+  position: absolute; left: 50%; bottom: 42px; transform: translateX(-50%);
+  z-index: 600; display: inline-flex; align-items: center; gap: 6px;
+  padding: 8px 14px; border-radius: 999px; white-space: nowrap;
+  background: #0a0a0a; color: #fff; font-size: 12px; font-weight: 800; letter-spacing: .02em;
+  box-shadow: 0 6px 18px rgba(10,10,10,.28); transition: transform .18s cubic-bezier(.22,1,.36,1), background .25s ease, color .25s ease;
+}
+.boku-map-toggle-float:active { transform: translateX(-50%) scale(.97); }
+.boku-night .boku-map-toggle-float { background: #fafafa; color: #0a0a0a; }
+@media (min-width: 640px) { .boku-map-toggle-float { bottom: 16px; } }
+@media (max-width: 419px) {
+  .boku-panel-tabs { gap: 4px; }
+  .boku-list-head .boku-panel-tabs button { font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) { .boku-map-toggle-float { transition: none; } }
