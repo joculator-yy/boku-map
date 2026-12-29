@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 // MapLibre 本体は初回表示を軽くするため動的 import（下の地図初期化 effect）。
-import { Bookmark, Check, Clock, Cloud, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Copy, Instagram, LocateFixed, MapPin, Navigation, Plus, Search, Moon, Route, Share2, Shuffle, Stamp, Sun, Volume2, VolumeX, X, ChevronUp, ChevronDown, Snowflake, Flower2, Leaf, Heart, Sparkles, RotateCcw, Award, Sunrise, MoonStar, Coffee, Crown, Compass, Route as RouteIcon, Dices, Send, Umbrella, Footprints, Map as MapIcon, Palette, ImageDown, AtSign } from 'lucide-react';
+import { Bookmark, Check, Clock, Cloud, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Copy, Instagram, LocateFixed, MapPin, Navigation, Plus, Search, Moon, Route, Share2, Shuffle, Stamp, Sun, Volume2, VolumeX, X, Snowflake, Flower2, Leaf, Heart, Sparkles, RotateCcw, Award, Sunrise, MoonStar, Coffee, Crown, Compass, Route as RouteIcon, Dices, Send, Umbrella, Footprints, Map as MapIcon, Palette, ImageDown, AtSign } from 'lucide-react';
 import { PLACES, PREFECTURES } from './data.js';
 import { BOKU_LOGO } from './boku-logo-data.js';
 
@@ -357,19 +357,6 @@ function weatherLine(w) {
       return `${w.area}は曇り空（${t}）。ゆっくり巡る日。`;
   }
 }
-// 今日のおすすめ1軒: 日付で決まる（毎日同じ店にならない）× 時間帯 × 天気。
-function todayPickPlace(date = new Date(), weather = null) {
-  const seed = date.getFullYear() * 372 + (date.getMonth() + 1) * 31 + date.getDate();
-  const rnd = seededRandom(seed * 7919 + timeSlot(date.getHours()).length);
-  let best = PLACES[0]; let bestScore = -Infinity;
-  for (const pl of PLACES) {
-    let score = rnd() * 3;
-    if ((pl.slots || []).includes(timeSlot(date.getHours()))) score += 4;
-    score += weatherScore(pl, weather) * 2.2;
-    if (score > bestScore) { bestScore = score; best = pl; }
-  }
-  return best;
-}
 // TODAY'S PICK 3軒: 1軒目は従来のおすすめ、残りは県が重ならないよう順に。
 function todayPickPlaces(date = new Date(), weather = null) {
   const seed = date.getFullYear() * 372 + (date.getMonth() + 1) * 31 + date.getDate();
@@ -391,14 +378,6 @@ function todayPickPlaces(date = new Date(), weather = null) {
     if (!picks.includes(pl)) picks.push(pl);
   }
   return picks;
-}
-function todayPickReason(place, date = new Date(), weather = null) {
-  const slot = timeSlot(date.getHours());
-  const slotText = slot === 'morning' ? '朝に合う一軒' : slot === 'day' ? '昼に合う一軒' : '夜に合う一軒';
-  const badge = weatherBadge(place, weather);
-  if (badge && weather) return `${weather.area}は${Math.round(weather.temp)}℃。${badge}から、${slotText}`;
-  if (weather) return `${weather.area}は${Math.round(weather.temp)}℃。${slotText}`;
-  return `${slotText}。開くたび、今日の空気に寄せて選ぶ`;
 }
 const WEATHER_ICON = { clear: Sun, cloudy: Cloud, fog: CloudFog, rain: CloudRain, snow: CloudSnow, thunder: CloudLightning };
 
@@ -1247,7 +1226,7 @@ export default function App() {
         if (left === 1) celebrate('あと1軒でコース制覇');
       }
     } else { play('unsave'); buzz(8); }
-    setVisited((prev) => (adding ? [...prev, place.id] : prev.filter((x) => x !== place.id)));
+    setVisited((prev) => (adding ? (prev.includes(place.id) ? prev : [...prev, place.id]) : prev.filter((x) => x !== place.id)));
   };
 
   const toggleNight = () => {
@@ -1859,18 +1838,10 @@ className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-f
 >
 <Share2 size={14} /> <span className="hidden min-[420px]:inline">シェア</span>
 </button>
-<a
-href={BOKU_INSTAGRAM_URL}
-target="_blank"
-rel="noreferrer"
-className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-white px-2.5 py-1.5 text-xs font-bold text-[#0a0a0a] sm:px-3.5"
->
-<Instagram size={14} /> <span className="hidden sm:inline">@boku_magazine</span>
-</a>
 </div>
 </header>
 
-<div className={`boku-controls shrink-0 px-3 transition-all duration-300 ease-out sm:px-5 ${controlsCompact ? 'pt-1 pb-1' : 'pt-1 pb-1'}`}>
+<div className={`boku-controls shrink-0 px-3 transition-all duration-300 ease-out sm:px-5 pt-1 pb-1`}>
 {/* 1行目: 天気＋進捗＋称号＋季節を一行に統合（リストを圧迫しない） */}
 <div className={`flex items-center gap-2 overflow-hidden transition-all duration-300 ${controlsCompact ? 'max-h-0 opacity-0' : 'max-h-7 opacity-100'}`}>
 {(() => { const today = todayKyushuLine(now, weather); return (
@@ -1928,13 +1899,13 @@ className="boku-chip inline-flex w-11 shrink-0 items-center justify-center round
 >
 <Search size={17} />
 </button>
-<button onClick={shuffle} disabled={shuffling} className={`boku-shuffle boku-chip-active inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#0a0a0a] px-3 text-sm font-extrabold text-white transition-all duration-300 ${controlsCompact ? 'py-1.5' : 'py-1.5'} ${shuffling ? 'opacity-70' : ''}`}>
+<button onClick={shuffle} disabled={shuffling} className={`boku-shuffle boku-chip-active inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#0a0a0a] px-3 text-sm font-extrabold text-white transition-all duration-300 py-1.5 ${shuffling ? 'opacity-70' : ''}`}>
 <Shuffle size={15} strokeWidth={1.75} className={shuffling ? 'animate-spin' : ''} /> <span className="boku-en boku-en-onink">DRAW</span>{shuffling ? '選んでる…' : `${SLOT_LABEL[timeSlot()]}を引く`}
 </button>
 <button
 onClick={() => { play('drop'); buzz(10); setShowMoods(true); }}
 disabled={shuffling}
-className={`boku-course-btn inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 text-sm font-bold transition-all duration-300 ${controlsCompact ? 'py-1.5' : 'py-1.5'} ${course ? 'boku-chip-active bg-[#0a0a0a] text-white' : 'border border-[#0a0a0a]'}`}
+className={`boku-course-btn inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 text-sm font-bold transition-all duration-300 py-1.5 ${course ? 'boku-chip-active bg-[#0a0a0a] text-white' : 'border border-[#0a0a0a]'}`}
 >
 <Heart size={15} strokeWidth={1.75} /> <span className="boku-en">MOOD</span>気分で3軒
 </button>
