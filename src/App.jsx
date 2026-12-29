@@ -782,7 +782,7 @@ export default function App() {
   const [shuffling, setShuffling] = useState(false);
   const [started, setStarted] = useState(false);
   const [pickStep, setPickStep] = useState(0); // TODAY'S PICK: 0〜2を選ぶ、3で結果
-  const [pickGoIds, setPickGoIds] = useState([]); // GOした店（わたしの九州へ）
+  const [pickGoIds, setPickGoIds] = useState([]); // GOした店（MY LISTへ）
   const [visitStreak] = useState(() => {
     const day = (d) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
     const today = day(new Date());
@@ -1055,13 +1055,13 @@ export default function App() {
     const savedPrefs = new Set(pts.map((pl) => pl.prefecture)).size;
     const progress = prefProgress();
     const blob = await makeShareImage({
-      title: `わたしの九州 ${pts.length}軒`,
+      title: `MY LIST ${pts.length}軒`,
       subtitle: `保存${pts.length}軒・${savedPrefs}県｜訪れた${progress.visitedPrefs.size}/7県`,
       places: pts,
       numbered: false,
       progress,
     });
-    const result = await shareImageFile(blob, 'boku-map-saved.png', `わたしの九州は${pts.length}軒・${savedPrefs}県。あなたはどこ保存した？ @boku_magazine`);
+    const result = await shareImageFile(blob, 'boku-map-saved.png', `MY LISTは${pts.length}軒・${savedPrefs}県。あなたはどこ保存した？ @boku_magazine`);
     if (result === 'downloaded') celebrate('保存マップの画像を保存したよ');
     else if (result === 'failed') celebrate('画像を作れなかった。もう一度試して');
   };
@@ -1297,7 +1297,7 @@ export default function App() {
     if (adding) pulseAction(id, 'saved');
     play(adding ? 'save' : 'unsave');
     buzz(adding ? [9, 38, 11] : 8);
-    if (adding) { confetti(e?.clientX, e?.clientY, 14); celebrate(`わたしの九州 ${saved.length + 1}軒`); }
+    if (adding) { confetti(e?.clientX, e?.clientY, 14); celebrate(`MY LIST ${saved.length + 1}軒`); }
     setSaved((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   };
 
@@ -1780,7 +1780,7 @@ className="boku-splash boku-cover fixed inset-0 z-[3000] flex cursor-pointer fle
 )}
 <div className="mt-4 flex gap-2">
 {pickGoPlaces.length > 0 && (
-<button onClick={(e) => { e.stopPropagation(); setStarted(true); setSavedOnly(true); setSavedMapOnly(true); play('drop'); buzz(10); }} className="boku-pick-go inline-flex min-h-[50px] flex-[1.35] items-center justify-center text-sm font-extrabold">わたしの九州を見る →</button>
+<button onClick={(e) => { e.stopPropagation(); setStarted(true); setSavedOnly(true); setSavedMapOnly(true); play('drop'); buzz(10); }} className="boku-pick-go inline-flex min-h-[50px] flex-[1.35] items-center justify-center text-sm font-extrabold">MY LISTを見る →</button>
 )}
 <button onClick={(e) => { e.stopPropagation(); start(e); }} className="boku-pick-pass inline-flex min-h-[50px] flex-1 items-center justify-center text-sm font-extrabold">地図を見る</button>
 </div>
@@ -1789,7 +1789,7 @@ className="boku-splash boku-cover fixed inset-0 z-[3000] flex cursor-pointer fle
 </div>
 <div className="mt-4 flex w-full shrink-0 items-center justify-between gap-3">
 {(saved.length > 0 || visited.length > 0) && (
-<button onClick={(e) => { e.stopPropagation(); setStarted(true); setSavedOnly(saved.length > 0); setSavedMapOnly(saved.length > 0); play('pop'); buzz(10); }} className="boku-btn-line px-4 py-2.5 text-[12px] font-extrabold">わたしの九州 {saved.length}軒・{visitedPrefsCount >= 7 ? '九州一周' : `あと${7 - visitedPrefsCount}県`} →</button>
+<button onClick={(e) => { e.stopPropagation(); setStarted(true); setSavedOnly(saved.length > 0); setSavedMapOnly(saved.length > 0); play('pop'); buzz(10); }} className="boku-btn-line px-4 py-2.5 text-[12px] font-extrabold">MY LIST {saved.length}軒・{visitedPrefsCount >= 7 ? '九州一周' : `あと${7 - visitedPrefsCount}県`} →</button>
 )}
 <button onClick={(e) => { e.stopPropagation(); start(e); }} className="boku-splash-cta px-2 py-2.5 text-[13px] font-extrabold underline underline-offset-4">地図を見る</button>
 </div>
@@ -2180,7 +2180,7 @@ return (
 ))}
 </span>
 <span className="min-w-0 flex-1">
-<span className="boku-caption block !text-neutral-400">MY KYUSHU</span><span className="block truncate text-[15px] font-extrabold tracking-tight">わたしの九州 {savedPlaces.length}軒</span>
+<span className="boku-caption block !text-neutral-400">MY LIST</span><span className="block truncate text-[15px] font-extrabold tracking-tight">保存した店 {savedPlaces.length}軒</span>
 <span className="block truncate text-[11px] font-bold text-neutral-400">{savedPrefs}県・{savedPlaces.map((pl) => pl.person).filter(Boolean).slice(0, 3).join('、')}{savedPlaces.length > 3 ? ' ほか' : ''}に会いに行く</span>
 </span>
 <button onClick={shareSavedImage} className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-3 py-2 text-[11px] font-extrabold whitespace-nowrap text-[#0a0a0a]"><ImageDown size={13} strokeWidth={1.75} /> <span className="boku-en">SHARE</span>画像でシェア</button>
