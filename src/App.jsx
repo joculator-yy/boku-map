@@ -1749,6 +1749,7 @@ className="boku-splash boku-cover fixed inset-0 z-[3000] flex cursor-pointer fle
 <span key={i} className="boku-letter boku-splash-letter" style={{ animationDelay: `${i * 55}ms` }}>{ch === ' ' ? '\u00A0' : ch}</span>
 ))}
 </span>
+<p className="boku-cover-lede mt-2 text-[13px] font-extrabold tracking-[0.08em]">九州の人と店を巡るマップ</p>
 {visitStreak >= 2 && <span className="boku-cover-streak mt-3">おかえり・{visitStreak}日目</span>}
 <span className="boku-cover-today mt-3 text-[12px] leading-relaxed font-bold">
 <span>{today.label}</span>｜{today.body}
@@ -1775,7 +1776,7 @@ className="boku-splash boku-cover fixed inset-0 z-[3000] flex cursor-pointer fle
 <button onClick={(e) => answerPick(false, e)} aria-label={`${pick.name}は行きたくない、次へ`} className="boku-pick-pass inline-flex min-h-[50px] flex-1 items-center justify-center text-[15px] font-extrabold tracking-[0.18em]">PASS</button>
 <button onClick={(e) => answerPick(true, e)} aria-label={`${pick.name}に行きたい、保存して次へ`} className="boku-pick-go inline-flex min-h-[50px] flex-[1.35] items-center justify-center text-[15px] font-extrabold tracking-[0.18em]">GO →</button>
 </div>
-<p className="boku-pick-note">GOで SAVE 保存する</p>
+<p className="boku-pick-note">{saved.length === 0 ? 'まず1軒、GOしてみて' : 'GOで SAVE 保存する'}</p>
 </div>
 ) : (
 <div className="boku-pick-face">
@@ -2069,7 +2070,7 @@ No.{String(PLACES.findIndex((pl) => pl.id === selected.id) + 1).padStart(2, '0')
 <div className="boku-chip-row mt-2.5 flex gap-2 overflow-x-auto pb-0.5 [-webkit-overflow-scrolling:touch]">
 <button
 onClick={(e) => toggleSave(selected.id, e)}
-className={`boku-action-btn inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold whitespace-nowrap ${actionPulse?.id === selected.id && actionPulse.type === 'saved' ? 'is-action-pulse ' : ''}${saved.includes(selected.id) ? 'boku-chip-active bg-[#0a0a0a] text-white' : 'border border-neutral-300'}`}
+className={`boku-action-btn boku-save-primary inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold whitespace-nowrap ${actionPulse?.id === selected.id && actionPulse.type === 'saved' ? 'is-action-pulse ' : ''}${saved.includes(selected.id) ? 'is-saved' : ''}`}
 >
 <Bookmark size={14} strokeWidth={1.75} className={saved.includes(selected.id) ? 'fill-current' : ''} /> <span className="boku-en">{saved.includes(selected.id) ? 'SAVED' : 'SAVE'}</span>{saved.includes(selected.id) ? `保存済み・${saved.length}軒` : '保存する'}
 </button>
@@ -2083,7 +2084,7 @@ className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-
 </a>
 <button
 onClick={(e) => toggleVisited(selected, e)}
-className={`boku-action-btn inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold whitespace-nowrap ${actionPulse?.id === selected.id && actionPulse.type === 'visited' ? 'is-action-pulse ' : ''}${visited.includes(selected.id) ? 'boku-chip-active bg-[#0a0a0a] text-white' : 'border border-dashed border-neutral-400'}`}
+className={`boku-action-btn inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold whitespace-nowrap ${actionPulse?.id === selected.id && actionPulse.type === 'visited' ? 'is-action-pulse ' : ''}${visited.includes(selected.id) ? 'boku-visited-on border border-[#0a0a0a]' : 'border border-dashed border-neutral-400'}`}
 >
 <Stamp size={14} strokeWidth={1.75} /> <span className="boku-en">{visited.includes(selected.id) ? 'VISITED' : 'CHECK IN'}</span>{visited.includes(selected.id) ? '訪れた' : '訪れたら押す'}
 </button>
@@ -2113,7 +2114,7 @@ className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-
 </a>
 <button
 onClick={shuffle}
-className="boku-chip-active inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#0a0a0a] px-3.5 py-2 text-xs font-bold whitespace-nowrap text-white"
+className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-neutral-300 px-3.5 py-2 text-xs font-bold whitespace-nowrap"
 >
 <Shuffle size={14} /> もう一軒引く
 </button>
@@ -2494,7 +2495,7 @@ label = '気分コースを作る';
 action = () => { play('drop'); buzz(10); setShowMoods(true); };
 }
 return (
-<button onClick={action} className={`boku-next-action ${dockNextPrimary ? 'is-dock-primary' : 'is-dock-secondary'}`} aria-label={label}>
+<button onClick={action} className="boku-next-action is-dock-secondary" aria-label={label}>
 <span className="boku-next-action-label min-w-0 flex-1 text-left">{label}</span>
 <span aria-hidden="true" className="shrink-0 font-extrabold">→</span>
 </button>
@@ -2505,7 +2506,7 @@ return (
 <button
 onClick={() => { play('pop'); buzz(10); setShowRequest(true); }}
 aria-label="この人、いいよって誰？推したい人・店を教えて"
-className={`boku-request-fab ${dockNextPrimary ? 'is-dock-secondary' : 'is-dock-primary'} fixed z-[900] flex min-h-[52px] items-center gap-2.5 rounded-full bg-[#0a0a0a] py-2 pr-4 pl-2 text-left text-white shadow-[0_10px_28px_rgba(10,10,10,0.38)] ring-1 ring-white/70 sm:min-w-[320px]`}
+className={`boku-request-fab is-dock-secondary fixed z-[900] flex min-h-[52px] items-center gap-2.5 rounded-full bg-[#0a0a0a] py-2 pr-4 pl-2 text-left text-white shadow-[0_10px_28px_rgba(10,10,10,0.38)] ring-1 ring-white/70 sm:min-w-[320px]`}
 >
 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[#0a0a0a]">
 <Plus size={22} strokeWidth={2.75} />
@@ -2559,10 +2560,10 @@ return (
 <p className="mt-4 max-w-[19rem] text-sm leading-relaxed text-neutral-400">{pl.note}</p>
 </div>
 <div className="mt-6 flex gap-2">
-<button onClick={(e) => toggleSave(pl.id, e)} aria-pressed={isSaved} className={`boku-action-btn inline-flex min-h-[48px] flex-1 items-center justify-center gap-1.5 rounded-full text-sm font-extrabold ${actionPulse?.id === pl.id && actionPulse.type === 'saved' ? 'is-action-pulse ' : ''}${isSaved ? 'bg-white text-[#0a0a0a]' : 'border border-white/40 text-white'}`}>
+<button onClick={(e) => toggleSave(pl.id, e)} aria-pressed={isSaved} className={`boku-action-btn boku-save-primary inline-flex min-h-[48px] flex-1 items-center justify-center gap-1.5 rounded-full text-sm font-extrabold ${actionPulse?.id === pl.id && actionPulse.type === 'saved' ? 'is-action-pulse ' : ''}${isSaved ? 'is-saved' : ''}`}>
 <Bookmark size={15} strokeWidth={1.75} className={isSaved ? 'fill-current' : ''} /> <span className="boku-en">{isSaved ? 'SAVED' : 'SAVE'}</span>{isSaved ? '保存済み' : '保存する'}
 </button>
-<button onClick={() => { setOwnerSpotId(null); focusPlace(pl); }} className="inline-flex min-h-[48px] flex-1 items-center justify-center rounded-full bg-white text-sm font-extrabold text-[#0a0a0a]">
+<button onClick={() => { setOwnerSpotId(null); focusPlace(pl); }} className="inline-flex min-h-[48px] flex-1 items-center justify-center rounded-full border border-white/50 text-sm font-extrabold text-white">
 この店を見る →
 </button>
 </div>

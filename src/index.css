@@ -1564,3 +1564,168 @@ header :focus-visible { outline-color: var(--boku-ink); }
   .boku-list-head .boku-panel-tabs button { font-size: 13px; }
 }
 @media (prefers-reduced-motion: reduce) { .boku-map-toggle-float { transition: none; } }
+
+/* --- 2026-12-30 P0/P1: 読める・押せる / 主役1つ・色は保存GOだけ / 初見と継続 ---
+   P0: floating elements always carry a solid surface + border (never rely on
+   translucency or colour inversion over map/photo); small grey text darkened
+   (quietness comes from size/whitespace, not pale colour); tap targets 44px
+   (real height for main actions, expanded hit area where layout must not grow).
+   P1: one black protagonist per screen (cover=GO accent, main=DRAW,
+   detail=SAVE accent); warm accent only means GO/SAVE/saved.
+   P1: cover one-liner + saved-zero guidance (JSX). */
+
+/* --- P0-1 floating surfaces: solid + border --- */
+.boku-map-toggle-float {
+  min-height: 44px; padding: 10px 18px;
+  background: #ffffff !important; color: #111110 !important;
+  -webkit-text-fill-color: #111110;
+  border: 1.5px solid #111110;
+  box-shadow: 0 0 0 1.5px rgba(255,255,255,.9), 0 8px 22px rgba(17,17,16,.38);
+}
+.boku-map-toggle-float svg { color: #111110 !important; stroke: #111110; }
+.boku-night .boku-map-toggle-float {
+  background: #ffffff !important; color: #111110 !important;
+  -webkit-text-fill-color: #111110; border-color: #111110;
+  box-shadow: 0 0 0 1.5px rgba(255,255,255,.85), 0 8px 22px rgba(0,0,0,.6);
+}
+.boku-pin-label, .boku-cluster-label {
+  background: #ffffff; color: #111110;
+  border: 1px solid rgba(17,17,16,.55);
+  box-shadow: 0 2px 8px rgba(17,17,16,.28);
+}
+.boku-pin-dot { border: 1.5px solid rgba(17,17,16,.6); box-shadow: 0 2px 8px rgba(17,17,16,.3); }
+.boku-cluster-dot { border: 2px solid #ffffff; box-shadow: 0 0 0 1.5px rgba(17,17,16,.65), 0 4px 12px rgba(17,17,16,.35); }
+.boku-shuffle-card { background: #ffffff; border: 1.5px solid #111110; box-shadow: 0 16px 40px rgba(17,17,16,.35); }
+.boku-celebration, .boku-pref-pulse {
+  background: #111110; color: #ffffff; border: 1.5px solid #ffffff;
+  box-shadow: 0 0 0 1.5px rgba(17,17,16,.7), 0 12px 32px rgba(17,17,16,.4);
+}
+.boku-next-action, .boku-request-fab {
+  background: #ffffff; color: #111110;
+  border: 1.5px solid rgba(17,17,16,.65) !important;
+  box-shadow: 0 8px 24px rgba(17,17,16,.28) !important;
+}
+.boku-sheet-inner { border: 1px solid rgba(17,17,16,.35); border-bottom: none; box-shadow: 0 -12px 36px rgba(17,17,16,.3); }
+.boku-night .boku-next-action, .boku-night .boku-request-fab {
+  background: #1c1c1e; color: #fafafa; border-color: rgba(255,255,255,.65) !important;
+}
+.boku-night .boku-pin-label, .boku-night .boku-cluster-label {
+  background: #26262a; color: #fafafa; border-color: rgba(255,255,255,.55);
+}
+.boku-night .boku-celebration, .boku-night .boku-pref-pulse {
+  background: #fafafa; color: #111110; border-color: #111110;
+}
+
+/* --- P0-2 small grey text: one step darker (day), readable at night --- */
+body .text-neutral-400 { color: #5c574e; }
+body .text-neutral-500 { color: #4f4a42; }
+.boku-caption { color: #57534a; }
+.boku-cover-lede { color: #3d3a33; }
+.boku-cover-today { color: #454138; }
+.boku-cover-foot, .boku-slot-tag, .boku-cover-streak { color: #57534a; }
+.boku-beta-tag { color: #57534a; }
+.boku-place-card .boku-card-meta { color: #57534a; }
+.boku-chip-row .boku-chip { color: #4f4a42; }
+.boku-search-words .boku-chip { color: #4f4a42; }
+.boku-list-head .boku-panel-tabs button { color: #6b665c !important; }
+.boku-panel-sep { color: #8a857a; }
+.boku-list-head button { color: #4f4a42 !important; }
+.boku-threads-date, .boku-threads-likes, .boku-ig-meta { color: #57534a; }
+.boku-pick-note { color: #57534a; }
+.boku-cover .boku-pick-pass { color: #3d3a33; border-color: rgba(17,17,16,.55); }
+.boku-season-toggle { color: #57534a; opacity: .8; }
+.boku-badge-strip { opacity: .85; }
+.boku-masthead button:not(:first-child), .boku-masthead a { opacity: .88; }
+.boku-night .text-neutral-400, .boku-night .text-neutral-500 { color: #c9c9c9; }
+.boku-night .boku-caption { color: #c9c4ba; }
+.boku-night .boku-chip-row .boku-chip { color: #d4d4d4; }
+.boku-night .boku-list-head .boku-panel-tabs button { color: #b5b5b5 !important; }
+.boku-night .boku-list-head button { color: #d4d4d4 !important; }
+.boku-night .boku-place-card .boku-card-meta { color: #c9c9c9; }
+.boku-night .boku-threads-date, .boku-night .boku-threads-likes, .boku-night .boku-ig-meta { color: #c9c4ba; }
+
+/* --- P0-3 tap targets 44px --- */
+/* main actions: real height */
+.boku-shuffle, .boku-course-btn, .boku-controls .boku-chip[aria-label*="探す"] { min-height: 44px; }
+.boku-search { min-height: 44px; }
+.boku-sheet-inner .boku-chip-row button, .boku-sheet-inner .boku-chip-row a { min-height: 44px; }
+.boku-close-btn { width: 44px; height: 44px; }
+.boku-sheet-inner button[aria-label="詳細を閉じる"] { width: 44px !important; height: 44px !important; }
+.boku-list-head .boku-panel-tabs button { min-height: 44px; padding-top: 10px; padding-bottom: 10px; }
+.boku-threads-list a { min-height: 48px; }
+.boku-quiet-links a, .boku-social-links a { min-height: 44px; display: inline-flex; align-items: center; }
+.boku-cover .boku-btn-line, .boku-splash-cta { min-height: 44px; display: inline-flex; align-items: center; }
+.boku-collection a, .boku-collection button, .boku-course-banner button { min-height: 44px; }
+.boku-modal .boku-chip, .boku-modal button { min-height: 44px; }
+/* compact rows: expanded hit area without growing layout */
+.boku-masthead button:not(:first-child), .boku-masthead a,
+.boku-chip-row .boku-chip, .boku-search-words .boku-chip,
+.boku-badge-strip, .boku-season-toggle, .boku-list-head > button:last-child {
+  position: relative;
+}
+.boku-masthead button:not(:first-child)::after, .boku-masthead a::after,
+.boku-badge-strip::after, .boku-season-toggle::after {
+  content: ""; position: absolute; inset: -8px -4px;
+}
+.boku-chip-row .boku-chip::after, .boku-search-words .boku-chip::after {
+  content: ""; position: absolute; inset: -10px -6px;
+}
+.boku-chip-row .boku-chip { padding-top: 8px; padding-bottom: 8px; }
+
+/* --- P1 one protagonist, accent = GO/SAVE only --- */
+/* cover: GO is the accent protagonist; PASS recedes */
+.boku-cover .boku-pick-go {
+  background: var(--boku-accent); border-color: var(--boku-accent); color: #ffffff;
+  box-shadow: 0 8px 22px rgba(194,94,30,.35);
+}
+.boku-pick-progress span.is-now { background: var(--boku-accent); }
+.boku-pick-progress span.is-done { background: var(--boku-ink); }
+/* main: DRAW stays the one black fill; MOOD/search/filters are text */
+.boku-shuffle { background: var(--boku-ink) !important; color: #ffffff !important; border: 1.5px solid var(--boku-ink); }
+.boku-night .boku-shuffle { background: #fafafa !important; color: #111110 !important; border-color: #fafafa; }
+.boku-chip-row .boku-chip-active {
+  background: transparent !important; color: var(--boku-ink) !important;
+  border-bottom: 2px solid var(--boku-ink) !important;
+}
+.boku-night .boku-chip-row .boku-chip-active { color: #fafafa !important; border-bottom-color: #fafafa !important; }
+/* saved shortcut is the one accent underline in the filter row */
+.boku-chip-row .boku-saved-shortcut.boku-chip-active { border-bottom-color: var(--boku-accent) !important; }
+.boku-search-words .boku-chip-active { text-decoration-color: var(--boku-ink); }
+.boku-list-head .boku-panel-tabs button[aria-pressed="true"] { border-bottom-color: var(--boku-ink) !important; }
+.boku-night .boku-list-head .boku-panel-tabs button[aria-pressed="true"] { border-bottom-color: #fafafa !important; }
+.boku-list-head button.boku-chip-active { text-decoration-color: var(--boku-ink); }
+/* dock: both secondary (paper), DRAW keeps the black */
+.boku-next-action.is-dock-secondary, .boku-request-fab.is-dock-secondary {
+  background: #ffffff !important; color: #111110 !important;
+}
+.boku-request-fab.is-dock-secondary > span:first-child { background: #111110; color: #ffffff; }
+.boku-request-fab .boku-en { opacity: .65; }
+.boku-night .boku-next-action.is-dock-secondary, .boku-night .boku-request-fab.is-dock-secondary {
+  background: #1c1c1e !important; color: #fafafa !important;
+}
+.boku-night .boku-request-fab.is-dock-secondary > span:first-child { background: #fafafa; color: #111110; }
+/* detail: SAVE is the accent protagonist */
+.boku-save-primary {
+  background: var(--boku-accent) !important; color: #ffffff !important;
+  border: 1.5px solid var(--boku-accent) !important;
+  box-shadow: 0 6px 18px rgba(194,94,30,.32);
+}
+.boku-save-primary.is-saved {
+  background: #ffffff !important; color: var(--boku-accent) !important;
+  box-shadow: none;
+}
+.boku-owner-spot .boku-save-primary.is-saved { background: transparent !important; }
+.boku-visited-on { background: transparent !important; color: var(--boku-ink) !important; }
+.boku-night .boku-visited-on { color: #fafafa !important; border-color: #fafafa !important; }
+.boku-night .boku-save-primary.is-saved { background: transparent !important; }
+/* card focus/saved marks: accent only where it means saved */
+.boku-card-focus { box-shadow: inset 3px 0 0 var(--boku-ink) !important; }
+.boku-place-card[aria-pressed="true"] { box-shadow: inset 3px 0 0 var(--boku-ink) !important; }
+.boku-night .boku-card-focus, .boku-night .boku-place-card[aria-pressed="true"] { box-shadow: inset 3px 0 0 #fafafa !important; }
+.boku-place-card .boku-state-badge { border-bottom-color: var(--boku-accent) !important; }
+.boku-place-card .boku-night-badge { color: #57534a !important; }
+.boku-night .boku-place-card .boku-night-badge { color: #c9c9c9 !important; }
+@media (prefers-reduced-motion: reduce) { .boku-map-toggle-float { transition: none; } }
+.boku-splash-cta { text-decoration-color: rgba(17,17,16,.45); }
+.boku-save-primary .boku-en, .boku-cover .boku-pick-go .boku-en { opacity: .88; }
+.boku-chip-row .boku-chip, .boku-search-words .boku-chip { min-height: 44px; }
