@@ -1010,3 +1010,43 @@ button:disabled { cursor: default; }
 @media (prefers-reduced-motion: reduce) { .boku-card-focus { box-shadow: none !important; } }
 
 .boku-place-card .boku-card-quote { border-left: 0; padding-left: 0; }
+
+/* --- 2026-12-29 リスト時のマップ見づらい改善 ---
+   地図を大きく（通常29dvh/スクロール時25dvh/畳むと54dvh）、
+   選択中ピンだけ際立たせ他は静かに。地名ラベルはJSで薄く。 */
+.boku-list-grab {
+  position: absolute; top: 2px; left: 50%; transform: translateX(-50%);
+  width: 36px; height: 4px; border-radius: 9999px;
+  background: rgba(10,10,10,.22); pointer-events: none;
+}
+.boku-night .boku-list-grab { background: rgba(255,255,255,.35); }
+.boku-list-head { position: sticky; }
+/* ズーム/帰属がリストの重なり（-mt-8）に隠れない位置へ */
+#boku-map .maplibregl-ctrl-bottom-right,
+#boku-map .maplibregl-ctrl-bottom-left { bottom: 36px; }
+@media (min-width: 640px) {
+  #boku-map .maplibregl-ctrl-bottom-right,
+  #boku-map .maplibregl-ctrl-bottom-left { bottom: 0; }
+}
+/* 選択/フォーカス中は他ピンを静かに（transformは付けない: 位置がずれる） */
+.boku-pin, .boku-cluster { transition: opacity .45s cubic-bezier(.22,1,.36,1); }
+.boku-has-focus .boku-pin:not(.active):not(.boku-pin-focus):not(.boku-pin-spin-glow) { opacity: .52; }
+.boku-has-focus .boku-pin:not(.active):not(.boku-pin-focus) .boku-pin-label { opacity: .72; }
+.boku-has-focus .boku-cluster:not(.boku-pin-focus) { opacity: .58; }
+.boku-night .boku-has-focus .boku-pin:not(.active):not(.boku-pin-focus):not(.boku-pin-night-open) { opacity: .42; }
+.boku-night .boku-has-focus .boku-pin-night-open:not(.active):not(.boku-pin-focus) { opacity: .78; }
+/* 選択中/フォーカスピンは大きく、暖かい輪で */
+.boku-pin.active { z-index: 8; }
+.boku-pin.active .boku-pin-dot {
+  transform: scale(1.24);
+  box-shadow: 0 0 0 3px rgba(10,10,10,.8), 0 0 0 9px rgba(255,190,90,.45), 0 10px 26px rgba(10,10,10,.4);
+}
+.boku-pin.active .boku-pin-label { font-size: 11.5px; padding: 3.5px 10px; }
+.boku-pin-focus .boku-pin-dot { transform: scale(1.14); }
+.boku-cluster.boku-pin-focus .boku-cluster-dot { transform: scale(1.16); }
+.boku-pin .boku-pin-dot, .boku-cluster-dot { transition: transform .45s cubic-bezier(.22,1,.36,1), box-shadow .45s ease, opacity .45s ease, background .35s ease; }
+.boku-night .boku-map-toggle:not(.boku-chip-active) { background: #1c1c1e; border-color: #4b4b52; color: #fafafa; }
+.boku-night .boku-map-toggle.boku-chip-active { background: #fafafa; color: #0a0a0a; }
+@media (prefers-reduced-motion: reduce) {
+  .boku-pin, .boku-cluster, .boku-pin .boku-pin-dot, .boku-cluster-dot { transition: none; }
+}

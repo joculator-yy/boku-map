@@ -711,6 +711,26 @@ function distanceKm(a, b) {
   return 6371 * 2 * Math.asin(Math.min(1, Math.sqrt(Math.max(0, h))));
 }
 
+// 地図の地名ラベルを薄くし、店ピンが主役になるようにする。
+// POI等の細かい文字は消し、県・市などの地名だけ静かに残す。
+function quietMapLabels(map) {
+  try {
+    const layers = map.getStyle()?.layers || [];
+    layers.forEach((layer) => {
+      if (layer.type !== 'symbol') return;
+      const id = layer.id.toLowerCase();
+      if (/poi|housenumber|airport|railway|transit|ferry/.test(id)) {
+        map.setLayoutProperty(layer.id, 'visibility', 'none');
+        return;
+      }
+      const opacity = /place|state|country|city|town|village|capital/.test(id) ? 0.62
+        : /road|highway|water|boundary|marine/.test(id) ? 0.4 : 0.5;
+      map.setPaintProperty(layer.id, 'text-opacity', opacity);
+      map.setPaintProperty(layer.id, 'icon-opacity', Math.min(opacity, 0.45));
+    });
+  } catch {}
+}
+
 export default function App() {
   const [prefecture, setPrefecture] = useState('すべて');
   const [category, setCategory] = useState('すべて');
@@ -733,6 +753,8 @@ export default function App() {
   const [shuffling, setShuffling] = useState(false);
   const [started, setStarted] = useState(false);
   const [listCompact, setListCompact] = useState(false);
+  const [mapExpanded, setMapExpanded] = useState(false); // リストを畳んで地図を大きく
+  const listDragRef = useRef(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [sheetExpanded, setSheetExpanded] = useState(false);
   const sheetDragRef = useRef(null);
@@ -1175,7 +1197,7 @@ export default function App() {
   useEffect(() => {
     const t = setTimeout(() => mapRef.current?.resize(), 330);
     return () => clearTimeout(t);
-  }, [listCompact]);
+  }, [listCompact, mapExpanded]);
 
   useEffect(() => {
     if (!selectedId) return;
@@ -1220,6 +1242,7 @@ export default function App() {
           attributionControl: { compact: true },
         });
         map.addControl(new NavigationControl({ showCompass: false }), 'bottom-right');
+        map.on('style.load', () => quietMapLabels(map));
         // ズームが遠い間は短縮ラベル＋小さめ、寄ったら正式名ラベルに切り替える。
         const syncZoomClass = () => {
           const el = document.getElementById('boku-map');
@@ -1566,13 +1589,14 @@ const dockCourseNext = course?.ids.map((id) => PLACES.find((pl) => pl.id === id)
 const dockSavedNext = PLACES.find((pl) => saved.includes(pl.id) && !visited.includes(pl.id));
 const dockVisitedPrefs = new Set(PLACES.filter((pl) => visited.includes(pl.id)).map((pl) => pl.prefecture));
 const dockNextPref = PREFECTURES.filter((pf) => pf !== 'すべて').find((pf) => !dockVisitedPrefs.has(pf));
+const controlsCompact = listCompact || mapExpanded;
 const dockNextPrimary = Boolean(dockCourseNext || dockSavedNext || (visited.length > 0 && dockNextPref));
 placesRef.current = places;
 shuffleRef.current = shuffle;
 focusRef.current = focusPlace;
 
 const chip = (active) =>
-`shrink-0 rounded-full font-bold whitespace-nowrap transition-all duration-300 ${listCompact ? 'px-2.5 py-1 text-xs' : 'px-3 py-1.5 text-[13px]'} ${
+`shrink-0 rounded-full font-bold whitespace-nowrap transition-all duration-300 ${controlsCompact ? 'px-2.5 py-1 text-xs' : 'px-3 py-1.5 text-[13px]'} ${
 active
 ? 'boku-chip-active bg-[#0a0a0a] text-white'
 : 'boku-chip border border-neutral-300 bg-white text-neutral-500'
@@ -1653,7 +1677,7 @@ className="inline-flex min-h-[46px] flex-[1.25] items-center justify-center roun
 </div>
 );
 })()}
-<header className="flex items-center gap-2 bg-[#0a0a0a] px-3 py-1.5 text-white sm:px-5 sm:py-2.5">
+<header className="flex items-center gap-2 bg-[#0a0a0a] px-3 py-1 text-white sm:px-5 sm:py-2.5">
 <button
 onClick={(e) => {
 play('pop'); buzz([10, 40, 10]);
@@ -1705,9 +1729,9 @@ className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-f
 </div>
 </header>
 
-<div className={`boku-controls shrink-0 px-3 transition-all duration-300 ease-out sm:px-5 ${listCompact ? 'pt-1.5 pb-1.5' : 'pt-1.5 pb-1.5'}`}>
+<div className={`boku-controls shrink-0 px-3 transition-all duration-300 ease-out sm:px-5 ${controlsCompact ? 'pt-1 pb-1' : 'pt-1 pb-1'}`}>
 {/* 1行目: 天気＋進捗＋称号＋季節を一行に統合（リストを圧迫しない） */}
-<div className={`flex items-center gap-2 overflow-hidden transition-all duration-300 ${listCompact ? 'max-h-0 opacity-0' : 'max-h-8 opacity-100'}`}>
+<div className={`flex items-center gap-2 overflow-hidden transition-all duration-300 ${controlsCompact ? 'max-h-0 opacity-0' : 'max-h-7 opacity-100'}`}>
 {(() => { const today = todayKyushuLine(now, weather); return (
 <p className="min-w-0 flex-1 truncate text-xs text-neutral-500" title={`${today.full}${weather ? ` ${weatherLine(weather)}` : ''} ベータ版・架空の店`}>
 <span className="boku-today-line font-extrabold text-neutral-700">{today.label}｜{today.body}</span>
@@ -1747,16 +1771,16 @@ className={`inline-flex shrink-0 items-center rounded-full p-1.5 ${seasonOn ? 'b
 ); })()}
 </div>
 {(() => { const vp = new Set(PLACES.filter((pl) => visited.includes(pl.id)).map((pl) => pl.prefecture)); return (
-<div className={`boku-progress-track flex gap-[3px] overflow-hidden transition-all duration-300 ${listCompact ? 'mt-0 h-0 opacity-0' : 'mt-1.5 h-[3px] opacity-100'}`} role="progressbar" aria-valuenow={vp.size} aria-valuemin={0} aria-valuemax={7} aria-label={vp.size >= 7 ? '九州7県制覇' : `行った県 ${vp.size}/7。あと${7 - vp.size}県`} title={vp.size >= 7 ? '九州7県制覇' : `あと${7 - vp.size}県で九州一周`}>
+<div className={`boku-progress-track flex gap-[3px] overflow-hidden transition-all duration-300 ${controlsCompact ? 'mt-0 h-0 opacity-0' : 'mt-1.5 h-[3px] opacity-100'}`} role="progressbar" aria-valuenow={vp.size} aria-valuemin={0} aria-valuemax={7} aria-label={vp.size >= 7 ? '九州7県制覇' : `行った県 ${vp.size}/7。あと${7 - vp.size}県`} title={vp.size >= 7 ? '九州7県制覇' : `あと${7 - vp.size}県で九州一周`}>
 {PREFECTURES.filter((pf) => pf !== 'すべて').map((pf) => (
 <span key={pf} className={`h-full flex-1 rounded-full transition-all duration-700 ${vp.has(pf) ? 'bg-[#0a0a0a]' : 'bg-neutral-200'}`} />
 ))}
 </div>
 ); })()}
 {/* 2行目: 検索はアイコン化。主役は「一軒」と「気分コース」 */}
-<div className={`flex gap-2 transition-all duration-300 ${listCompact ? 'mt-0' : 'mt-2'}`}>
+<div className={`flex gap-2 transition-all duration-300 ${controlsCompact ? 'mt-0' : 'mt-1.5'}`}>
 {(searchOpen || query) ? (
-<label className="boku-search flex min-w-0 flex-1 items-center gap-2 rounded-full border border-neutral-300 bg-white px-4 py-2">
+<label className="boku-search flex min-w-0 flex-1 items-center gap-2 rounded-full border border-neutral-300 bg-white px-4 py-1.5">
 <Search size={16} className="shrink-0 text-neutral-400" />
 <input autoFocus={searchOpen && !query} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="店名・朝・夜・うつわ・気分で探す" aria-label="店名・朝・夜・うつわ・気分で探す" className="w-full min-w-0 bg-transparent outline-none" />
 <button onClick={() => { setQuery(''); setSearchOpen(false); }} aria-label="検索を閉じる" className="shrink-0 rounded-full p-1"><X size={16} className="text-neutral-400" /></button>
@@ -1770,13 +1794,13 @@ className="boku-chip inline-flex w-11 shrink-0 items-center justify-center round
 >
 <Search size={17} />
 </button>
-<button onClick={shuffle} disabled={shuffling} className={`boku-shuffle boku-chip-active inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#0a0a0a] px-3 text-sm font-extrabold text-white transition-all duration-300 ${listCompact ? 'py-2' : 'py-2'} ${shuffling ? 'opacity-70' : ''}`}>
+<button onClick={shuffle} disabled={shuffling} className={`boku-shuffle boku-chip-active inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#0a0a0a] px-3 text-sm font-extrabold text-white transition-all duration-300 ${controlsCompact ? 'py-1.5' : 'py-1.5'} ${shuffling ? 'opacity-70' : ''}`}>
 <Shuffle size={15} className={shuffling ? 'animate-spin' : ''} /> {shuffling ? '選んでる…' : `${SLOT_LABEL[timeSlot()]}を引く`}
 </button>
 <button
 onClick={() => { play('drop'); buzz(10); setShowMoods(true); }}
 disabled={shuffling}
-className={`boku-course-btn inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 text-sm font-bold transition-all duration-300 ${listCompact ? 'py-2' : 'py-2'} ${course ? 'boku-chip-active bg-[#0a0a0a] text-white' : 'border border-[#0a0a0a]'}`}
+className={`boku-course-btn inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3 text-sm font-bold transition-all duration-300 ${controlsCompact ? 'py-1.5' : 'py-1.5'} ${course ? 'boku-chip-active bg-[#0a0a0a] text-white' : 'border border-[#0a0a0a]'}`}
 >
 <Heart size={15} /> 気分で3軒巡る
 </button>
@@ -1791,7 +1815,7 @@ className={`boku-course-btn inline-flex flex-1 items-center justify-center gap-1
 </div>
 )}
 {/* 3行目: 県・カテゴリ・保存を1行に統合 */}
-<div className={`boku-chip-row flex items-center gap-1.5 overflow-x-auto transition-all duration-300 ${listCompact ? 'mt-1.5' : 'mt-2'}`}>
+<div className={`boku-chip-row flex items-center gap-1.5 overflow-x-auto transition-all duration-300 ${controlsCompact ? 'mt-1' : 'mt-1.5'}`}>
 {PREFECTURES.map((pref) => (
 <button
 key={pref}
@@ -1834,7 +1858,7 @@ fitPlaces(mapRef.current, next ? PLACES.filter((pl) => saved.includes(pl.id)) : 
 </div>
 </div>
 
-<div className={`relative shrink-0 transition-[height] duration-300 ease-out ${listCompact ? 'h-[18dvh]' : 'h-[25dvh]'} sm:h-[42dvh]`}>
+<div className={`boku-map-wrap relative shrink-0 transition-[height] duration-500 ease-[cubic-bezier(.22,1,.36,1)] ${selectedId || focusId ? 'boku-has-focus' : ''} ${mapExpanded ? 'h-[54dvh] sm:h-[58dvh]' : listCompact ? 'h-[25dvh] sm:h-[42dvh]' : 'h-[29dvh] sm:h-[42dvh]'}`}>
 <div id="boku-map" className="h-full w-full" />
 <div className={`boku-map-air ${night ? 'is-night' : timeSlot(now.getHours()) === 'morning' ? 'is-morning' : 'is-day'} ${weather && ['rain', 'snow', 'thunder', 'fog'].includes(weather.kind) ? 'is-rain' : ''}`} aria-hidden="true" />
 {seasonOn && <div className={`boku-season-tint boku-tint-${season}`} aria-hidden="true" />}
@@ -1981,10 +2005,30 @@ className="boku-chip-active inline-flex shrink-0 items-center gap-1.5 rounded-fu
 )}
 </div>
 
-<section ref={listRef} onScroll={(e) => { const y = e.currentTarget.scrollTop; setListCompact((v) => (y > 28 ? true : y < 6 ? false : v)); }} className={`boku-list relative z-10 -mt-8 min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain rounded-t-3xl bg-neutral-100 px-3 pt-1 shadow-[0_-10px_28px_rgba(10,10,10,0.18)] sm:mt-0 sm:rounded-none sm:shadow-none [-webkit-overflow-scrolling:touch] sm:px-5 sm:pt-3 ${selected ? 'pb-[264px] sm:pb-28' : 'pb-[92px] sm:pb-28'}`}>
-<div className="boku-list-head sticky top-0 z-10 -mx-3 flex items-center gap-2 bg-neutral-100 px-3 py-1.5 sm:-mx-5 sm:px-5">
-<h2 className="text-sm font-extrabold tracking-tight">お店リスト</h2>
-<span className="text-xs font-bold text-neutral-400">{places.length}件{nearSort ? '・近い順' : ''}</span>
+<section ref={listRef} onScroll={(e) => { const y = e.currentTarget.scrollTop; setListCompact((v) => (y > 28 ? true : y < 6 ? false : v)); }} className={`boku-list relative z-10 -mt-8 min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain rounded-t-3xl bg-neutral-100 px-3 pt-0.5 shadow-[0_-10px_28px_rgba(10,10,10,0.18)] sm:mt-0 sm:rounded-none sm:shadow-none [-webkit-overflow-scrolling:touch] sm:px-5 sm:pt-3 ${selected ? 'pb-[264px] sm:pb-28' : 'pb-[92px] sm:pb-28'}`}>
+<div
+className="boku-list-head sticky top-0 z-10 -mx-3 flex touch-pan-y items-center gap-2 bg-neutral-100 px-3 py-1 sm:-mx-5 sm:px-5"
+onPointerDown={(e) => { if (!e.target.closest('button')) listDragRef.current = { y: e.clientY }; }}
+onPointerUp={(e) => {
+  const startY = listDragRef.current?.y; listDragRef.current = null;
+  if (startY == null) return;
+  const dy = e.clientY - startY;
+  if (dy > 36 && !mapExpanded) { play('pop'); buzz(10); setMapExpanded(true); }
+  else if (dy < -36 && mapExpanded) { play('pop'); buzz(10); setMapExpanded(false); }
+}}
+onPointerCancel={() => { listDragRef.current = null; }}
+>
+<span aria-hidden="true" className="boku-list-grab" />
+<h2 className="shrink-0 text-sm font-extrabold tracking-tight whitespace-nowrap">お店リスト</h2>
+<span className="shrink-0 text-xs font-bold whitespace-nowrap text-neutral-400">{places.length}件{nearSort ? '・近い順' : ''}</span>
+<button
+onClick={() => { play('pop'); buzz(10); setMapExpanded((v) => !v); }}
+aria-pressed={mapExpanded}
+aria-label={mapExpanded ? 'リストに戻す' : '地図を大きくする'}
+className={`boku-map-toggle inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1.5 text-xs font-extrabold transition-all duration-300 ${mapExpanded ? 'boku-chip-active bg-[#0a0a0a] text-white' : 'boku-chip border border-neutral-300 bg-white text-neutral-600'}`}
+>
+<MapIcon size={14} /> {mapExpanded ? 'リストに戻す' : '地図を大きく'}
+</button>
 <button
 onClick={locate}
 aria-pressed={nearSort}
@@ -1992,7 +2036,7 @@ disabled={locating}
 title={nearSort ? '通常順に戻す' : '現在地から近い順に並べる'}
 className={`ml-auto inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-extrabold transition-all duration-300 ${nearSort ? 'boku-chip-active bg-[#0a0a0a] text-white' : 'boku-chip border border-neutral-300 bg-white text-neutral-600'} ${locating ? 'opacity-60' : ''}`}
 >
-<LocateFixed size={14} className={locating ? 'animate-pulse' : ''} /> {locating ? '取得中…' : nearSort ? '近い順 ✓' : '現在地から近い順'}
+<LocateFixed size={14} className={locating ? 'animate-pulse' : ''} /> {locating ? '取得中…' : nearSort ? '近い順 ✓' : '近い順'}
 </button>
 </div>
 {locateMsg && (
@@ -2098,7 +2142,7 @@ className="boku-chip mt-3 rounded-full border border-neutral-300 bg-white px-4 p
 </button>
 </div>
 ): (
-<ul key={`${prefecture}-${category}-${savedOnly}-${query}-${nearSort}`} className="flex flex-col gap-2 sm:grid sm:grid-cols-2 sm:gap-3 lg:grid-cols-3">
+<ul key={`${prefecture}-${category}-${savedOnly}-${query}-${nearSort}`} className="flex flex-col gap-1.5 sm:grid sm:grid-cols-2 sm:gap-3 lg:grid-cols-3">
 {places.map((place, idx) => {
 const active = place.id === selectedId;
 return (
