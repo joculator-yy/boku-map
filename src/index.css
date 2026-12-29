@@ -1729,3 +1729,155 @@ body .text-neutral-500 { color: #4f4a42; }
 .boku-splash-cta { text-decoration-color: rgba(17,17,16,.45); }
 .boku-save-primary .boku-en, .boku-cover .boku-pick-go .boku-en { opacity: .88; }
 .boku-chip-row .boku-chip, .boku-search-words .boku-chip { min-height: 44px; }
+
+/* --- 2026-12-30 slim proportions: quieter surfaces, same tap reach ---
+   Visual heights step down one notch across the app; invisible hit areas
+   keep primary controls at roughly 44px. Hierarchy is unchanged:
+   cover GO, main DRAW, detail SAVE remain the protagonists. */
+
+/* Map toggle: a small label on the map, not a second dock */
+.boku-map-toggle-float {
+  min-height: 32px; height: 32px; padding: 0 12px; gap: 5px; bottom: 38px;
+  border-width: 1px; font-size: 12px; letter-spacing: .01em;
+  box-shadow: 0 0 0 1px rgba(255,255,255,.85), 0 4px 12px rgba(17,17,16,.24);
+}
+.boku-map-toggle-float::after { content: ""; position: absolute; inset: -6px -4px; }
+.boku-map-toggle-float svg { width: 13px; height: 13px; }
+.boku-night .boku-map-toggle-float {
+  box-shadow: 0 0 0 1px rgba(255,255,255,.75), 0 4px 12px rgba(0,0,0,.45);
+}
+@media (min-width: 640px) { .boku-map-toggle-float { bottom: 14px; } }
+
+/* Masthead + control rows: tighter rhythm, one 16px margin */
+.boku-masthead { padding-top: 6px; padding-bottom: 6px; }
+.boku-masthead button:not(:first-child), .boku-masthead a {
+  width: 32px; height: 32px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.boku-controls { padding-top: 2px; padding-bottom: 4px; }
+.boku-controls .boku-chip[aria-label*="探す"] {
+  width: 40px; height: 40px; min-height: 40px; flex: none;
+}
+.boku-shuffle, .boku-course-btn {
+  min-height: 40px; height: 40px; padding-top: 0; padding-bottom: 0;
+  font-size: 13.5px; gap: 6px; position: relative;
+}
+.boku-shuffle { flex: 1.28 1 0 !important; padding-left: 12px; padding-right: 12px; }
+.boku-course-btn { flex: 0 1 auto !important; padding-left: 8px; padding-right: 2px; }
+.boku-shuffle::after, .boku-course-btn::after,
+.boku-controls .boku-chip[aria-label*="探す"]::after {
+  content: ""; position: absolute; inset: -2px 0;
+}
+.boku-search { min-height: 40px; height: 40px; padding-top: 0; padding-bottom: 0; }
+.boku-badge-strip, .boku-season-toggle { min-height: 28px; height: 28px; }
+.boku-season-toggle { width: 28px; padding: 0; justify-content: center; }
+
+/* Filter words: slimmer row, hit area carried by the pseudo-element */
+.boku-chip-row { gap: 14px; }
+.boku-chip-row .boku-chip, .boku-search-words .boku-chip {
+  min-height: 32px; height: 32px; padding-top: 4px; padding-bottom: 4px;
+  display: inline-flex; align-items: center;
+}
+.boku-chip-row .boku-chip::after, .boku-search-words .boku-chip::after { inset: -6px -5px; }
+.boku-search-words { gap: 14px; margin-top: 4px; }
+
+/* Panel tabs + list head: one quiet 40px row */
+.boku-list-head { padding-top: 2px; padding-bottom: 2px; gap: 8px; }
+.boku-panel-tabs { gap: 7px; align-items: center; }
+.boku-list-head .boku-panel-tabs button {
+  min-height: 36px; height: 36px; padding: 0 1px; font-size: 14px;
+  display: inline-flex; align-items: center; position: relative;
+}
+.boku-list-head .boku-panel-tabs button::after { content: ""; position: absolute; inset: -4px -3px; }
+.boku-list-head > button:last-child {
+  min-height: 36px; height: 36px; padding: 0 1px; font-size: 11px;
+  display: inline-flex; align-items: center; gap: 4px; position: relative; flex: none;
+}
+.boku-list-head > button:last-child::after { content: ""; position: absolute; inset: -4px -2px; }
+
+/* Shop rows keep the accepted 87px; photo and text columns breathe */
+@media (max-width: 639px) {
+  .boku-place-card { min-height: 87px; height: 87px; padding: 8px 2px !important; gap: 12px; }
+  .boku-place-card .boku-photo-frame { width: 60px; height: 60px; }
+}
+.boku-pane { padding: 0 16px 84px; }
+.boku-list .boku-ig-grid { gap: 16px 12px !important; margin-top: 12px; }
+.boku-threads-list a { min-height: 44px; padding: 10px 2px; }
+
+/* Cover choices: still decisive, one step slimmer */
+.boku-cover .boku-pick-pass, .boku-cover .boku-pick-go {
+  min-height: 44px !important; height: 44px; font-size: 14px;
+}
+.boku-cover .boku-pick-go { box-shadow: 0 5px 16px rgba(194,94,30,.28); }
+.boku-cover .boku-btn-line, .boku-splash-cta { min-height: 40px; position: relative; }
+.boku-cover .boku-btn-line::after, .boku-splash-cta::after {
+  content: ""; position: absolute; inset: -2px 0;
+}
+
+/* Detail actions: SAVE leads by width and colour, the rest recede */
+.boku-sheet-inner .boku-chip-row { gap: 6px; margin-top: 10px; }
+.boku-sheet-inner .boku-chip-row button, .boku-sheet-inner .boku-chip-row a {
+  min-height: 38px; height: 38px; padding: 0 12px; gap: 5px;
+  display: inline-flex; align-items: center; position: relative;
+}
+.boku-sheet-inner .boku-chip-row button::after, .boku-sheet-inner .boku-chip-row a::after {
+  content: ""; position: absolute; inset: -3px -2px;
+}
+.boku-sheet-inner .boku-save-primary { padding-left: 14px; padding-right: 14px; }
+.boku-close-btn, .boku-sheet-inner button[aria-label="詳細を閉じる"] {
+  width: 32px !important; height: 32px !important; position: relative;
+}
+.boku-close-btn::after, .boku-sheet-inner button[aria-label="詳細を閉じる"]::after {
+  content: ""; position: absolute; inset: -6px;
+}
+
+/* Dock: 48px, next-step gets the wider column */
+@media (max-width: 639px) {
+  .boku-next-action {
+    width: calc(54% - 1rem); min-height: 48px; height: 48px;
+    padding: 5px 10px 5px 12px; gap: 6px;
+  }
+  div:has(> .boku-next-action) > .boku-request-fab {
+    width: calc(46% - 1rem);
+  }
+}
+.boku-request-fab {
+  min-height: 48px; height: 48px; padding-top: 5px; padding-bottom: 5px;
+  padding-right: 12px; gap: 8px;
+}
+.boku-request-fab > span:first-child { width: 28px; height: 28px; }
+.boku-request-fab > span:first-child svg { width: 18px; height: 18px; }
+.boku-next-action, .boku-request-fab {
+  box-shadow: 0 5px 16px rgba(17,17,16,.16) !important;
+}
+.boku-night .boku-next-action, .boku-night .boku-request-fab {
+  box-shadow: 0 5px 16px rgba(0,0,0,.42) !important;
+}
+
+/* Secondary surfaces follow the same scale */
+.boku-collection a, .boku-collection button, .boku-course-banner button,
+.boku-modal .boku-chip, .boku-modal button,
+.boku-quiet-links a, .boku-social-links a {
+  min-height: 40px; position: relative;
+}
+.boku-collection a::after, .boku-collection button::after,
+.boku-course-banner button::after, .boku-modal .boku-chip::after,
+.boku-quiet-links a::after, .boku-social-links a::after {
+  content: ""; position: absolute; inset: -2px 0;
+}
+
+/* Slim-proportion fixes from the 390px check: MOOD must fit its column,
+   tabs share the 16px margin, and the sheet close stays absolute. */
+.boku-list-head { padding-left: 16px; padding-right: 16px; }
+.boku-controls > div:nth-child(2), .boku-controls > div:nth-child(3) { margin-top: 4px; }
+.boku-close-btn { position: relative; }
+.boku-sheet-inner button[aria-label="詳細を閉じる"] { position: absolute; }
+@media (max-width: 419px) {
+  .boku-course-btn { font-size: 13px; gap: 5px; padding-left: 6px; }
+  .boku-course-btn .boku-en { display: none; }
+  .boku-course-btn svg { width: 14px; height: 14px; }
+  .boku-shuffle { font-size: 13.5px; }
+}
+@media (max-width: 419px) {
+  .boku-course-btn { flex: 0 0 112px !important; justify-content: center; }
+}
