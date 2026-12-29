@@ -1503,3 +1503,25 @@ header :focus-visible { outline-color: var(--boku-ink); }
 .boku-night .boku-ig-thumb { background: rgba(255,255,255,.08); }
 .boku-ig-grid > li { min-width: 0; }
 .boku-ig-thumb img { max-width: 100%; }
+
+/* English credit captions: Japanese leads, English whispers.
+   SAVE/SAVED, CHECK IN/VISITED, DRAW, MOOD, RECOMMEND, MAP/LIST/NEAR. */
+.boku-en {
+  font-size: 8.5px; font-weight: 800; letter-spacing: .24em;
+  text-transform: uppercase; opacity: .55; white-space: nowrap;
+}
+.boku-en-onink { opacity: .6; }
+.boku-place-card .boku-state-badge {
+  border-bottom: 1px solid var(--boku-accent) !important;
+  padding-bottom: 3px; color: var(--boku-ink) !important;
+}
+.boku-place-card .boku-state-badge .boku-en { color: var(--boku-accent); opacity: 1; }
+.boku-night .boku-place-card .boku-state-badge { color: #fafafa !important; }
+.boku-request-fab .boku-en { font-size: 8px; line-height: 1.5; }
+@media (max-width: 419px) {
+  .boku-list-head { padding-left: 12px; padding-right: 12px; gap: 6px; }
+  .boku-panel-tabs { gap: 6px; }
+  .boku-list-head .boku-panel-tabs button { font-size: 14px; }
+  .boku-list-head .boku-map-toggle, .boku-list-head > button:last-child { padding-left: 6px; padding-right: 6px; font-size: 11.5px; }
+}
+@media (max-width: 419px) { .boku-list-head .boku-map-toggle .boku-en { display: none; } }
