@@ -1525,3 +1525,7 @@ header :focus-visible { outline-color: var(--boku-ink); }
   .boku-list-head .boku-map-toggle, .boku-list-head > button:last-child { padding-left: 6px; padding-right: 6px; font-size: 11.5px; }
 }
 @media (max-width: 419px) { .boku-list-head .boku-map-toggle .boku-en { display: none; } }
+@media (max-width: 419px) {
+  .boku-list-head .boku-map-toggle svg { display: none; }
+  .boku-panel-tabs { gap: 5px; }
+}

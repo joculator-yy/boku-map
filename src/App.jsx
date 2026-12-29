@@ -2113,8 +2113,8 @@ onPointerUp={(e) => {
 onPointerCancel={() => { listDragRef.current = null; }}
 >
 <span aria-hidden="true" className="boku-list-grab" />
-<nav aria-label="お店リストとThreadsとInstagramの切り替え" className="boku-panel-tabs shrink-0">
-<button type="button" aria-pressed={panel === 'shops'} onClick={() => { play('pop'); buzz(8); setPanel('shops'); pagerRef.current?.scrollTo({ left: 0, behavior: reducedMotion ? 'auto' : 'smooth' }); }}>お店</button>
+<nav aria-label="SHOPSとThreadsとInstagramの切り替え" className="boku-panel-tabs shrink-0">
+<button type="button" aria-pressed={panel === 'shops'} onClick={() => { play('pop'); buzz(8); setPanel('shops'); pagerRef.current?.scrollTo({ left: 0, behavior: reducedMotion ? 'auto' : 'smooth' }); }} aria-label="お店リスト">SHOPS</button>
 <span aria-hidden="true" className="boku-panel-sep">|</span>
 <button type="button" aria-pressed={panel === 'threads'} onClick={() => { play('pop'); buzz(8); setPanel('threads'); const el = pagerRef.current; el?.scrollTo({ left: el.clientWidth, behavior: reducedMotion ? 'auto' : 'smooth' }); }}>Threads</button>
 <span aria-hidden="true" className="boku-panel-sep">|</span>
