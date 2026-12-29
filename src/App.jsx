@@ -824,12 +824,14 @@ export default function App() {
   const [showMoods, setShowMoods] = useState(false);
   const [ownerSpotId, setOwnerSpotId] = useState(null); // 店主スポットライト
   const [ownerPhotos, setOwnerPhotos] = useState({});
+  const [instagramThumbs, setInstagramThumbs] = useState({});
   const [prefPulse, setPrefPulse] = useState(null); // 行った瞬間に県が色づく演出
   const prefPulseTimerRef = useRef(null);
   const [actionPulse, setActionPulse] = useState(null); // 保存/行ったの小さな手応え
   const actionPulseTimerRef = useRef(null);
   const pulseAction = (id, type) => { setActionPulse({ id, type, key: Date.now() }); clearTimeout(actionPulseTimerRef.current); actionPulseTimerRef.current = setTimeout(() => setActionPulse(null), 760); };
   useEffect(() => { let live = true; import('./owner-photos.js').then((m) => { if (live) setOwnerPhotos(m.OWNER_PHOTOS || {}); }).catch(() => {}); return () => { live = false; }; }, []);
+  useEffect(() => { if (panel !== 'instagram' || Object.keys(instagramThumbs).length) return; let live = true; import('./instagram-thumbs.js').then((m) => { if (live) setInstagramThumbs(m.INSTAGRAM_THUMBS || {}); }).catch(() => {}); return () => { live = false; }; }, [panel, instagramThumbs]);
   useEffect(() => () => { clearTimeout(prefPulseTimerRef.current); clearTimeout(actionPulseTimerRef.current); }, []);
   const longPressRef = useRef({ timer: null, fired: false, id: null });
   const [celebration, setCelebration] = useState('');
@@ -2385,14 +2387,13 @@ BETA版 — 掲載店・店主・住所はすべて架空です
 <p className="boku-caption">{INSTAGRAM_UPDATED} 更新</p>
 </div>
 <h3 className="mt-1 text-[17px] font-extrabold tracking-tight">直近の投稿</h3>
-<ul className="boku-threads-list">
+<ul className="boku-ig-grid">
 {INSTAGRAM_RECENT.map((post) => (
 <li key={post.url}>
 <a href={post.url} target="_blank" rel="noreferrer" aria-label={`Instagram投稿 ${post.title}（${post.date}）を開く`}>
-<span className="boku-threads-date">{post.date.slice(5).replace('-', '/')}</span>
-<span className="min-w-0 flex-1 truncate">{post.title}</span>
-<span className="boku-threads-likes">♥ {post.likes}</span>
-<span aria-hidden="true">→</span>
+<span className="boku-ig-thumb">{instagramThumbs[post.url] ? <img src={instagramThumbs[post.url]} alt="" loading="lazy" /> : <Instagram size={22} aria-hidden="true" />}</span>
+<span className="boku-ig-meta"><span>{post.date.slice(5).replace('-', '/')}</span><span>♥ {post.likes}</span></span>
+<span className="boku-ig-title">{post.title}</span>
 </a>
 </li>
 ))}
