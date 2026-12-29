@@ -1543,12 +1543,21 @@ header :focus-visible { outline-color: var(--boku-ink); }
 .boku-map-toggle-float {
   position: absolute; left: 50%; bottom: 42px; transform: translateX(-50%);
   z-index: 600; display: inline-flex; align-items: center; gap: 6px;
-  padding: 8px 14px; border-radius: 999px; white-space: nowrap;
-  background: #0a0a0a; color: #fff; font-size: 12px; font-weight: 800; letter-spacing: .02em;
-  box-shadow: 0 6px 18px rgba(10,10,10,.28); transition: transform .18s cubic-bezier(.22,1,.36,1), background .25s ease, color .25s ease;
+  padding: 9px 16px; border-radius: 999px; white-space: nowrap; opacity: 1;
+  /* 昼夜どちらでも黒地に白文字で固定。地図の色に文字が溶けないよう白い縁取りも付ける */
+  background: #0a0a0a !important; color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff;
+  border: 1.5px solid #ffffff;
+  font-size: 13px; font-weight: 800; letter-spacing: .02em; line-height: 1.2;
+  box-shadow: 0 0 0 1px rgba(10,10,10,.55), 0 6px 18px rgba(10,10,10,.35);
+  transition: transform .18s cubic-bezier(.22,1,.36,1);
 }
+.boku-map-toggle-float svg { color: #ffffff !important; stroke: #ffffff; flex: none; }
 .boku-map-toggle-float:active { transform: translateX(-50%) scale(.97); }
-.boku-night .boku-map-toggle-float { background: #fafafa; color: #0a0a0a; }
+.boku-night .boku-map-toggle-float {
+  background: #0a0a0a !important; color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff; border-color: #ffffff;
+}
 @media (min-width: 640px) { .boku-map-toggle-float { bottom: 16px; } }
 @media (max-width: 419px) {
   .boku-panel-tabs { gap: 4px; }
