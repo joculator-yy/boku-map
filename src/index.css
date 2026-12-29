@@ -1484,8 +1484,8 @@ header :focus-visible { outline-color: var(--boku-ink); }
   padding: 2px 16px 92px; -webkit-overflow-scrolling: touch;
 }
 @media (min-width: 640px) { .boku-pane { padding: 12px 20px 112px; } }
-.boku-pane-threads .boku-social-foot { margin-top: 12px; border-top: none; padding-top: 0; }
-.boku-pane-threads .boku-social-foot h3 { font-size: 19px !important; letter-spacing: -.01em; margin-top: 6px; }
+.boku-pane-threads .boku-social-foot, .boku-pane-instagram .boku-social-foot { margin-top: 12px; border-top: none; padding-top: 0; }
+.boku-pane-threads .boku-social-foot h3, .boku-pane-instagram .boku-social-foot h3 { font-size: 19px !important; letter-spacing: -.01em; margin-top: 6px; }
 .boku-quiet-links { display: flex; gap: 22px; margin-top: 30px; }
 .boku-quiet-links a {
   font-size: 12px; font-weight: 700; padding: 6px 0; color: inherit;
