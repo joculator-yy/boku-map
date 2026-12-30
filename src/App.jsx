@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 // MapLibre 本体は初回表示を軽くするため動的 import（下の地図初期化 effect）。
-import { Bookmark, Check, Clock, Cloud, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Copy, Instagram, LocateFixed, MapPin, Navigation, Plus, Search, Moon, Route, Share2, Shuffle, Stamp, Sun, Volume2, VolumeX, X, Snowflake, Flower2, Leaf, Heart, Sparkles, RotateCcw, Award, Sunrise, MoonStar, Coffee, Crown, Compass, Route as RouteIcon, Dices, Send, Umbrella, Footprints, Map as MapIcon, Palette, ImageDown, AtSign } from 'lucide-react';
+import { Bookmark, Check, Clock, Cloud, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Copy, Instagram, LocateFixed, MapPin, Navigation, Plus, Search, Moon, Route, Share2, Shuffle, Stamp, Sun, Volume2, VolumeX, X, Snowflake, Flower2, Leaf, Heart, Sparkles, RotateCcw, Award, Sunrise, MoonStar, Coffee, Crown, Compass, Route as RouteIcon, Dices, Send, Umbrella, Footprints, Map as MapIcon, Palette, ImageDown, AtSign, SlidersHorizontal } from 'lucide-react';
 import { PLACES, PREFECTURES } from './data.js';
 import { BOKU_LOGO } from './boku-logo-data.js';
 
@@ -935,6 +935,9 @@ export default function App() {
   const [visited, setVisited] = useState(() => loadIdList('boku-map-visited'));
   const [badgeState, setBadgeState] = useState(loadBadgeState);
   const [showBadges, setShowBadges] = useState(false);
+  const [showSettings, setShowSettings] = useState(false); // 季節・音・シェアを設定に集約
+  const [longHintSeen, setLongHintSeen] = useState(() => storageGet('boku-map-longpress-hint') === 'seen');
+  const dismissLongHint = () => { setLongHintSeen(true); storageSet('boku-map-longpress-hint', 'seen'); };
   const pendingBadgeCelebrationRef = useRef([]);
   const bumpBadgeStats = (patch) => {
     setBadgeState((prev) => ({
@@ -1327,7 +1330,8 @@ export default function App() {
     const onKey = (e) => {
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
       if (e.key === 'Escape') {
-        if (ownerSpotId) setOwnerSpotId(null);
+        if (showSettings) setShowSettings(false);
+        else if (ownerSpotId) setOwnerSpotId(null);
         else if (showMoods) setShowMoods(false);
         else if (showRequest) setShowRequest(false);
         else if (showBadges) setShowBadges(false);
@@ -1347,7 +1351,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [selectedId, showMoods, showRequest, showBadges, started, ownerSpotId]);
+  }, [selectedId, showMoods, showRequest, showBadges, started, ownerSpotId, showSettings]);
 
   useEffect(() => { setSheetExpanded(false); }, [selectedId]);
   // 地図の高さが変わる（スクロールで畳む）たびに MapLibre に追従させる
@@ -1400,13 +1404,19 @@ export default function App() {
           attributionControl: { compact: true },
         });
         map.addControl(new NavigationControl({ showCompass: false }), 'bottom-right');
+        // 帰属は消さず、基本は小さい「i」だけに畳む（タップで展開できる）
+        const collapseAttribution = () => document.querySelector('#boku-map .maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
+        collapseAttribution();
+        map.on('load', collapseAttribution);
         map.on('style.load', () => quietMapLabels(map));
         // ズームが遠い間は短縮ラベル＋小さめ、寄ったら正式名ラベルに切り替える。
         const syncZoomClass = () => {
           const el = document.getElementById('boku-map');
           if (!el) return;
           const z = map.getZoom();
-          el.classList.toggle('boku-zoom-far', z < 6.9);
+          // ラベル間引き: 遠い=選択/注目だけ、中=短縮を半分だけ、近い=正式名を全部
+          el.classList.toggle('boku-zoom-far', z < 7.6);
+          el.classList.toggle('boku-zoom-mid', z >= 7.6 && z < 9.0);
           const isCluster = z < 7.3;
           if (clusteredRef.current !== isCluster) {
             clusteredRef.current = isCluster;
@@ -1556,9 +1566,9 @@ export default function App() {
     });
     singlePlaces.forEach((place, idx) => {
       const el = document.createElement('button');
-      el.className = `boku-pin${place.id === selectedId ? ' active' : ''}${(place.slots || []).includes('night') ? ' boku-pin-night-open' : ''}`;
-      const label = PIN_LABELS[place.id] || { short: place.name, pos: 'b' };
       const courseIdx = course ? course.ids.indexOf(place.id) : -1;
+      el.className = `boku-pin${place.id === selectedId ? ' active' : ''}${(place.slots || []).includes('night') ? ' boku-pin-night-open' : ''}${idx % 2 === 0 || courseIdx >= 0 ? ' boku-pin-label-keep' : ''}`;
+      const label = PIN_LABELS[place.id] || { short: place.name, pos: 'b' };
       el.innerHTML = `${courseIdx >= 0 ? `<span class="boku-pin-num">${courseIdx + 1}</span>` : ''}<span class="boku-pin-shadow"></span><span class="boku-pin-dot">${CATEGORY_ICONS[place.category] || FALLBACK_ICON}</span><span class="boku-pin-label pos-${label.pos}"><span class="label-short">${label.short}</span><span class="label-full">${place.name}</span></span>`;
       el.style.animationDelay = `${Math.min(idx, 10) * 30}ms`;
       const cv = catVars(place.category);
@@ -1726,11 +1736,11 @@ setLocateMsg(err?.code === 1
 );
 };
 
-const answerDrawOnThreads = async (place) => {
-play('pop'); buzz(10);
-const url = `${window.location.origin}${window.location.pathname}?place=${place.id}`;
-const text = `BOKU MAPで${SLOT_LABEL[timeSlot()]}を引いたら、${place.person}さんの${place.name}（${place.prefecture}・${place.city}）が出た。\n「${place.quote}」\nあなたはどれが出た？\n${url}\n@boku_magazine ※ベータ版・掲載店は架空です`;
-if (await copyText(text)) celebrate('Threads用の文をコピーしたよ。貼って投稿してね');
+const drawThreadsUrl = (place) => {
+  // Threads公式の投稿インテント: 文面入りの投稿画面が直接開く（コピペ不要）
+  const url = `${window.location.origin}${window.location.pathname}?place=${place.id}`;
+  const text = `BOKU MAPで${SLOT_LABEL[timeSlot()]}を引いたら、${place.person}の${place.name}（${place.prefecture}・${place.city}）が出た。\n「${place.quote}」\nあなたはどれが出た？\n@boku_magazine ※ベータ版・掲載店は架空です`;
+  return `https://www.threads.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`;
 };
 
 const share = async (place) => {
@@ -2050,17 +2060,6 @@ className="boku-header-badge inline-flex items-center gap-1 whitespace-nowrap te
 {titleBadge ? (() => { const Icon = titleBadge.icon; return <Icon size={14} />; })() : <Award size={14} />}
 <span>{unlockedBadges.length}/{BADGE_DEFS.length}</span>
 </button>
-{(() => { const SeasonIcon = SEASONS[season].icon; return (
-<button
-onClick={() => { play('chip'); buzz(8); setSeasonOn((v) => !v); }}
-aria-pressed={seasonOn}
-aria-label={`${SEASONS[season].label}の演出 ${seasonOn ? 'ON' : 'OFF'}`}
-title={`${SEASONS[season].label}の演出 ${seasonOn ? 'ON' : 'OFF'}`}
-className={`boku-season-toggle inline-flex shrink-0 items-center ${seasonOn ? 'is-on' : ''}`}
->
-<SeasonIcon size={14} />
-</button>
-); })()}
 <button
 onClick={toggleNight}
 aria-label={night ? '昼の地図にする' : '夜の地図にする'}
@@ -2070,19 +2069,38 @@ className="inline-flex items-center rounded-full border border-white/40 p-2"
 >
 {night ? <Sun size={14} /> : <Moon size={14} />}
 </button>
+<span className="boku-settings-wrap">
 <button
-onClick={() => { setSoundOn((v) => !v); if (!soundOn) setTimeout(() => sounds.tap(), 30); }}
-aria-label={soundOn ? '音を消す' : '音を出す'}
+onClick={() => { play('chip'); buzz(8); setShowSettings((v) => !v); }}
+aria-label="設定を開く（季節の演出・音・シェア）"
+aria-expanded={showSettings}
+aria-haspopup="true"
 className="inline-flex items-center rounded-full border border-white/40 p-2"
 >
-{soundOn ? <Volume2 size={14} /> : <VolumeX size={14} />}
+<SlidersHorizontal size={14} />
 </button>
-<button
-onClick={() => share(null)}
-className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/40 px-2.5 py-1.5 text-xs font-bold sm:px-3.5"
->
-<Share2 size={14} /> <span className="hidden min-[420px]:inline">シェア</span>
+{showSettings && (
+<>
+<button type="button" aria-label="設定を閉じる" onClick={() => setShowSettings(false)} className="boku-settings-backdrop" />
+<span className="boku-settings-pop" role="menu" aria-label="設定">
+{(() => { const SeasonIcon = SEASONS[season].icon; return (
+<button type="button" role="menuitemcheckbox" aria-checked={seasonOn} onClick={() => { play('chip'); buzz(8); setSeasonOn((v) => !v); }} className="boku-settings-row">
+<span className="inline-flex items-center gap-2"><SeasonIcon size={15} /> {SEASONS[season].label}の演出</span>
+<span className={`boku-settings-state ${seasonOn ? 'is-on' : ''}`}>{seasonOn ? 'ON' : 'OFF'}</span>
 </button>
+); })()}
+<button type="button" role="menuitemcheckbox" aria-checked={soundOn} onClick={() => { setSoundOn((v) => !v); if (!soundOn) setTimeout(() => sounds.tap(), 30); }} className="boku-settings-row">
+<span className="inline-flex items-center gap-2">{soundOn ? <Volume2 size={15} /> : <VolumeX size={15} />} 音</span>
+<span className={`boku-settings-state ${soundOn ? 'is-on' : ''}`}>{soundOn ? 'ON' : 'OFF'}</span>
+</button>
+<button type="button" role="menuitem" onClick={() => { setShowSettings(false); share(null); }} className="boku-settings-row">
+<span className="inline-flex items-center gap-2"><Share2 size={15} /> シェア</span>
+<span aria-hidden="true">→</span>
+</button>
+</span>
+</>
+)}
+</span>
 </div>
 </header>
 
@@ -2238,7 +2256,7 @@ No.{String(PLACES.findIndex((pl) => pl.id === selected.id) + 1).padStart(2, '0')
 {drawnId === selected.id && (
 <div className="mt-2 flex items-center gap-2 rounded-full bg-[#0a0a0a] py-1 pr-1 pl-3.5 text-white">
 <span className="min-w-0 flex-1 truncate text-xs font-extrabold">あなたはどれが出た？</span>
-<a href={BOKU_THREADS_URL} target="_blank" rel="noreferrer" onClick={() => answerDrawOnThreads(selected)} aria-label="Threadsで答える。投稿文をコピーしてThreadsを開く" className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-3 py-2 text-[11px] font-extrabold whitespace-nowrap text-[#0a0a0a]"><AtSign size={13} /> Threadsで答える</a>
+<a href={drawThreadsUrl(selected)} target="_blank" rel="noreferrer" onClick={() => { play('pop'); buzz(10); }} aria-label="Threadsで答える。文面入りの投稿画面を開く" className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-3 py-2 text-[11px] font-extrabold whitespace-nowrap text-[#0a0a0a]"><AtSign size={13} /> Threadsで答える</a>
 </div>
 )}
 {sheetExpanded && (
@@ -2452,6 +2470,12 @@ return (
 </div>
 );
 })()}
+{started && !longHintSeen && places.length > 0 && (
+<p className="boku-longpress-hint">
+<span>カードを長押しすると、店主の声が大きくなる</span>
+<button type="button" onClick={dismissLongHint} aria-label="長押しのヒントを閉じる"><X size={13} /></button>
+</p>
+)}
 {places.length === 0? (
 <div className="py-6 text-center">
 <p className="text-sm font-bold text-neutral-500">
@@ -2479,7 +2503,7 @@ onPointerDown={(e) => {
   clearTimeout(longPressRef.current.timer);
   longPressRef.current.timer = setTimeout(() => {
     longPressRef.current.fired = true; longPressRef.current.id = place.id;
-    play('pop'); buzz(14); setOwnerSpotId(place.id);
+    play('pop'); buzz(14); dismissLongHint(); setOwnerSpotId(place.id);
   }, 520);
 }}
 onPointerMove={(e) => { if (Math.abs(e.clientX - (longPressRef.current.x || 0)) > 10 || Math.abs(e.clientY - (longPressRef.current.y || 0)) > 10) clearTimeout(longPressRef.current.timer); }}
