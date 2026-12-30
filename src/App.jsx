@@ -2040,8 +2040,27 @@ aria-label="BOKU MAP"
 <span key={i} className="boku-letter" style={{ animationDelay: `${i * 55}ms` }}>{ch === ' ' ? '\u00A0' : ch}</span>
 ))}</span>
 </button>
-<span className="boku-beta-tag shrink-0 whitespace-nowrap px-1.5 py-0.5 text-[9px] font-extrabold tracking-[0.15em]">BETA</span>
-<div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
+<div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1">
+<button
+onClick={() => { play('pop'); buzz(10); setShowBadges(true); }}
+aria-label={`称号バッジ ${unlockedBadges.length}/${BADGE_DEFS.length} 解放済み。一覧を開く`}
+title={titleBadge ? titleBadge.name : '称号'}
+className="boku-header-badge inline-flex items-center gap-1 whitespace-nowrap text-[11px] font-extrabold"
+>
+{titleBadge ? (() => { const Icon = titleBadge.icon; return <Icon size={14} />; })() : <Award size={14} />}
+<span>{unlockedBadges.length}/{BADGE_DEFS.length}</span>
+</button>
+{(() => { const SeasonIcon = SEASONS[season].icon; return (
+<button
+onClick={() => { play('chip'); buzz(8); setSeasonOn((v) => !v); }}
+aria-pressed={seasonOn}
+aria-label={`${SEASONS[season].label}の演出 ${seasonOn ? 'ON' : 'OFF'}`}
+title={`${SEASONS[season].label}の演出 ${seasonOn ? 'ON' : 'OFF'}`}
+className={`boku-season-toggle inline-flex shrink-0 items-center ${seasonOn ? 'is-on' : ''}`}
+>
+<SeasonIcon size={14} />
+</button>
+); })()}
 <button
 onClick={toggleNight}
 aria-label={night ? '昼の地図にする' : '夜の地図にする'}
@@ -2068,48 +2087,9 @@ className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-f
 </header>
 
 <div className={`boku-controls shrink-0 px-3 transition-all duration-300 ease-out sm:px-5 pt-1 pb-1`}>
-{/* 1行目: 天気＋進捗＋称号＋季節を一行に統合（リストを圧迫しない） */}
-<div className={`flex items-center gap-2 overflow-hidden transition-all duration-300 ${controlsCompact ? 'max-h-0 opacity-0' : 'max-h-7 opacity-100'}`}>
-{(() => { const today = todayKyushuLine(now, weather); return (
-<p className="min-w-0 flex-1 truncate text-xs text-neutral-500" title={`${today.full}${weather ? ` ${weatherLine(weather)}` : ''} ベータ版・架空の店`}>
-<span className="boku-today-line font-extrabold text-neutral-700">{today.label}｜{today.body}</span>
-{weather ? (
-<span className="boku-weather-line font-bold text-neutral-600">
-{' '}{(() => { const Icon = WEATHER_ICON[weather.kind] || CloudSun; return <Icon size={13} className="inline -translate-y-px" aria-label={weatherLine(weather)} />; })()}
-</span>
-) : (
-<span className="font-bold text-neutral-600">{(() => { const h = now.getHours(); return h < 5 ? ' 夜更かしの九州散歩。' : h < 11 ? ' おはよう、九州。' : h < 17 ? ' どこ行く？' : h < 22 ? ' 夕方もいい。' : ' 夜は静かだね。'; })()}</span>
-)}
-</p>
-); })()}
-<span className="hidden shrink-0 items-center gap-1 whitespace-nowrap text-[11px] font-extrabold text-neutral-600 min-[420px]:inline-flex" aria-label={`訪れた店 ${visited.length}/${PLACES.length}`}>
-<span className="boku-en">VISITED</span> {visited.length >= PLACES.length ? '全店制覇' : `${visited.length}/${PLACES.length}`}
-</span>
-<button
-onClick={() => { play('pop'); buzz(10); setShowBadges(true); }}
-className="boku-badge-strip inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-neutral-300 bg-white py-1 pr-2.5 pl-1 text-[11px] font-extrabold shadow-sm"
-aria-label={`称号バッジ ${unlockedBadges.length}/${BADGE_DEFS.length} 解放済み。一覧を開く`}
->
-<span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-white" style={{ background: titleBadge ? titleBadge.color : '#a3a3a3' }}>
-{titleBadge ? (() => { const Icon = titleBadge.icon; return <Icon size={12} />; })() : <Award size={12} />}
-</span>
-<span className="hidden max-w-24 truncate min-[420px]:inline">{titleBadge ? titleBadge.name : '称号'}</span>
-<span className="text-neutral-400">{unlockedBadges.length}/{BADGE_DEFS.length}</span>
-</button>
-{(() => { const SeasonIcon = SEASONS[season].icon; return (
-<button
-onClick={() => { play('chip'); buzz(8); setSeasonOn((v) => !v); }}
-aria-pressed={seasonOn}
-aria-label={`${SEASONS[season].label}の演出 ${seasonOn ? 'ON' : 'OFF'}`}
-title={`${SEASONS[season].label}の演出 ${seasonOn ? 'ON' : 'OFF'}`}
-className={`boku-season-toggle inline-flex shrink-0 items-center rounded-full p-1.5 ${seasonOn ? 'is-on' : ''}`}
->
-<SeasonIcon size={14} />
-</button>
-); })()}
-</div>
-{/* 2行目: 検索はアイコン化。主役は「一軒」と「気分コース」 */}
-<div className={`flex gap-2 transition-all duration-300 ${controlsCompact ? 'mt-0' : 'mt-1.5'}`}>
+{/* 上部は2行だけ: 検索/DRAW/MOOD と 県/SAVED。今日の九州・天気は表紙に一本化 */}
+{/* 1行目: 検索はアイコン化。主役はDRAW */}
+<div className="flex gap-2">
 {(searchOpen || query) ? (
 <label className="boku-search flex min-w-0 flex-1 items-center gap-2 rounded-full border border-neutral-300 bg-white px-4 py-1.5">
 <Search size={16} className="shrink-0 text-neutral-400" />
@@ -2140,13 +2120,17 @@ className={`boku-course-btn inline-flex flex-1 items-center justify-center gap-1
 </div>
 {(searchOpen || query) && (
 <div className="boku-search-words mt-2 flex gap-1.5 overflow-x-auto" aria-label="気分ワードで探す">
-{['朝', '夜', 'うつわ', 'おしゃれ', 'のんびり', '雨の日', 'コーヒー'].map((w) => (
+{['朝', '夜', 'うつわ', 'おしゃれ', 'のんびり', '雨の日'].map((w) => (
 <button key={w} onClick={() => { play('chip'); buzz(8); setQuery(query === w ? '' : w); }} aria-pressed={query === w} className={chip(query === w)}>{w}</button>
+))}
+<span aria-hidden="true" className="mx-0.5 h-5 w-px shrink-0 self-center bg-neutral-300" />
+{CATEGORIES.filter((cat) => cat !== 'すべて').map((cat) => (
+<button key={cat} onClick={() => { play('chip'); buzz(8); setCategory(category === cat ? 'すべて' : cat); }} aria-pressed={category === cat} className={chip(category === cat)}>{cat}</button>
 ))}
 </div>
 )}
-{/* 3行目: 県・カテゴリ・保存を1行に統合 */}
-<div className={`boku-chip-row flex items-center gap-1.5 overflow-x-auto transition-all duration-300 ${controlsCompact ? 'mt-1' : 'mt-1.5'}`}>
+{/* 2行目: 県とSAVEDだけ。カテゴリは検索の中、リストをスクロールしたら畳む */}
+<div className={`boku-chip-row flex items-center gap-1.5 overflow-x-auto transition-all duration-300 ${controlsCompact ? 'mt-0 max-h-0 opacity-0 pointer-events-none' : 'mt-1 max-h-9 opacity-100'}`} aria-hidden={controlsCompact}>
 {PREFECTURES.map((pref) => (
 <button
 key={pref}
@@ -2158,38 +2142,25 @@ fitPlaces(mapRef.current, pref === 'すべて' ? PLACES : PLACES.filter((p) => p
 }}
 className={chip(prefecture === pref)}
 >
-{pref}{pref !== 'すべて' && <span className="ml-1 opacity-50">{PLACES.filter((p) => p.prefecture === pref).length}</span>}
+{pref}
 </button>
 ))}
-<span aria-hidden="true" className="mx-0.5 h-5 w-px shrink-0 bg-neutral-300" />
-{CATEGORIES.filter((cat) => cat !== 'すべて').map((cat) => (
-<button key={cat} onClick={() => { play('chip'); buzz(8); setCategory(category === cat ? 'すべて' : cat); }} aria-pressed={category === cat} className={chip(category === cat)}>
-{cat}
-</button>
-))}
+ {category !== 'すべて' && (
+<button onClick={() => { play('chip'); buzz(8); setCategory('すべて'); }} aria-label={`カテゴリ「${category}」を解除`} className={`${chip(true)} boku-active-cat`}>{category} ×</button>
+)}
 <button onClick={() => {
 play('chip'); buzz(8);
 const next = !(savedOnly || savedMapOnly);
 if (next && !saved.length) { celebrate('保存した店はまだない。気になる店を保存してみて'); return; }
 setSavedOnly(next); setSavedMapOnly(next); setSelectedId(null);
 fitPlaces(mapRef.current, next ? PLACES.filter((pl) => saved.includes(pl.id)) : PLACES, { duration: 850, maxZoom: next ? 9.2 : 7.4 });
-}} aria-pressed={savedOnly || savedMapOnly} className={`${chip(savedOnly || savedMapOnly)} boku-saved-shortcut`} title="保存した店だけをリストと地図に表示">
-<Bookmark size={13} strokeWidth={1.75} className="mr-1 inline" /><span className="boku-en mr-1">SAVED</span>保存した店だけ{saved.length ? ` ${saved.length}` : ''}
+}} aria-pressed={savedOnly || savedMapOnly} className={`${chip(savedOnly || savedMapOnly)} boku-saved-shortcut`} aria-label="保存した店だけをリストと地図に表示" title="保存した店だけをリストと地図に表示">
+<Bookmark size={13} strokeWidth={1.75} className="mr-1 inline" />MY LIST{saved.length ? ` ${saved.length}` : ''}
 </button>
-{saved.length > 0 && (
-<button onClick={shareSavedImage} className={chip(false)} title="保存マップを画像でシェア・保存">
-<ImageDown size={13} strokeWidth={1.75} className="mr-1 inline" /><span className="boku-en mr-1">SHARE</span>保存マップ
-</button>
-)}
-{(saved.length >= 2 || showRoute) && (
-<button onClick={() => { play('chip'); setShowRoute((v) => !v); }} aria-pressed={showRoute} className={chip(showRoute)}>
-<Route size={13} strokeWidth={1.75} className="mr-1 inline" /><span className="boku-en mr-1">ROUTE</span>保存ルート
-</button>
-)}
 </div>
 </div>
 
-<div className={`boku-map-wrap relative shrink-0 transition-[height] duration-500 ease-[cubic-bezier(.22,1,.36,1)] ${selectedId || focusId ? 'boku-has-focus' : ''} ${mapExpanded ? 'h-[54dvh] sm:h-[58dvh]' : listCompact ? 'h-[25dvh] sm:h-[42dvh]' : 'h-[29dvh] sm:h-[42dvh]'}`}>
+<div className={`boku-map-wrap relative shrink-0 transition-[height] duration-500 ease-[cubic-bezier(.22,1,.36,1)] ${selectedId || focusId ? 'boku-has-focus' : ''} ${mapExpanded ? 'h-[54dvh] sm:h-[58dvh]' : listCompact ? 'h-[28dvh] sm:h-[42dvh]' : 'h-[33dvh] sm:h-[42dvh]'}`}>
 <div id="boku-map" className="h-full w-full" />
 <div className={`boku-map-air ${night ? 'is-night' : timeSlot(now.getHours()) === 'morning' ? 'is-morning' : 'is-day'} ${weather && ['rain', 'snow', 'thunder', 'fog'].includes(weather.kind) ? 'is-rain' : ''}`} aria-hidden="true" />
 {seasonOn && <div className={`boku-season-tint boku-tint-${season}`} aria-hidden="true" />}
@@ -2412,11 +2383,13 @@ return (
 ))}
 <span className="shrink-0 pl-1 text-[10px] font-extrabold text-neutral-300">{visitedPrefs.size >= 7 ? '九州一周' : `あと${7 - visitedPrefs.size}県`}</span>
 </div>
-<div className="mt-2.5 flex flex-wrap gap-2">
-<a href={BOKU_INSTAGRAM_URL} target="_blank" rel="noreferrer" aria-label="Instagramで見る（@boku_magazine）" className="inline-flex items-center gap-1 rounded-full border border-white/40 px-3 py-1.5 text-[11px] font-bold whitespace-nowrap"><Instagram size={13} /> Instagramで見る</a>
-<a href={BOKU_THREADS_URL} target="_blank" rel="noreferrer" aria-label="Threadsで話す（@boku_magazine）" className="inline-flex items-center gap-1 rounded-full border border-white/40 px-3 py-1.5 text-[11px] font-bold whitespace-nowrap"><AtSign size={13} /> Threadsで話す</a>
-<a href={BOKU_NOTE_URL} target="_blank" rel="noreferrer" aria-label="noteで読む（BOKU）" className="inline-flex items-center gap-1 rounded-full border border-white/40 px-3 py-1.5 text-[11px] font-bold whitespace-nowrap">noteで読む</a>
+ {(saved.length >= 2 || showRoute) && (
+<div className="mt-2.5">
+<button onClick={() => { play('chip'); setShowRoute((v) => !v); }} aria-pressed={showRoute} className="inline-flex items-center gap-1.5 rounded-full border border-white/40 px-3 py-1.5 text-[11px] font-bold whitespace-nowrap">
+<Route size={13} strokeWidth={1.75} /><span className="boku-en">ROUTE</span>{showRoute ? '保存ルートを消す' : '保存ルートを見る'}
+</button>
 </div>
+)}
 </div>
 );
 })()}
@@ -2536,21 +2509,13 @@ active
 <span className="min-w-0 flex-1">
 <span className="flex min-w-0 items-start gap-2">
 {place.quote && (
-<span className={`boku-card-quote min-w-0 flex-1 truncate text-[15px] leading-snug font-extrabold tracking-tight ${active ? 'text-neutral-50' : 'text-[#0a0a0a]'}`}>
+<span className={`boku-card-quote min-w-0 flex-1 text-[15px] leading-snug font-extrabold tracking-tight ${active ? 'text-neutral-50' : 'text-[#0a0a0a]'}`}>
 「{place.quote}」
 </span>
 )}
 {visited.includes(place.id) ? (
 <span className={`boku-state-badge shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap ${actionPulse?.id === place.id && actionPulse.type === 'visited' ? 'is-action-pulse ' : ''}${active ? 'border-white/60 text-white' : 'border-neutral-800 bg-neutral-800 text-white'}`}>
 <span className="boku-en">VISITED</span> 訪れた
-</span>
-) : night && (place.slots || []).includes('night') ? (
-<span className={`boku-night-badge shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap ${active ? 'border-white/50 text-white' : 'border-neutral-300 bg-neutral-50 text-neutral-600'}`}>
-<span className="boku-en">NIGHT</span> 夜も開いてる
-</span>
-) : weatherBadge(place, weather) ? (
-<span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-extrabold whitespace-nowrap ${active ? 'border-white/60 text-white' : 'border-neutral-300 text-neutral-500'}`}>
-{weatherBadge(place, weather)}
 </span>
 ) : null}
 </span>
@@ -2581,10 +2546,6 @@ active
 })}
 </ul>
 )}
-<div className="boku-quiet-links">
-<a href={BOKU_INSTAGRAM_URL} target="_blank" rel="noreferrer">Instagram</a>
-<a href={BOKU_NOTE_URL} target="_blank" rel="noreferrer">note</a>
-</div>
 <p className="pt-4 pb-4 text-center text-[10px] leading-relaxed tracking-[0.14em] text-neutral-400 uppercase">
 BETA版 — 掲載店・店主・住所はすべて架空です
 </p>
@@ -2608,11 +2569,6 @@ BETA版 — 掲載店・店主・住所はすべて架空です
 </li>
 ))}
 </ul>
-<div className="boku-social-links">
-<a href={BOKU_INSTAGRAM_URL} target="_blank" rel="noreferrer">Instagram</a>
-<a href={BOKU_THREADS_URL} target="_blank" rel="noreferrer">Threads</a>
-<a href={BOKU_NOTE_URL} target="_blank" rel="noreferrer">note</a>
-</div>
 <p className="pt-4 pb-4 text-center text-[10px] leading-relaxed tracking-[0.14em] text-neutral-400 uppercase">
 BETA版 — 掲載店・店主・住所はすべて架空です
 </p>
@@ -2636,11 +2592,6 @@ BETA版 — 掲載店・店主・住所はすべて架空です
 </li>
 ))}
 </ul>
-<div className="boku-social-links">
-<a href={BOKU_INSTAGRAM_URL} target="_blank" rel="noreferrer">Instagram</a>
-<a href={BOKU_THREADS_URL} target="_blank" rel="noreferrer">Threads</a>
-<a href={BOKU_NOTE_URL} target="_blank" rel="noreferrer">note</a>
-</div>
 <p className="pt-4 pb-4 text-center text-[10px] leading-relaxed tracking-[0.14em] text-neutral-400 uppercase">
 BETA版 — 掲載店・店主・住所はすべて架空です
 </p>
@@ -2664,11 +2615,6 @@ BETA版 — 掲載店・店主・住所はすべて架空です
 </li>
 ))}
 </ul>
-<div className="boku-social-links">
-<a href={BOKU_INSTAGRAM_URL} target="_blank" rel="noreferrer">Instagram</a>
-<a href={BOKU_THREADS_URL} target="_blank" rel="noreferrer">Threads</a>
-<a href={BOKU_NOTE_URL} target="_blank" rel="noreferrer">note</a>
-</div>
 <p className="pt-4 pb-4 text-center text-[10px] leading-relaxed tracking-[0.14em] text-neutral-400 uppercase">
 BETA版 — 掲載店・店主・住所はすべて架空です
 </p>
@@ -2709,8 +2655,7 @@ action = () => focusPlace(savedNext);
 label = `${nextPref}の店を見る（あと${7 - visitedPrefs.size}県）`;
 action = () => { play('chip'); buzz(8); setPrefecture(nextPref); fitPlaces(mapRef.current, PLACES.filter((pl) => pl.prefecture === nextPref), { duration: 850, maxZoom: 9.2 }); };
 } else {
-label = '気分コースを作る';
-action = () => { play('drop'); buzz(10); setShowMoods(true); };
+return null;
 }
 return (
 <button onClick={action} className="boku-next-action is-dock-secondary" aria-label={label}>
@@ -2729,10 +2674,7 @@ className={`boku-request-fab is-dock-secondary fixed z-[900] flex min-h-[52px] i
 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[#0a0a0a]">
 <Plus size={22} strokeWidth={2.75} />
 </span>
-<span className="min-w-0 flex-1 leading-tight">
-<span className="boku-en boku-en-onink block">RECOMMEND</span><span className="block text-sm font-extrabold tracking-tight whitespace-nowrap">推したい人、誰？</span>
-</span>
-<span aria-hidden="true" className="shrink-0 text-lg font-extrabold">→</span>
+<span className="min-w-0 flex-1 text-sm font-extrabold tracking-tight whitespace-nowrap">推したい人、誰？</span>
 </button>
 )}
 
