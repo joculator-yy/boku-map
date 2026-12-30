@@ -170,6 +170,58 @@ const sounds = {
 };
 const buzz = (ms = 10) => { try { navigator.vibrate?.(ms); } catch {} };
 
+// TODAY'S PICKS: 紙を運ぶ音。ノイズを帯域フィルタに通し、指の速さで音量と高さが変わる。
+let paperDragNode = null;
+function noiseBuffer(ac) {
+  const buf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+  const ch = buf.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < ch.length; i++) { const w = Math.random() * 2 - 1; last = last * 0.72 + w * 0.28; ch[i] = last * 1.8; }
+  return buf;
+}
+function startPaperDrag() {
+  if (paperDragNode) return;
+  const ac = ctx();
+  const src = ac.createBufferSource(); src.buffer = noiseBuffer(ac); src.loop = true;
+  const filter = ac.createBiquadFilter(); filter.type = 'bandpass'; filter.frequency.value = 780; filter.Q.value = 0.65;
+  const gain = ac.createGain(); gain.gain.value = 0;
+  src.connect(filter).connect(gain).connect(ac.destination); src.start();
+  paperDragNode = { ac, src, filter, gain };
+}
+function updatePaperDrag(intensity = 0, speed = 0) {
+  if (!paperDragNode) return;
+  const { ac, filter, gain } = paperDragNode;
+  const level = Math.min(1, Math.max(0, intensity));
+  const target = level <= 0.02 ? 0 : 0.003 + level * 0.026;
+  gain.gain.cancelScheduledValues(ac.currentTime);
+  gain.gain.setTargetAtTime(target, ac.currentTime, 0.045);
+  filter.frequency.setTargetAtTime(620 + level * 900 + Math.min(500, Math.abs(speed) * 260), ac.currentTime, 0.05);
+}
+function stopPaperDrag() {
+  if (!paperDragNode) return;
+  const node = paperDragNode; paperDragNode = null;
+  const t = node.ac.currentTime;
+  node.gain.gain.cancelScheduledValues(t);
+  node.gain.gain.setTargetAtTime(0, t, 0.035);
+  window.setTimeout(() => { try { node.src.stop(); } catch {} }, 160);
+}
+function paperBurst({ dur = 0.26, gain = 0.045, from = 560, to = 1700 } = {}) {
+  const ac = ctx(); const t = ac.currentTime;
+  const src = ac.createBufferSource(); src.buffer = noiseBuffer(ac);
+  const filter = ac.createBiquadFilter(); filter.type = 'bandpass'; filter.Q.value = 0.8;
+  filter.frequency.setValueAtTime(from, t);
+  filter.frequency.exponentialRampToValueAtTime(to, t + dur);
+  const g = ac.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(gain, t + dur * 0.32);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(filter).connect(g).connect(ac.destination);
+  src.start(t); src.stop(t + dur + 0.05);
+}
+const paperThrow = (go) => paperBurst(go ? { dur: 0.3, gain: 0.042, from: 520, to: 1850 } : { dur: 0.26, gain: 0.036, from: 1500, to: 480 });
+const paperReturn = () => paperBurst({ dur: 0.14, gain: 0.016, from: 900, to: 520 });
+const paperThreshold = () => paperBurst({ dur: 0.09, gain: 0.02, from: 1100, to: 1700 });
+
 // モノトーンの紙吹雪。保存とルーレット確定のごほうび。
 function confetti(x = window.innerWidth / 2, y = window.innerHeight / 2, n = 26) {
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -1318,10 +1370,10 @@ export default function App() {
     window.history.replaceState(null, '', url);
   }, [selectedId]);
 
-  const toggleSave = (id, e) => {
+  const toggleSave = (id, e, opts = {}) => {
     const adding = !saved.includes(id);
     if (adding) pulseAction(id, 'saved');
-    play(adding ? 'save' : 'unsave');
+    if (!opts.silent) play(adding ? 'save' : 'unsave');
     buzz(adding ? [9, 38, 11] : 8);
     if (adding) { confetti(e?.clientX, e?.clientY, 14); celebrate(`MY LIST ${saved.length + 1}軒`); }
     setSaved((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
@@ -1773,13 +1825,14 @@ const paintPickCard = (x, y = 0) => {
     stack.style.setProperty('--pick-pass', String(Math.min(1, Math.max(0, -x / 72))));
   }
 };
-const answerPick = (go, e) => {
+const playDirect = (fn) => { if (!soundOn) return; try { fn(); } catch {} };
+const answerPick = (go, e, alreadySounded = false) => {
   e?.stopPropagation?.();
   if (go) {
     setPickGoIds((prev) => (prev.includes(pick.id) ? prev : [...prev, pick.id]));
-    if (!saved.includes(pick.id)) toggleSave(pick.id, e);
-    else { play('save'); buzz([9, 38, 11]); }
-  } else { play('pop'); buzz(8); }
+    if (!saved.includes(pick.id)) toggleSave(pick.id, e, { silent: alreadySounded });
+    else { if (!alreadySounded) play('save'); buzz([9, 38, 11]); }
+  } else { if (!alreadySounded) play('pop'); buzz(8); }
   pickDragRef.current = null;
   resetPickCard();
   setPickDrag({ x: 0, dragging: false, exiting: false });
@@ -1790,9 +1843,13 @@ const exitPickCard = (go, e, velocity = 0) => {
   const card = pickCardRef.current;
   const fromX = pickDragRef.current?.x || 0;
   pickDragRef.current = null;
+  stopPaperDrag();
+  // 確定の瞬間に紙が飛ぶ音＋GOは鈴、PASSは木のポップ（控えめに重ねる）
+  playDirect(() => paperThrow(go));
+  if (go) play('save'); else playDirect(() => sounds.pop());
   setPickDrag({ x: fromX, dragging: false, exiting: true });
   if (!card || reducedMotion) {
-    window.setTimeout(() => answerPick(go, e), 0);
+    window.setTimeout(() => answerPick(go, e, true), 0);
     return;
   }
   const width = card.offsetWidth || 320;
@@ -1805,7 +1862,7 @@ const exitPickCard = (go, e, velocity = 0) => {
     { transform: `translate3d(${toX}px, ${go ? -18 : 14}px, 0) rotate(${go ? 13 : -13}deg)`, opacity: 0.92 },
   ], { duration, easing: 'cubic-bezier(.22,.75,.25,1)', fill: 'forwards' });
   let done = false;
-  const finish = () => { if (!done) { done = true; answerPick(go, e); } };
+  const finish = () => { if (!done) { done = true; answerPick(go, e, true); } };
   animation.finished.then(finish).catch(finish);
   window.setTimeout(finish, duration + 80);
 };
@@ -1824,7 +1881,9 @@ const pickPointerDown = (e) => {
     lastX: e.clientX,
     lastT: performance.now(),
     velocity: 0,
+    crossed: false,
   };
+  playDirect(startPaperDrag);
   e.currentTarget.setPointerCapture?.(e.pointerId);
   setPickDrag({ x: 0, dragging: true, exiting: false });
 };
@@ -1844,6 +1903,11 @@ const pickPointerMove = (e) => {
   d.x = x;
   d.y = rawY;
   paintPickCard(x, rawY);
+  const speed = Math.abs(d.velocity);
+  playDirect(() => updatePaperDrag(Math.min(1, Math.abs(x) / 110) * 0.55 + Math.min(1, speed / 1.1) * 0.45, d.velocity));
+  const crossed = Math.abs(x) >= 72;
+  if (crossed && !d.crossed) { playDirect(paperThreshold); buzz(6); }
+  d.crossed = crossed;
 };
 const pickPointerEnd = (e) => {
   const d = pickDragRef.current;
@@ -1858,6 +1922,8 @@ const pickPointerEnd = (e) => {
     return;
   }
   pickDragRef.current = null;
+  stopPaperDrag();
+  if (Math.abs(dx) > 8) playDirect(paperReturn);
   setPickDrag({ x: 0, dragging: false, exiting: false });
   const card = pickCardRef.current;
   if (!card || reducedMotion) { resetPickCard(); return; }
@@ -1873,6 +1939,30 @@ const pickPointerEnd = (e) => {
   pickStackRef.current?.style.setProperty('--pick-go', '0');
   pickStackRef.current?.style.setProperty('--pick-pass', '0');
 };
+const renderPickFace = (place, index) => (
+<div className="boku-pick-face-inner">
+<div className="boku-pick-main">
+<span aria-hidden="true" className="boku-photo-frame boku-owner-frame boku-today-owner boku-pick-owner shrink-0" style={catVars(place.category)}>
+<OwnerAvatar place={place} photo={ownerPhotos[place.id]} />
+<span className="boku-owner-cat" dangerouslySetInnerHTML={{ __html: CATEGORY_ICONS[place.category] || FALLBACK_ICON }} />
+</span>
+<span className="boku-pick-copy">
+<span className="boku-caption boku-pick-kicker">No.0{index + 1} — {place.prefecture}・{place.city}</span>
+<span className="boku-pick-quote">「{place.quote}」</span>
+</span>
+</div>
+<div className="boku-pick-meta">
+<span className="boku-pick-who">
+<span className="boku-pick-name">{place.name}</span>
+<span className="boku-pick-person">{place.person}{saved.includes(place.id) ? '｜SAVED 保存済み' : ''}</span>
+</span>
+<span className="boku-pick-place">
+<span>{place.address}</span>
+<span>{place.hours}</span>
+</span>
+</div>
+</div>
+);
 const visitedPrefsCount = new Set(PLACES.filter((pl) => visited.includes(pl.id)).map((pl) => pl.prefecture)).size;
 const start = (e) => { setStarted(true); play('drop'); buzz([12, 40, 12]); confetti(e.clientX || window.innerWidth / 2, e.clientY || window.innerHeight / 2, 24); };
 return (
@@ -1897,17 +1987,7 @@ className="boku-splash boku-cover fixed inset-0 z-[3000] flex cursor-pointer fle
 <div key={pick.id} ref={pickStackRef} className="boku-pick-stack" style={{ '--pick-progress': 0, '--pick-go': 0, '--pick-pass': 0 }}>
 {picks[pickStep + 1] && (
 <div aria-hidden="true" className="boku-pick-next">
-<div className="flex items-center gap-3.5">
-<span className="boku-photo-frame boku-owner-frame boku-today-owner shrink-0" style={catVars(picks[pickStep + 1].category)}>
-<OwnerAvatar place={picks[pickStep + 1]} photo={ownerPhotos[picks[pickStep + 1].id]} />
-</span>
-<span className="min-w-0 flex-1">
-<span className="boku-caption block">No.0{pickStep + 2} — {picks[pickStep + 1].prefecture}・{picks[pickStep + 1].city}</span>
-<span className="mt-1.5 block text-[19px] leading-snug font-extrabold tracking-tight">「{picks[pickStep + 1].quote}」</span>
-<span className="mt-2 block truncate text-[13px] font-extrabold">{picks[pickStep + 1].name}</span>
-<span className="boku-caption mt-0.5 block truncate">{picks[pickStep + 1].person}</span>
-</span>
-</div>
+{renderPickFace(picks[pickStep + 1], pickStep + 1)}
 </div>
 )}
 <div key={pick.id} ref={pickCardRef} className={`boku-pick-card boku-pick-swipe${pickDrag.dragging ? ' is-dragging' : ''}${pickDrag.exiting ? ' is-exiting' : ''}`}
@@ -1916,18 +1996,7 @@ onClick={(e) => e.stopPropagation()}
 aria-label={`${pick.name}。カードを右へ運ぶとGO、左へ運ぶとPASS`}>
 <span aria-hidden="true" className="boku-pick-stamp is-pass">PASS</span>
 <span aria-hidden="true" className="boku-pick-stamp is-go">GO</span>
-<div className="flex items-center gap-3.5">
-<span aria-hidden="true" className="boku-photo-frame boku-owner-frame boku-today-owner shrink-0" style={catVars(pick.category)}>
-<OwnerAvatar place={pick} photo={ownerPhotos[pick.id]} />
-<span className="boku-owner-cat" dangerouslySetInnerHTML={{ __html: CATEGORY_ICONS[pick.category] || FALLBACK_ICON }} />
-</span>
-<span className="min-w-0 flex-1">
-<span className="boku-caption block">No.0{pickStep + 1} — {pick.prefecture}・{pick.city}</span>
-<span className="mt-1.5 block text-[19px] leading-snug font-extrabold tracking-tight">「{pick.quote}」</span>
-<span className="mt-2 block truncate text-[13px] font-extrabold">{pick.name}</span>
-<span className="boku-caption mt-0.5 block truncate">{pick.person}{saved.includes(pick.id) ? '｜SAVED 保存済み' : ''}</span>
-</span>
-</div>
+{renderPickFace(pick, pickStep)}
 </div>
 </div>
 <div className="boku-pick-actions mt-4 flex gap-2">

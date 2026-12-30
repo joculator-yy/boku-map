@@ -1953,3 +1953,39 @@ body .text-neutral-500 { color: #4f4a42; }
 @media (prefers-reduced-motion: reduce) {
   .boku-pick-next { transition: none; }
 }
+
+/* TODAY'S PICKS 2026-12-30: 文字切れなしのカード面。引用が主役、店名・人・住所・営業時間は下段に全部出す */
+.boku-pick-stack { height: 208px; }
+.boku-pick-card, .boku-pick-next { padding: 18px; }
+.boku-pick-face-inner { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.boku-pick-main { display: flex; align-items: flex-start; gap: 14px; min-width: 0; }
+.boku-cover .boku-pick-owner { width: 82px; height: 82px; border-radius: 3px; }
+.boku-pick-copy { flex: 1 1 auto; min-width: 0; padding-top: 2px; }
+.boku-pick-kicker { display: block; line-height: 1.5; overflow-wrap: anywhere; }
+.boku-pick-quote {
+  display: block; margin-top: 7px;
+  font-size: 18px; line-height: 1.52; font-weight: 800; letter-spacing: -.01em;
+  overflow-wrap: anywhere; word-break: normal; line-break: strict;
+}
+.boku-pick-meta {
+  margin-top: auto; padding-top: 12px;
+  border-top: 1px solid rgba(17,17,16,.16);
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 14px;
+}
+.boku-pick-who { flex: 1 1 auto; min-width: 0; }
+.boku-pick-name { display: block; font-size: 15px; line-height: 1.4; font-weight: 800; overflow-wrap: anywhere; }
+.boku-pick-person { display: block; margin-top: 2px; font-size: 11px; line-height: 1.5; font-weight: 700; color: #57534a; overflow-wrap: anywhere; }
+.boku-pick-place {
+  flex: 0 1 46%; min-width: 0; text-align: right;
+  font-size: 10px; letter-spacing: -.02em; line-height: 1.55; font-weight: 700; color: #57534a;
+}
+.boku-pick-place span { display: block; overflow-wrap: anywhere; }
+.boku-pick-actions button { min-width: 0; white-space: nowrap; }
+@media (max-width: 359px) {
+  .boku-pick-stack { height: 224px; }
+  .boku-pick-card, .boku-pick-next { padding: 15px; }
+  .boku-cover .boku-pick-owner { width: 68px; height: 68px; }
+  .boku-pick-quote { font-size: 16.5px; }
+  .boku-pick-meta { gap: 10px; }
+  .boku-pick-place { flex-basis: 40%; }
+}
