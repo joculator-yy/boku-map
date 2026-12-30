@@ -1517,6 +1517,12 @@ header :focus-visible { outline-color: var(--boku-ink); }
 .boku-pick-progress span.is-done { background: var(--boku-ink); }
 .boku-pick-progress span.is-now { background: var(--boku-accent); }
 .boku-pick-face { animation: boku-row-soft .45s cubic-bezier(.22,1,.36,1) both; }
+.boku-pick-swipe { position: relative; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; transition: transform .32s cubic-bezier(.22,1,.36,1), opacity .23s ease; will-change: transform; }
+.boku-pick-swipe.is-dragging { cursor: grabbing; transition: none; }
+.boku-pick-swipe.is-exiting { transition: transform .23s cubic-bezier(.22,1,.36,1), opacity .23s ease; pointer-events: none; }
+.boku-pick-stamp { position: absolute; top: 10px; z-index: 2; padding: 3px 9px; border: 2px solid currentColor; border-radius: 2px; font-size: 13px; font-weight: 900; letter-spacing: .18em; pointer-events: none; }
+.boku-pick-stamp.is-go { left: 2px; color: var(--boku-accent); transform: rotate(-6deg); }
+.boku-pick-stamp.is-pass { right: 2px; color: #57534a; transform: rotate(6deg); }
 .boku-cover .boku-pick-pass {
   background: transparent; color: #8a857a; border: 1px solid rgba(17,17,16,.28);
   border-radius: 2px; text-decoration: none; padding-left: 0;
