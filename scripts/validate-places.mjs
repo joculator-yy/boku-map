@@ -21,6 +21,11 @@ for (const p of PLACES) {
   req(!!p.instagram, '店の Instagram がない');
   req(!!p.access, 'アクセス access がない');
   req(!!p.parking, '駐車場 parking がない');
+  req(!!p.permission, '掲載許可 permission がない');
+  if (p.closedDays && (!Array.isArray(p.closedDays) || p.closedDays.some(d=>![0,1,2,3,4,5,6].includes(d)))) errors.push(`${tag}: closedDays は0-6の配列`);
+  if (p.openHours && !/^\d{1,2}:\d{2}$/.test(p.openHours.from||'') || p.openHours && !/^\d{1,2}:\d{2}$/.test(p.openHours.to||'')) errors.push(`${tag}: openHours.from/to は H:MM`);
+  if (p.verifiedAt) { const age=(Date.now()-new Date(p.verifiedAt+'T00:00:00+09:00'))/86400000; if (age>180) req(false, `最終確認日が180日以上前 (${p.verifiedAt})`); if (age<-1) errors.push(`${tag}: verifiedAt が未来`); }
+  if (p.real && !/\d/.test(p.address||'')) errors.push(`${tag}: 実店の住所に番地等がない`);
 }
 warnings.forEach(w => console.warn('warn:', w));
 if (errors.length) { errors.forEach(e => console.error('error:', e)); process.exit(1); }

@@ -5,10 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "node scripts/validate-places.mjs && node scripts/generate-place-pages.mjs && vite build",
+    "build": "node scripts/validate-places.mjs && node scripts/generate-place-pages.mjs && vite build && node scripts/check-bundle.mjs",
     "preview": "vite preview",
     "validate": "node scripts/validate-places.mjs",
-    "generate:places": "node scripts/generate-place-pages.mjs"
+    "generate:places": "node scripts/generate-place-pages.mjs",
+    "check:bundle": "node scripts/check-bundle.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.469.0",
