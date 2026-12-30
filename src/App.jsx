@@ -866,6 +866,21 @@ function distanceKm(a, b) {
 
 // 地図の地名ラベルを薄くし、店ピンが主役になるようにする。
 // POI等の細かい文字は消し、県・市などの地名だけ静かに残す。
+function openStatus(place, date = new Date()) {
+  const m = String(place.hours || '').match(/(\d{1,2}):(\d{2})\s*[–-]\s*(\d{1,2}):(\d{2})/);
+  if (!m) return null;
+  const dayNames = ['日曜','月曜','火曜','水曜','木曜','金曜','土曜'];
+  if (String(place.hours).includes(`${dayNames[date.getDay()]}定休`)) return { label: '本日定休', open: false };
+  const cur = date.getHours() * 60 + date.getMinutes();
+  const from = Number(m[1]) * 60 + Number(m[2]);
+  let to = Number(m[3]) * 60 + Number(m[4]); if (to === 0) to = 24 * 60;
+  const open = cur >= from && cur < to;
+  return { label: open ? `営業中 · ${m[3]}:${m[4]}まで` : cur < from ? `本日 ${m[1]}:${m[2]}から` : '本日の営業は終了', open };
+}
+function freshnessClass(updated) {
+  const days = Math.floor((Date.now() - new Date(`${updated}T00:00:00+09:00`).getTime()) / 86400000);
+  return days > 14 ? 'is-stale' : days > 3 ? 'is-aging' : 'is-fresh';
+}
 function quietMapLabels(map) {
   try {
     const layers = map.getStyle()?.layers || [];
@@ -935,7 +950,7 @@ export default function App() {
   const [drawnId, setDrawnId] = useState(null); // 引いた一軒（Threadsで比べる入口）
   const [course, setCourse] = useState(() => {
     try {
-      const raw = new URLSearchParams(window.location.search).get('course');
+      const raw = new URLSearchParams(window.location.search).get('course') || (() => { try { const c = JSON.parse(storageGet('boku-map-course') || 'null'); return c?.mood && c?.ids?.length ? `${c.mood}:${c.ids.join(',')}` : null; } catch { return null; } })();
       if (!raw) return null;
       const [mood, ids] = raw.split(':');
       const list = [...new Set((ids || '').split(',').filter((id) => PLACES.some((pl) => pl.id === id)))].slice(0, 3);
@@ -1123,8 +1138,8 @@ export default function App() {
 
   useEffect(() => {
     const url = new URL(window.location.href);
-    if (course) url.searchParams.set('course', `${course.mood}:${course.ids.join(',')}`);
-    else url.searchParams.delete('course');
+    if (course) { url.searchParams.set('course', `${course.mood}:${course.ids.join(',')}`); storageSet('boku-map-course', JSON.stringify(course)); }
+    else { url.searchParams.delete('course'); storageSet('boku-map-course', ''); }
     window.history.replaceState(window.history.state, '', url);
   }, [course]);
 
@@ -1455,6 +1470,10 @@ export default function App() {
       }
     } else { play('unsave'); buzz(8); }
     setVisited((prev) => (adding ? (prev.includes(place.id) ? prev : [...prev, place.id]) : prev.filter((x) => x !== place.id)));
+    if (adding && course?.ids.includes(place.id)) {
+      const nextId = course.ids.find((id) => id !== place.id && !visited.includes(id));
+      if (nextId) setTimeout(() => { const np = PLACES.find((pl) => pl.id === nextId); if (np) focusPlace(np); }, 650);
+    }
   };
 
   const toggleNight = () => {
@@ -1513,6 +1532,15 @@ export default function App() {
     document.querySelector(`[data-place-card="${selectedId}"]`)
       ?.scrollIntoView({ block: 'center', behavior: reducedMotion ? 'auto' : 'smooth' });
   }, [selectedId, reducedMotion]);
+
+  useEffect(() => {
+    const place = PLACES.find((pl) => pl.id === selectedId);
+    document.title = place ? `${place.name}｜BOKU MAP` : course ? '気分コース｜BOKU MAP' : 'BOKU MAP';
+    const desc = place ? `${place.prefecture}・${place.city} ${place.name}。${place.person}「${place.quote}」※ベータ版・架空の店です` : '九州の人と店を巡るマップ。今日の3軒をGO / PASSで選ぶ。※ベータ版・掲載店は架空です';
+    document.querySelector('meta[name="description"]')?.setAttribute('content', desc);
+    document.querySelector('meta[property="og:title"]')?.setAttribute('content', document.title);
+    document.querySelector('meta[property="og:description"]')?.setAttribute('content', desc);
+  }, [selectedId, course]);
 
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -2211,7 +2239,7 @@ e.currentTarget.classList.add('boku-wave');
 className="flex shrink-0 items-center gap-2 whitespace-nowrap text-base font-extrabold tracking-tight sm:text-lg"
 aria-label="BOKU MAP"
 >
-<img src={BOKU_LOGO} alt="BOKU" className="h-8 w-8 shrink-0 bg-white object-cover sm:h-9 sm:w-9" />
+<img src={BOKU_LOGO} alt="BOKU" className="boku-header-logo h-8 w-8 shrink-0 object-cover sm:h-9 sm:w-9" />
 <span className="whitespace-nowrap">{'BOKU MAP'.split('').map((ch, i) => (
 <span key={i} className="boku-letter" style={{ animationDelay: `${i * 55}ms` }}>{ch === ' ' ? '\u00A0' : ch}</span>
 ))}</span>
@@ -2338,6 +2366,12 @@ className={chip(prefecture === pref)}
 </div>
 </div>
 
+{(prefecture !== 'すべて' || category !== 'すべて' || query || savedOnly || nearSort) && !course && (
+<div className="boku-condition-line" role="status">
+<span>{[savedOnly ? 'MY LIST' : null, prefecture !== 'すべて' ? prefecture : null, category !== 'すべて' ? category : null, query ? `「${query}」` : null, nearSort ? '近い順' : null].filter(Boolean).join('・')}・{places.length}軒</span>
+<button type="button" onClick={() => { play('chip'); buzz(8); setPrefecture('すべて'); setCategory('すべて'); setQuery(''); setSavedOnly(false); setSavedMapOnly(false); setNearSort(false); }}>条件を外す</button>
+</div>
+)}
 <div className={`boku-map-wrap relative shrink-0 transition-[height] duration-500 ease-[cubic-bezier(.22,1,.36,1)] ${selectedId || focusId ? 'boku-has-focus' : ''} ${mapExpanded ? 'h-[54dvh] sm:h-[58dvh]' : listCompact ? 'h-[28dvh] sm:h-[42dvh]' : 'h-[33dvh] sm:h-[42dvh]'}`}>
 <div id="boku-map" className="h-full w-full" />
 {mapSkeleton && !mapReady && <div className="boku-map-skeleton" role="status" aria-label="地図を読み込んでいます"><span>九州の地図を読み込んでいます</span></div>}
@@ -2414,12 +2448,12 @@ No.{String(PLACES.findIndex((pl) => pl.id === selected.id) + 1).padStart(2, '0')
 </div>
 </div>
 <h2 className="mt-2 pr-10 text-[15px] leading-tight font-extrabold tracking-tight text-neutral-700">{selected.name}</h2>
-{(selected.address || selected.hours) && (
-<p className="boku-sheet-meta mt-1 flex items-center gap-1.5 text-[11px] font-bold whitespace-nowrap text-neutral-500">
-<MapPin size={12} className="shrink-0" aria-hidden="true" />
-<span className="min-w-0 truncate">{[selected.address, selected.hours].filter(Boolean).join('　·　')}</span>
-</p>
-)}
+{(() => { const st = openStatus(selected, now); const dist = myPos ? distanceKm(myPos, selected) : null; return (
+<p className="boku-sheet-meta boku-sheet-judge mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] font-bold text-neutral-500">
+{st && <span className={st.open ? 'boku-open-now' : ''}>{st.label}</span>}
+{dist != null && <span>現在地から{dist < 1 ? `${Math.round(dist * 1000)}m` : `${dist.toFixed(1)}km`}・車で約{Math.max(1, Math.round(dist * 2.2))}分</span>}
+<span className="inline-flex items-center gap-1"><MapPin size={12} className="shrink-0" aria-hidden="true" />{[selected.address, selected.hours].filter(Boolean).join('　·　')}</span>
+</p>); })()}
 {drawnId === selected.id && (
 <div className="mt-2 flex items-center gap-2 rounded-full bg-[#0a0a0a] py-1 pr-1 pl-3.5 text-white">
 <span className="min-w-0 flex-1 truncate text-xs font-extrabold">あなたはどれが出た？</span>
@@ -2434,6 +2468,9 @@ No.{String(PLACES.findIndex((pl) => pl.id === selected.id) + 1).padStart(2, '0')
 <div><dt>営業時間</dt><dd>{selected.hours || '公式で確認'}</dd></div>
 <div><dt>カテゴリ</dt><dd>{selected.category}</dd></div>
 <div><dt>店主写真</dt><dd>イメージ写真（ベータ版）</dd></div>
+<div><dt>アクセス</dt><dd>{selected.access || `${selected.city}内（ベータ版・詳細は公式で確認）`}</dd></div>
+<div><dt>駐車場</dt><dd>{selected.parking || '公式で確認'}</dd></div>
+<div><dt>最終確認</dt><dd>{selected.verifiedAt || 'ベータ版のため未確認'}</dd></div>
 <div><dt>掲載情報</dt><dd>ベータ版のため架空の店です</dd></div>
 </dl>
 </>
@@ -2565,7 +2602,7 @@ const done = course.ids.filter((id) => visited.includes(id)).length;
 const left = course.ids.length - done;
 return (
 <p className="mt-1.5 text-[11px] font-extrabold text-neutral-300">
-{left === 0 ? 'コース制覇！' : done > 0 ? `あと${left}軒でコース制覇（${done}/${course.ids.length}）` : '順番に巡ってみて'}
+{left === 0 ? 'コース制覇！保存・シェア・Threadsで残そう' : `いま${Math.min(done + 1, course.ids.length)}軒目・次は${PLACES.find((pl) => course.ids.includes(pl.id) && !visited.includes(pl.id))?.name || ''}（${done}/${course.ids.length}）`}
 </p>
 );
 })()}
@@ -2580,7 +2617,7 @@ return (
 <button onClick={() => focusPlace(pl)} aria-label={`${i + 1}軒目 ${pl.name}を見る`} className="flex w-full items-center gap-2.5 rounded-2xl bg-white/[0.07] px-3 py-2 text-left ring-1 ring-white/10">
 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white text-[11px] font-extrabold text-[#0a0a0a]">{i + 1}</span>
 <span className="min-w-0 flex-1">
-<span className="block truncate text-[13px] font-extrabold">{slotLabel}・{phase}｜{pl.name}</span>
+<span className="block truncate text-[13px] font-extrabold">{visited.includes(id) ? '✓ ' : course.ids.find((x) => !visited.includes(x)) === id ? '▶ ' : ''}{slotLabel}・{phase}｜{pl.name}</span>
 <span className="block truncate text-[11px] font-bold text-neutral-400">{pl.person}「{pl.quote}」</span>
 </span>
 <span aria-hidden="true" className="shrink-0 text-neutral-400">→</span>
@@ -2599,6 +2636,9 @@ return (
 <button onClick={shareCourse} className="inline-flex items-center gap-1.5 rounded-full border border-white/50 px-3.5 py-2 text-xs font-bold text-white">
 <Share2 size={13} /> <span className="boku-en">SHARE</span>シェア
 </button>
+{course.ids.every((id) => visited.includes(id)) && (
+<a href={`https://www.threads.com/intent/post?text=${encodeURIComponent(`BOKU MAPの気分コース、3軒巡りきった。\n${course.ids.map((id) => PLACES.find((pl) => pl.id === id)?.name).filter(Boolean).join(' → ')}\n@boku_magazine ※ベータ版・掲載店は架空です`)}&url=${encodeURIComponent(window.location.href)}`} target="_blank" rel="noreferrer" onClick={() => play('pop')} className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-xs font-extrabold text-[#0a0a0a]">Threadsに残す</a>
+)}
 <button onClick={shareCourseImage} className="inline-flex items-center gap-1.5 rounded-full border border-white/50 px-3.5 py-2 text-xs font-bold text-white">
 <ImageDown size={13} /> <span className="boku-en">SHARE</span>画像でシェア
 </button>
@@ -2715,7 +2755,7 @@ BETA版 — 掲載店・店主・住所はすべて架空です
 <div className="boku-social-foot">
 <div className="flex items-baseline justify-between gap-3">
 <p className="boku-caption">THREADS — @boku_magazine</p>
-<p className="boku-caption">{THREADS_UPDATED} 更新</p>
+<p className={`boku-caption boku-fresh ${freshnessClass(THREADS_UPDATED)}`}>{THREADS_UPDATED} 更新</p>
 </div>
 <h3 className="mt-1 text-[17px] font-extrabold tracking-tight">直近の投稿</h3>
 <ul className="boku-threads-list">
@@ -2723,7 +2763,7 @@ BETA版 — 掲載店・店主・住所はすべて架空です
 <li key={post.url}>
 <a href={post.url} target="_blank" rel="noreferrer" aria-label={`Threads投稿 ${post.title}（${post.date}）を開く`}>
 <span className="boku-threads-date">{post.date.slice(5).replace('-', '/')}</span>
-<span className="min-w-0 flex-1 truncate">{post.title}</span>
+<span className="boku-social-title min-w-0 flex-1">{post.title}</span>
 <span className="boku-threads-likes">♥ {post.likes}</span>
 <span aria-hidden="true">→</span>
 </a>
@@ -2739,7 +2779,7 @@ BETA版 — 掲載店・店主・住所はすべて架空です
 <div className="boku-social-foot">
 <div className="flex items-baseline justify-between gap-3">
 <p className="boku-caption">INSTAGRAM — @boku_magazine</p>
-<p className="boku-caption">{INSTAGRAM_UPDATED} 更新</p>
+<p className={`boku-caption boku-fresh ${freshnessClass(INSTAGRAM_UPDATED)}`}>{INSTAGRAM_UPDATED} 更新</p>
 </div>
 <h3 className="mt-1 text-[17px] font-extrabold tracking-tight">直近の投稿</h3>
 <ul className="boku-ig-grid">
@@ -2762,7 +2802,7 @@ BETA版 — 掲載店・店主・住所はすべて架空です
 <div className="boku-social-foot">
 <div className="flex items-baseline justify-between gap-3">
 <p className="boku-caption">NOTE — BOKU</p>
-<p className="boku-caption">{NOTE_UPDATED} 更新</p>
+<p className={`boku-caption boku-fresh ${freshnessClass(NOTE_UPDATED)}`}>{NOTE_UPDATED} 更新</p>
 </div>
 <h3 className="mt-1 text-[17px] font-extrabold tracking-tight">直近の記事</h3>
 <ul className="boku-threads-list">
@@ -2770,7 +2810,7 @@ BETA版 — 掲載店・店主・住所はすべて架空です
 <li key={post.url}>
 <a href={post.url} target="_blank" rel="noreferrer" aria-label={`note記事 ${post.title}（${post.date}）を開く`}>
 <span className="boku-threads-date">{post.date.replaceAll('-', '/')}</span>
-<span className="min-w-0 flex-1 truncate">{post.title}</span>
+<span className="boku-social-title min-w-0 flex-1">{post.title}</span>
 <span aria-hidden="true">→</span>
 </a>
 </li>
@@ -2785,12 +2825,12 @@ BETA版 — 掲載店・店主・住所はすべて架空です
 </section>
 
 {undoAction && (
-<div key={undoAction.key} className="boku-undo-toast" role="status">
+<div key={undoAction.key} className={`boku-undo-toast${prefPulse ? ' has-pulse' : ''}`} role="status">
 <span>{undoAction.label}</span>
 <button type="button" onClick={() => { const undo = undoAction.undo; clearTimeout(undoTimerRef.current); setUndoAction(null); undo?.(); }}>戻す</button>
 </div>
 )}
-{celebration && (
+{celebration && !undoAction && !prefPulse && (
 <div className="boku-celebration" role="status">
 <span aria-hidden="true">✦</span> {celebration}
 </div>
@@ -2806,7 +2846,7 @@ BETA版 — 掲載店・店主・住所はすべて架空です
 </div>
 )}
 
-{!showRequest && !showBadges && !ownerSpotId && !selected && !recommendEndVisible && (
+{!showRequest && !showBadges && !ownerSpotId && !selected && !recommendEndVisible && !undoAction && !celebration && !prefPulse && (
 <button
 onClick={() => { play('pop'); buzz(10); setShowRequest(true); }}
 aria-label="BOKUへオススメを紹介する"

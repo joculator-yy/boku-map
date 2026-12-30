@@ -2382,3 +2382,63 @@ body .text-neutral-500 { color: #4f4a42; }
 
 .boku-card-save { box-shadow: none !important; border: none !important; }
 .boku-place-card .boku-card-quote { padding-right: 34px; font-size: 14px; }
+
+/* --- 2026-12-30 whitespace / notifications / SNS entry / judgment --- */
+/* Cover: distribute the blank into the card, not under it */
+.boku-cover { min-height: 100dvh; }
+.boku-cover .boku-today-card { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.boku-cover .boku-pick-stack { flex: 1 1 auto; height: auto; min-height: 300px; }
+.boku-pick-face-inner { justify-content: flex-start; }
+.boku-pick-main { flex: 1 1 auto; align-items: center; }
+.boku-cover .boku-pick-owner { width: 118px; height: 118px; }
+.boku-pick-quote { text-indent: -0.52em; padding-left: 0.52em; }
+.boku-place-card .boku-card-quote, .boku-sheet-inner p { text-wrap: pretty; }
+.boku-place-card .boku-card-quote { text-indent: -0.5em; padding-left: calc(0.5em + 34px); }
+.boku-cover-meta { border-bottom: none !important; }
+.boku-cover-line { border-top: none !important; }
+.boku-header-logo { background: transparent !important; mix-blend-mode: multiply; }
+.boku-night .boku-header-logo { mix-blend-mode: normal; filter: invert(1); }
+/* Notifications never cover controls or each other */
+.boku-celebration { top: auto; bottom: calc(max(0.75rem, env(safe-area-inset-bottom)) + 112px); max-width: calc(100vw - 24px); white-space: normal; text-align: center; }
+.boku-undo-toast.has-pulse { bottom: calc(max(0.75rem, env(safe-area-inset-bottom)) + 118px); }
+.boku-pref-pulse { bottom: calc(max(0.75rem, env(safe-area-inset-bottom)) + 52px) !important; }
+.boku-longpress-hint { padding: 5px 8px; font-size: 11px; background: transparent; border: none; border-bottom: 1px dashed rgba(17,17,16,.28); }
+.boku-night .boku-longpress-hint { background: transparent; }
+.boku-recommend-end { padding-bottom: 72px; }
+/* Detail judgment + condition line */
+.boku-open-now { color: #9a4a12; }
+.boku-night .boku-open-now { color: #ffb15e; }
+.boku-condition-line {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 5px 12px 7px; font-size: 11.5px; font-weight: 800; color: #454138;
+}
+.boku-condition-line button { min-height: 32px; padding: 0 4px; text-decoration: underline; text-underline-offset: 4px; white-space: nowrap; }
+.boku-night .boku-condition-line { color: #d4d4d4; }
+@media (min-width: 640px) { .boku-condition-line { padding-left: 20px; padding-right: 20px; } }
+/* SNS freshness + two-line titles */
+.boku-fresh.is-stale { opacity: .55; }
+.boku-fresh.is-aging { opacity: .8; }
+.boku-social-title {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  line-height: 1.45; overflow-wrap: anywhere;
+}
+.boku-threads-list a { align-items: flex-start; }
+/* Readability / speed / offline-feel */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { font-size: 16px; }
+.boku-caption, .boku-pick-person, .boku-pick-place, .boku-card-meta { color: #3d3a33; }
+.boku-night .boku-caption, .boku-night .boku-card-meta { color: #e5e0d5; }
+.boku-card-save, .boku-sheet-quiet button, .boku-sheet-quiet a { min-width: 44px; min-height: 44px; }
+.boku-sheet-quiet button, .boku-sheet-quiet a { display: inline-flex; align-items: center; justify-content: center; }
+.boku-night .boku-place-card { border-color: rgba(255,255,255,.22); }
+.boku-night .boku-pick-card, .boku-night .boku-pick-next { border-color: rgba(255,255,255,.4); }
+img { content-visibility: auto; }
+@media (max-width: 359px) {
+  .boku-cover .boku-pick-owner { width: 92px; height: 92px; }
+  .boku-cover .boku-pick-stack { min-height: 312px; }
+}
+.boku-pick-quote { text-indent: 0; padding-left: 0; font-size: 20px; }
+.boku-place-card .boku-card-quote { text-indent: 0; padding-left: 0; }
+.boku-cover .boku-pick-owner { width: 126px; height: 126px; }
+.boku-pick-name { font-size: 18px; }
+.boku-pick-person, .boku-pick-place { font-size: 12px; }
