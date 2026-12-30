@@ -2336,9 +2336,8 @@ const renderPickFace = (place, index) => (
 const start = (e) => { storageSet('boku-map-pick-note-seen', 'seen'); setStarted(true); play('drop'); buzz([12, 40, 12]); confetti(e.clientX || window.innerWidth / 2, e.clientY || window.innerHeight / 2, 24); };
 return (
 <div
-onClick={start}
 aria-label={`BOKU MAP。${coverMeta}。TODAY'S PICKSの3軒、行きたいか選んで`}
-className="boku-splash boku-cover fixed inset-0 z-[3000] flex cursor-pointer flex-col items-stretch justify-start overflow-y-auto px-5 py-8"
+className="boku-splash boku-cover fixed inset-0 z-[3000] flex flex-col items-stretch justify-start overflow-y-auto px-5 py-8"
 >
 <span className="boku-cover-title mt-7 text-[44px] leading-[1.05] font-extrabold tracking-tight">
 {'BOKU MAP'.split('').map((ch, i) => (
@@ -2398,14 +2397,16 @@ aria-label={`${pick.name}。カードを右へ運ぶとGO、左へ運ぶとPASS`
 <header className="boku-masthead flex items-center gap-2 px-3 py-1 sm:px-5 sm:py-2.5">
 <button
 onClick={(e) => {
-play('pop'); buzz(8);
-setSelectedId(null); goPanel('shops'); paneRefs.current.shops?.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
+play('drop'); buzz(10);
+setSelectedId(null); setShowSettings(false); setPickStep(0); setPickGoIds([]);
+try { localStorage.removeItem(PICKS_DONE_KEY); } catch {}
+setNow(new Date()); setStarted(false);
 e.currentTarget.classList.remove('boku-wave');
 void e.currentTarget.offsetWidth;
 e.currentTarget.classList.add('boku-wave');
 }}
 className="flex shrink-0 items-center gap-2 whitespace-nowrap text-base font-extrabold tracking-tight sm:text-lg"
-aria-label="BOKU MAPの先頭へ戻る"
+aria-label="TODAY'S PICKSの表紙へ戻る"
 >
 <span className="whitespace-nowrap">{'BOKU MAP'.split('').map((ch, i) => (
 <span key={i} className="boku-letter" style={{ animationDelay: `${i * 55}ms` }}>{ch === ' ' ? '\u00A0' : ch}</span>
@@ -2415,7 +2416,7 @@ aria-label="BOKU MAPの先頭へ戻る"
 <span className="boku-settings-wrap">
 <button
 onClick={() => { play('chip'); buzz(8); setShowSettings((v) => !v); }}
-aria-label="設定を開く（TODAY'S PICKS・夜の地図・音・称号）"
+aria-label="設定を開く（夜の地図・音・称号）"
 aria-expanded={showSettings}
 aria-haspopup="true"
 className="inline-flex items-center rounded-full border border-white/40 p-2"
@@ -2426,10 +2427,6 @@ className="inline-flex items-center rounded-full border border-white/40 p-2"
 <>
 <button type="button" aria-label="設定を閉じる" onClick={() => setShowSettings(false)} className="boku-settings-backdrop" />
 <span className="boku-settings-pop" role="menu" aria-label="設定">
-<button type="button" role="menuitem" onClick={() => { setShowSettings(false); setSelectedId(null); setPickStep(0); setPickGoIds([]); try { localStorage.removeItem(PICKS_DONE_KEY); } catch {} setNow(new Date()); setStarted(false); play('drop'); buzz(10); }} className="boku-settings-row">
-<span className="inline-flex items-center gap-2"><RotateCcw size={15} /> TODAY'S PICKS</span>
-<span className="boku-settings-state">表紙へ</span>
-</button>
 <button type="button" role="menuitemcheckbox" aria-checked={night} onClick={toggleNight} className="boku-settings-row">
 <span className="inline-flex items-center gap-2">{night ? <Sun size={15} /> : <Moon size={15} />} 夜の地図</span>
 <span className={`boku-settings-state ${night ? 'is-on' : ''}`}>{night ? 'ON' : 'OFF'}</span>
@@ -2642,9 +2639,6 @@ No.{String(PLACES.findIndex((pl) => pl.id === selected.id) + 1).padStart(2, '0')
 <>
 <p className="mt-2.5 text-sm leading-relaxed text-neutral-600">{selected.note}</p>
 <dl className="boku-sheet-facts">
-<div><dt>住所</dt><dd>{selected.address || '—'}</dd></div>
-<div><dt>営業時間</dt><dd>{selected.hours || '公式で確認'}</dd></div>
-<div><dt>カテゴリ</dt><dd>{selected.category}</dd></div>
 <div><dt>店主写真</dt><dd>イメージ写真（BETA版）</dd></div>
 <div><dt>アクセス</dt><dd>{selected.access || `${selected.city}内（BETA版・詳細は公式で確認）`}</dd></div>
 <div><dt>駐車場</dt><dd>{selected.parking || '公式で確認'}</dd></div>
@@ -2685,15 +2679,17 @@ className={`boku-action-btn inline-flex items-center gap-1 px-1 py-2 text-[11px]
 <a href={selected.instagram ? `https://www.instagram.com/${selected.instagram}/` : BOKU_INSTAGRAM_URL} target="_blank" rel="noreferrer" aria-label="Instagramで見る（@boku_magazine）" className="inline-flex items-center gap-1 px-1 py-2 text-[11px] font-extrabold whitespace-nowrap">
 <Instagram size={13} strokeWidth={1.75} /> Instagram
 </a>
+{drawnId !== selected.id && (
 <a href={BOKU_THREADS_URL} target="_blank" rel="noreferrer" aria-label="Threadsで話す（@boku_magazine）" className="inline-flex items-center gap-1 px-1 py-2 text-[11px] font-extrabold whitespace-nowrap">
 <AtSign size={13} /> Threads
 </a>
+)}
 </div>
-<div className="boku-sheet-quiet boku-sheet-maps">
+{sheetExpanded && (<div className="boku-sheet-quiet boku-sheet-maps">
 <a href={`https://maps.apple.com/?q=${encodeURIComponent(`${selected.name} ${selected.city}`)}&ll=${selected.lat},${selected.lng}`} target="_blank" rel="noreferrer" aria-label={`${selected.name}をApple Mapsで開く`}>Apple Maps</a>
 <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${selected.name} ${selected.city}`)}`} target="_blank" rel="noreferrer" aria-label={`${selected.name}をGoogleマップで開く`}>Google Maps</a>
 <button type="button" onClick={() => { play('pop'); buzz(8); addToCalendar(selected); }} aria-label={`${selected.name}へ行く予定をカレンダーに追加`}>カレンダーに追加</button>
-</div>
+</div>)}
 </div>
 </div>
 </div>
@@ -2944,7 +2940,6 @@ BETA版 — 掲載店・店主・住所はすべて架空です
 <p className="boku-caption">THREADS — @boku_magazine</p>
 <p className={`boku-caption boku-fresh ${freshnessClass(THREADS_UPDATED)}`}>{THREADS_UPDATED} 更新</p>
 </div>
-<h3 className="mt-1 text-[17px] font-extrabold tracking-tight">直近の投稿</h3>
 <ul className="boku-threads-list">
 {THREADS_RECENT.slice(0, 3).map((post) => (
 <li key={post.url}>
@@ -2958,9 +2953,6 @@ BETA版 — 掲載店・店主・住所はすべて架空です
 ))}
 </ul>
 <a href={BOKU_THREADS_URL} target="_blank" rel="noreferrer" className="boku-social-more">もっと見る →</a>
-<p className="pt-4 pb-4 text-center text-[10px] leading-relaxed tracking-[0.14em] text-neutral-400 uppercase">
-BETA版 — 掲載店・店主・住所はすべて架空です
-</p>
 </div>
 </div>
 <div ref={(el) => { paneRefs.current.instagram = el; }} onScroll={(e) => { const y = e.currentTarget.scrollTop; setListCompact((v) => (y > 28 ? true : y < 6 ? false : v)); persistUiState(); }} className={`boku-pane boku-pane-instagram ${selected ? 'pb-[322px] sm:pb-28' : 'pb-[76px] sm:pb-28'}`}>
@@ -2969,7 +2961,6 @@ BETA版 — 掲載店・店主・住所はすべて架空です
 <p className="boku-caption">INSTAGRAM — @boku_magazine</p>
 <p className={`boku-caption boku-fresh ${freshnessClass(INSTAGRAM_UPDATED)}`}>{INSTAGRAM_UPDATED} 更新</p>
 </div>
-<h3 className="mt-1 text-[17px] font-extrabold tracking-tight">直近の投稿</h3>
 <ul className="boku-ig-grid">
 {INSTAGRAM_RECENT.slice(0, 3).map((post) => (
 <li key={post.url}>
@@ -2982,9 +2973,6 @@ BETA版 — 掲載店・店主・住所はすべて架空です
 ))}
 </ul>
 <a href={BOKU_INSTAGRAM_URL} target="_blank" rel="noreferrer" className="boku-social-more">もっと見る →</a>
-<p className="pt-4 pb-4 text-center text-[10px] leading-relaxed tracking-[0.14em] text-neutral-400 uppercase">
-BETA版 — 掲載店・店主・住所はすべて架空です
-</p>
 </div>
 </div>
 <div ref={(el) => { paneRefs.current.note = el; }} onScroll={(e) => { const y = e.currentTarget.scrollTop; setListCompact((v) => (y > 28 ? true : y < 6 ? false : v)); persistUiState(); }} className={`boku-pane boku-pane-note ${selected ? 'pb-[322px] sm:pb-28' : 'pb-[76px] sm:pb-28'}`}>
@@ -2993,7 +2981,6 @@ BETA版 — 掲載店・店主・住所はすべて架空です
 <p className="boku-caption">NOTE — BOKU</p>
 <p className={`boku-caption boku-fresh ${freshnessClass(NOTE_UPDATED)}`}>{NOTE_UPDATED} 更新</p>
 </div>
-<h3 className="mt-1 text-[17px] font-extrabold tracking-tight">直近の記事</h3>
 <ul className="boku-threads-list">
 {NOTE_RECENT.slice(0, 3).map((post) => (
 <li key={post.url}>
@@ -3006,9 +2993,6 @@ BETA版 — 掲載店・店主・住所はすべて架空です
 ))}
 </ul>
 <a href={BOKU_NOTE_URL} target="_blank" rel="noreferrer" className="boku-social-more">もっと見る →</a>
-<p className="pt-4 pb-4 text-center text-[10px] leading-relaxed tracking-[0.14em] text-neutral-400 uppercase">
-BETA版 — 掲載店・店主・住所はすべて架空です
-</p>
 </div>
 </div>
 </div>

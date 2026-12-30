@@ -2734,3 +2734,21 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
   inset: -1px -3px;
 }
 .boku-filter-bar .boku-chip-row .boku-near-sort { order: 0; }
+
+/* --- 2026-12-31 waste cut: cover is a destination, not a tap-through --- */
+.boku-cover .boku-today-card:not(.is-result) { flex: 0 0 auto; }
+.boku-cover .boku-today-card:not(.is-result) .boku-pick-stack {
+  flex: none; height: 372px; min-height: 372px;
+}
+.boku-cover .boku-pick-main { align-items: center; }
+@media (max-height: 740px) {
+  .boku-cover .boku-today-card:not(.is-result) .boku-pick-stack {
+    height: 316px; min-height: 316px;
+  }
+}
+/* Recommend stays one clear route, but stops covering a whole card row. */
+.boku-request-fab.boku-recommend-thin {
+  min-height: 44px; height: 44px; padding-right: 12px !important;
+  box-shadow: 0 3px 12px rgba(17,17,16,.16) !important;
+}
+.boku-pane { padding-bottom: 72px; }
