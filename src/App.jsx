@@ -819,6 +819,8 @@ export default function App() {
   const [pickGoIds, setPickGoIds] = useState([]); // GOした店（MY LISTへ）
   const [pickDrag, setPickDrag] = useState({ x: 0, dragging: false, exiting: false });
   const pickDragRef = useRef(null);
+  const pickCardRef = useRef(null);
+  const pickStackRef = useRef(null);
   const [listCompact, setListCompact] = useState(false);
   const [panel, setPanel] = useState('shops'); // SHOPS | Threads | Instagram | note（横スワイプ）
   const pagerRef = useRef(null);
@@ -1742,6 +1744,35 @@ const picks = todayPickPlaces(now, weather);
 const pick = picks[Math.min(pickStep, picks.length - 1)];
 const pickDone = pickStep >= picks.length;
 const pickGoPlaces = picks.filter((pl) => pickGoIds.includes(pl.id));
+const resetPickCard = () => {
+  const card = pickCardRef.current;
+  const stack = pickStackRef.current;
+  if (card) {
+    card.getAnimations?.().forEach((a) => a.cancel());
+    card.style.transform = 'translate3d(0,0,0) rotate(0deg)';
+    card.style.opacity = '1';
+  }
+  if (stack) {
+    stack.style.setProperty('--pick-progress', '0');
+    stack.style.setProperty('--pick-go', '0');
+    stack.style.setProperty('--pick-pass', '0');
+  }
+};
+const paintPickCard = (x, y = 0) => {
+  const card = pickCardRef.current;
+  const stack = pickStackRef.current;
+  if (!card) return;
+  const width = card.offsetWidth || 320;
+  const rotate = Math.max(-10, Math.min(10, (x / width) * 13));
+  const lift = Math.max(-14, Math.min(14, y * 0.14));
+  card.style.transform = `translate3d(${x}px, ${lift}px, 0) rotate(${rotate}deg)`;
+  if (stack) {
+    const progress = Math.min(1, Math.abs(x) / 110);
+    stack.style.setProperty('--pick-progress', String(progress));
+    stack.style.setProperty('--pick-go', String(Math.min(1, Math.max(0, x / 72))));
+    stack.style.setProperty('--pick-pass', String(Math.min(1, Math.max(0, -x / 72))));
+  }
+};
 const answerPick = (go, e) => {
   e?.stopPropagation?.();
   if (go) {
@@ -1749,37 +1780,98 @@ const answerPick = (go, e) => {
     if (!saved.includes(pick.id)) toggleSave(pick.id, e);
     else { play('save'); buzz([9, 38, 11]); }
   } else { play('pop'); buzz(8); }
-  setPickDrag({ x: 0, dragging: false, exiting: false });
   pickDragRef.current = null;
+  resetPickCard();
+  setPickDrag({ x: 0, dragging: false, exiting: false });
   setPickStep((s) => s + 1);
 };
-// TODAY'S PICKS: 右スワイプ=GO / 左スワイプ=PASS（ボタンも代替として残す）
+const exitPickCard = (go, e, velocity = 0) => {
+  if (pickDrag.exiting) return;
+  const card = pickCardRef.current;
+  const fromX = pickDragRef.current?.x || 0;
+  pickDragRef.current = null;
+  setPickDrag({ x: fromX, dragging: false, exiting: true });
+  if (!card || reducedMotion) {
+    window.setTimeout(() => answerPick(go, e), 0);
+    return;
+  }
+  const width = card.offsetWidth || 320;
+  const toX = (go ? 1 : -1) * (window.innerWidth + width * 0.35);
+  const duration = Math.max(210, Math.min(340, 330 - Math.abs(velocity) * 70));
+  paintPickCard(fromX, 0);
+  pickStackRef.current?.style.setProperty('--pick-progress', '1');
+  const animation = card.animate([
+    { transform: card.style.transform, opacity: 1 },
+    { transform: `translate3d(${toX}px, ${go ? -18 : 14}px, 0) rotate(${go ? 13 : -13}deg)`, opacity: 0.92 },
+  ], { duration, easing: 'cubic-bezier(.22,.75,.25,1)', fill: 'forwards' });
+  let done = false;
+  const finish = () => { if (!done) { done = true; answerPick(go, e); } };
+  animation.finished.then(finish).catch(finish);
+  window.setTimeout(finish, duration + 80);
+};
+// TODAY'S PICKS: カードそのものを指で運ぶ。右=GO / 左=PASS（ボタンも代替）
 const pickPointerDown = (e) => {
-  if (pickDrag.exiting || e.target.closest('button')) return;
-  pickDragRef.current = { id: e.pointerId, startX: e.clientX, startY: e.clientY, x: 0, y: e.clientY };
+  if (pickDrag.exiting || e.button > 0) return;
+  e.preventDefault();
+  e.stopPropagation();
+  pickCardRef.current?.getAnimations?.().forEach((a) => a.cancel());
+  pickDragRef.current = {
+    id: e.pointerId,
+    startX: e.clientX,
+    startY: e.clientY,
+    x: 0,
+    y: 0,
+    lastX: e.clientX,
+    lastT: performance.now(),
+    velocity: 0,
+  };
   e.currentTarget.setPointerCapture?.(e.pointerId);
+  setPickDrag({ x: 0, dragging: true, exiting: false });
 };
 const pickPointerMove = (e) => {
   const d = pickDragRef.current;
   if (!d || d.id !== e.pointerId) return;
-  const dx = e.clientX - d.startX;
-  const dy = e.clientY - d.startY;
-  if (!pickDrag.dragging && Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 12) { pickDragRef.current = null; return; }
-  d.x = dx; d.y = e.clientY;
-  if (Math.abs(dx) > 4) setPickDrag({ x: dx, dragging: true, exiting: false });
+  e.preventDefault();
+  const rawX = e.clientX - d.startX;
+  const rawY = e.clientY - d.startY;
+  // 指の移動量そのまま。大きく引いた時だけ、ほんの少し抵抗を付ける
+  const x = Math.abs(rawX) <= 190 ? rawX : Math.sign(rawX) * (190 + (Math.abs(rawX) - 190) * 0.72);
+  const now = performance.now();
+  const dt = Math.max(1, now - d.lastT);
+  d.velocity = d.velocity * 0.65 + ((e.clientX - d.lastX) / dt) * 0.35;
+  d.lastX = e.clientX;
+  d.lastT = now;
+  d.x = x;
+  d.y = rawY;
+  paintPickCard(x, rawY);
 };
 const pickPointerEnd = (e) => {
   const d = pickDragRef.current;
   if (!d || d.id !== e.pointerId) return;
-  pickDragRef.current = null;
+  e.preventDefault();
+  e.stopPropagation();
   const dx = d.x || 0;
-  if (Math.abs(dx) >= 72) {
-    const go = dx > 0;
-    setPickDrag({ x: go ? 460 : -460, dragging: false, exiting: true });
-    window.setTimeout(() => answerPick(go, { clientX: e.clientX, clientY: e.clientY }), reducedMotion ? 0 : 230);
-  } else {
-    setPickDrag({ x: 0, dragging: false, exiting: false });
+  const velocity = d.velocity || 0;
+  const flick = Math.abs(dx) > 26 && Math.abs(velocity) > 0.48 && Math.sign(velocity) === Math.sign(dx);
+  if (Math.abs(dx) >= 72 || flick) {
+    exitPickCard(dx > 0, { clientX: e.clientX, clientY: e.clientY }, velocity);
+    return;
   }
+  pickDragRef.current = null;
+  setPickDrag({ x: 0, dragging: false, exiting: false });
+  const card = pickCardRef.current;
+  if (!card || reducedMotion) { resetPickCard(); return; }
+  const from = card.style.transform;
+  const overshoot = -dx * 0.07;
+  const animation = card.animate([
+    { transform: from },
+    { transform: `translate3d(${overshoot}px, 0, 0) rotate(${overshoot * 0.035}deg)`, offset: 0.72 },
+    { transform: 'translate3d(0,0,0) rotate(0deg)' },
+  ], { duration: 430, easing: 'cubic-bezier(.22,1.35,.32,1)', fill: 'forwards' });
+  animation.finished.then(resetPickCard).catch(resetPickCard);
+  pickStackRef.current?.style.setProperty('--pick-progress', '0');
+  pickStackRef.current?.style.setProperty('--pick-go', '0');
+  pickStackRef.current?.style.setProperty('--pick-pass', '0');
 };
 const visitedPrefsCount = new Set(PLACES.filter((pl) => visited.includes(pl.id)).map((pl) => pl.prefecture)).size;
 const start = (e) => { setStarted(true); play('drop'); buzz([12, 40, 12]); confetti(e.clientX || window.innerWidth / 2, e.clientY || window.innerHeight / 2, 24); };
@@ -1801,13 +1893,30 @@ className="boku-splash boku-cover fixed inset-0 z-[3000] flex cursor-pointer fle
 <div className="flex items-center justify-between gap-3"><p className="boku-caption">TODAY'S PICKS — 今日の3軒</p><span className="boku-slot-tag">{pickDone ? '3 / 3' : `${pickStep + 1} / 3`}</span></div>
 <div className="boku-pick-progress" aria-hidden="true">{picks.map((pl, i) => <span key={pl.id} className={i < pickStep ? 'is-done' : i === pickStep ? 'is-now' : ''} />)}</div>
 {!pickDone ? (
-<div key={pick.id} className={`boku-pick-face boku-pick-swipe${pickDrag.dragging ? ' is-dragging' : ''}${pickDrag.exiting ? ' is-exiting' : ''}`}
+<>
+<div key={pick.id} ref={pickStackRef} className="boku-pick-stack" style={{ '--pick-progress': 0, '--pick-go': 0, '--pick-pass': 0 }}>
+{picks[pickStep + 1] && (
+<div aria-hidden="true" className="boku-pick-next">
+<div className="flex items-center gap-3.5">
+<span className="boku-photo-frame boku-owner-frame boku-today-owner shrink-0" style={catVars(picks[pickStep + 1].category)}>
+<OwnerAvatar place={picks[pickStep + 1]} photo={ownerPhotos[picks[pickStep + 1].id]} />
+</span>
+<span className="min-w-0 flex-1">
+<span className="boku-caption block">No.0{pickStep + 2} — {picks[pickStep + 1].prefecture}・{picks[pickStep + 1].city}</span>
+<span className="mt-1.5 block text-[19px] leading-snug font-extrabold tracking-tight">「{picks[pickStep + 1].quote}」</span>
+<span className="mt-2 block truncate text-[13px] font-extrabold">{picks[pickStep + 1].name}</span>
+<span className="boku-caption mt-0.5 block truncate">{picks[pickStep + 1].person}</span>
+</span>
+</div>
+</div>
+)}
+<div key={pick.id} ref={pickCardRef} className={`boku-pick-card boku-pick-swipe${pickDrag.dragging ? ' is-dragging' : ''}${pickDrag.exiting ? ' is-exiting' : ''}`}
 onPointerDown={pickPointerDown} onPointerMove={pickPointerMove} onPointerUp={pickPointerEnd} onPointerCancel={pickPointerEnd}
-style={{ transform: `translateX(${pickDrag.x}px) rotate(${Math.max(-4, Math.min(4, pickDrag.x * 0.035))}deg)`, opacity: pickDrag.exiting ? 0 : 1 }}
-aria-label={`${pick.name}。右スワイプでGO、左スワイプでPASS`}>
-<span aria-hidden="true" className="boku-pick-stamp is-pass" style={{ opacity: Math.min(1, Math.max(0, -pickDrag.x / 72)) }}>PASS</span>
-<span aria-hidden="true" className="boku-pick-stamp is-go" style={{ opacity: Math.min(1, Math.max(0, pickDrag.x / 72)) }}>GO</span>
-<div className="mt-3 flex items-center gap-3.5">
+onClick={(e) => e.stopPropagation()}
+aria-label={`${pick.name}。カードを右へ運ぶとGO、左へ運ぶとPASS`}>
+<span aria-hidden="true" className="boku-pick-stamp is-pass">PASS</span>
+<span aria-hidden="true" className="boku-pick-stamp is-go">GO</span>
+<div className="flex items-center gap-3.5">
 <span aria-hidden="true" className="boku-photo-frame boku-owner-frame boku-today-owner shrink-0" style={catVars(pick.category)}>
 <OwnerAvatar place={pick} photo={ownerPhotos[pick.id]} />
 <span className="boku-owner-cat" dangerouslySetInnerHTML={{ __html: CATEGORY_ICONS[pick.category] || FALLBACK_ICON }} />
@@ -1819,12 +1928,14 @@ aria-label={`${pick.name}。右スワイプでGO、左スワイプでPASS`}>
 <span className="boku-caption mt-0.5 block truncate">{pick.person}{saved.includes(pick.id) ? '｜SAVED 保存済み' : ''}</span>
 </span>
 </div>
+</div>
+</div>
 <div className="boku-pick-actions mt-4 flex gap-2">
-<button onClick={(e) => answerPick(false, e)} aria-label={`${pick.name}は行きたくない、次へ`} className="boku-pick-pass inline-flex min-h-[50px] flex-1 items-center justify-center text-[15px] font-extrabold tracking-[0.18em]">PASS</button>
-<button onClick={(e) => answerPick(true, e)} aria-label={`${pick.name}に行きたい、保存して次へ`} className="boku-pick-go inline-flex min-h-[50px] flex-[1.35] items-center justify-center text-[15px] font-extrabold tracking-[0.18em]">GO →</button>
+<button onClick={(e) => exitPickCard(false, e)} aria-label={`${pick.name}は行きたくない、次へ`} className="boku-pick-pass inline-flex min-h-[50px] flex-1 items-center justify-center text-[15px] font-extrabold tracking-[0.18em]">PASS</button>
+<button onClick={(e) => exitPickCard(true, e)} aria-label={`${pick.name}に行きたい、保存して次へ`} className="boku-pick-go inline-flex min-h-[50px] flex-[1.35] items-center justify-center text-[15px] font-extrabold tracking-[0.18em]">GO →</button>
 </div>
-<p className="boku-pick-note">← PASS　·　右へGO / 左へPASS　·　GO →</p>
-</div>
+<p className="boku-pick-note">カードを運んで選ぶ　·　右 GO / 左 PASS</p>
+</>
 ) : (
 <div className="boku-pick-face">
 <p className="mt-3 text-[19px] leading-snug font-extrabold tracking-tight">{pickGoPlaces.length ? `GO ${pickGoPlaces.length}軒。` : '今日は、PASSで。'}</p>

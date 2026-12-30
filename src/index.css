@@ -1883,3 +1883,73 @@ body .text-neutral-500 { color: #4f4a42; }
 @media (max-width: 419px) {
   .boku-course-btn { flex: 0 0 112px !important; justify-content: center; }
 }
+
+/* TODAY'S PICKS: physical card stack. The moving element owns a real surface;
+   no entrance animation may override its drag transform. */
+.boku-pick-stack {
+  position: relative;
+  height: 154px;
+  margin-top: 14px;
+  isolation: isolate;
+}
+.boku-pick-card,
+.boku-pick-next {
+  position: absolute;
+  inset: 0;
+  padding: 16px;
+  overflow: hidden;
+  border: 1.5px solid rgba(17,17,16,.72);
+  border-radius: 3px;
+  background: #ffffff;
+  color: var(--boku-ink);
+}
+.boku-pick-next {
+  z-index: 0;
+  opacity: calc(.48 + var(--pick-progress, 0) * .52);
+  transform:
+    translate3d(0, calc(11px - var(--pick-progress, 0) * 11px), 0)
+    scale(calc(.955 + var(--pick-progress, 0) * .045));
+  box-shadow: 0 4px 14px rgba(17,17,16,.10);
+}
+.boku-pick-card {
+  z-index: 1;
+  animation: none !important;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  box-shadow: 0 10px 28px rgba(17,17,16,.16), 3px 3px 0 rgba(17,17,16,.16);
+  transform: translate3d(0,0,0) rotate(0deg);
+  transform-origin: 50% 78%;
+  will-change: transform;
+}
+.boku-pick-card.is-dragging {
+  cursor: grabbing;
+  transition: none !important;
+  box-shadow: 0 22px 46px rgba(17,17,16,.25), 5px 6px 0 rgba(17,17,16,.14);
+}
+.boku-pick-card.is-exiting { pointer-events: none; }
+.boku-pick-card .boku-pick-stamp {
+  top: 14px;
+  z-index: 3;
+  padding: 5px 11px;
+  border-width: 2.5px;
+  background: rgba(255,255,255,.88);
+  font-size: 16px;
+  line-height: 1;
+}
+.boku-pick-card .boku-pick-stamp.is-go {
+  left: 14px;
+  opacity: var(--pick-go, 0);
+  transform: rotate(-7deg) scale(calc(.82 + var(--pick-go, 0) * .18));
+}
+.boku-pick-card .boku-pick-stamp.is-pass {
+  right: 14px;
+  opacity: var(--pick-pass, 0);
+  transform: rotate(7deg) scale(calc(.82 + var(--pick-pass, 0) * .18));
+}
+@media (prefers-reduced-motion: reduce) {
+  .boku-pick-next { transition: none; }
+}
