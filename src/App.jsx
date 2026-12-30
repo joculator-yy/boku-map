@@ -160,8 +160,8 @@ const sounds = {
   unsave: () => woodPop(560, 260, 0.1),
   // 鈴系：ご褒美
   save: () => bell(),
-  visited: () => { bell(); tone(2093, { dur: 0.4, gain: 0.035, delay: 0.18 }); },
-  fanfare: () => { bell(0.085); bell(0.06, 0.24); },
+  visited: () => { bell(0.07); tone(2093, { dur: 0.35, gain: 0.025, delay: 0.22 }); },
+  fanfare: () => { bell(0.075); bell(0.045, 0.3); },
   // 水滴系：発見
   drop: () => waterDrop(),
   whoosh: () => waterDrop(),
@@ -1000,6 +1000,12 @@ export default function App() {
     setUndoAction({ label, undo, key: Date.now() });
     undoTimerRef.current = setTimeout(() => setUndoAction(null), 5000);
   };
+  useEffect(() => {
+    if (!undoAction) return undefined;
+    const clear = (e) => { if (!e.target.closest?.('.boku-undo-toast')) { clearTimeout(undoTimerRef.current); setUndoAction(null); } };
+    const t = setTimeout(() => document.addEventListener('pointerdown', clear, true), 350);
+    return () => { clearTimeout(t); document.removeEventListener('pointerdown', clear, true); };
+  }, [undoAction]);
   const [recommendEndVisible, setRecommendEndVisible] = useState(false);
   const recommendEndRef = useRef(null);
   const chipRowRef = useRef(null);
@@ -1566,7 +1572,7 @@ export default function App() {
   };
 
   useEffect(() => {
-    if (mapRef.current) return;
+    if (!started || mapRef.current) return;
     let cancelled = false;
     let map = null;
     let resizeTimer = null;
@@ -1636,7 +1642,7 @@ export default function App() {
       if (map && mapRef.current === map) mapRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [started]);
 
   // 開始タップのタイミングで初期表示を合わせ直す（スタイル取得の遅れや
   // レイアウト確定前のfitで南のピンがリストに隠れるのを防ぐ）。
@@ -2156,9 +2162,8 @@ const renderPickFace = (place, index) => (
 </div>
 <div className="boku-pick-meta">
 <span className="boku-pick-who">
-<span className="boku-pick-name">{place.name}</span>
+<span className="boku-pick-name">{place.name}{saved.includes(place.id) && <span className="boku-pick-saved">SAVED</span>}</span>
 <span className="boku-pick-person">{place.person}</span>
-{saved.includes(place.id) && <span className="boku-pick-saved">SAVED 保存済み</span>}
 </span>
 <span className="boku-pick-place">
 <span>{place.address}</span>
@@ -2167,7 +2172,7 @@ const renderPickFace = (place, index) => (
 </div>
 </div>
 );
-const start = (e) => { setStarted(true); play('drop'); buzz([12, 40, 12]); confetti(e.clientX || window.innerWidth / 2, e.clientY || window.innerHeight / 2, 24); };
+const start = (e) => { storageSet('boku-map-pick-note-seen', 'seen'); setStarted(true); play('drop'); buzz([12, 40, 12]); confetti(e.clientX || window.innerWidth / 2, e.clientY || window.innerHeight / 2, 24); };
 return (
 <div
 onClick={start}
@@ -2205,7 +2210,7 @@ aria-label={`${pick.name}。カードを右へ運ぶとGO、左へ運ぶとPASS`
 <button onClick={(e) => exitPickCard(false, e)} aria-label={`${pick.name}は行きたくない、次へ`} className="boku-pick-pass inline-flex min-h-[50px] flex-1 items-center justify-center text-[15px] font-extrabold tracking-[0.18em]">PASS</button>
 <button onClick={(e) => exitPickCard(true, e)} aria-label={`${pick.name}に行きたい、保存して次へ`} className="boku-pick-go inline-flex min-h-[50px] flex-[1.35] items-center justify-center text-[15px] font-extrabold tracking-[0.18em]">GO →</button>
 </div>
-<div className="boku-pick-note-row"><p className="boku-pick-note">カードを運んで選ぶ　·　右 GO / 左 PASS</p><button onClick={(e) => { e.stopPropagation(); start(e); }} className="boku-cover-map-link">地図へ →</button></div>
+<div className="boku-pick-note-row">{storageGet('boku-map-pick-note-seen') !== 'seen' && <p className="boku-pick-note">カードを運んで選ぶ　·　右 GO / 左 PASS</p>}<button onClick={(e) => { e.stopPropagation(); start(e); }} className="boku-cover-map-link">地図へ →</button></div>
 </>
 ) : (
 <div className="boku-pick-face">
@@ -2239,7 +2244,6 @@ e.currentTarget.classList.add('boku-wave');
 className="flex shrink-0 items-center gap-2 whitespace-nowrap text-base font-extrabold tracking-tight sm:text-lg"
 aria-label="BOKU MAP"
 >
-<img src={BOKU_LOGO} alt="BOKU" className="boku-header-logo h-8 w-8 shrink-0 object-cover sm:h-9 sm:w-9" />
 <span className="whitespace-nowrap">{'BOKU MAP'.split('').map((ch, i) => (
 <span key={i} className="boku-letter" style={{ animationDelay: `${i * 55}ms` }}>{ch === ' ' ? '\u00A0' : ch}</span>
 ))}</span>
@@ -2554,7 +2558,7 @@ return (
 </span>
 <span className="min-w-0 flex-1">
 <span className="boku-caption block !text-neutral-400">MY LIST</span><span className="block truncate text-[15px] font-extrabold tracking-tight">保存した店 {savedPlaces.length}軒</span>
-{savedPlaces.length > 0 ? <span className="block truncate text-[11px] font-bold text-neutral-400">{savedPrefs}県・{savedPlaces.map((pl) => pl.person).filter(Boolean).slice(0, 3).join('、')}{savedPlaces.length > 3 ? ' ほか' : ''}に会いに行く</span> : <span className="block text-[11px] font-bold text-neutral-400">気になる店を保存すると、ここに集まる</span>}
+{savedPlaces.length > 0 ? <span className="boku-course-quote block text-[11px] font-bold">{savedPrefs}県・{savedPlaces.map((pl) => pl.person).filter(Boolean).slice(0, 3).join('、')}{savedPlaces.length > 3 ? ' ほか' : ''}に会いに行く</span> : <span className="block text-[11px] font-bold text-neutral-400">気になる店を保存すると、ここに集まる</span>}
 </span>
 {savedPlaces.length > 0 && <button onClick={shareSavedImage} className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-3 py-2 text-[11px] font-extrabold whitespace-nowrap text-[#0a0a0a]"><ImageDown size={13} strokeWidth={1.75} /> <span className="boku-en">SHARE</span>画像でシェア</button>}
 </div>
@@ -2587,13 +2591,13 @@ return (
 {course && (() => {
 const mood = MOODS.find((m) => m.id === course.mood);
 return (
-<div className="boku-course-banner mb-3 rounded-3xl bg-[#0a0a0a] p-4 text-white shadow-md">
+<div className="boku-course-banner boku-course-paper mb-3 p-4">
 <div className="flex items-center gap-2">
 <Heart size={16} className="shrink-0" />
 <p className="min-w-0 flex-1 truncate text-sm font-extrabold tracking-tight">
 <span className="boku-en boku-en-onink mr-2">MOOD COURSE</span>気分コース「{mood?.label}」{course.ids.length}軒
 </p>
-<button onClick={() => { play('close'); setCourse(null); }} aria-label="コースを終了" className="shrink-0 rounded-full border border-white/40 p-1.5">
+<button onClick={() => { play('close'); setCourse(null); }} aria-label="コースを終了" className="boku-course-close shrink-0 p-1.5">
 <X size={14} />
 </button>
 </div>
@@ -2601,7 +2605,7 @@ return (
 const done = course.ids.filter((id) => visited.includes(id)).length;
 const left = course.ids.length - done;
 return (
-<p className="mt-1.5 text-[11px] font-extrabold text-neutral-300">
+<p className="boku-course-progress mt-1.5 text-[11px] font-extrabold">
 {left === 0 ? 'コース制覇！保存・シェア・Threadsで残そう' : `いま${Math.min(done + 1, course.ids.length)}軒目・次は${PLACES.find((pl) => course.ids.includes(pl.id) && !visited.includes(pl.id))?.name || ''}（${done}/${course.ids.length}）`}
 </p>
 );
@@ -2614,39 +2618,39 @@ const phase = ['はじまり', 'まんなか', 'しめくくり'][i] || `${i + 1
 const slotLabel = (pl.slots || []).includes('morning') && i === 0 ? '朝' : (pl.slots || []).includes('night') && i === course.ids.length - 1 ? '夜' : i === 0 ? '朝' : i === course.ids.length - 1 ? '夜' : '昼';
 return (
 <li key={id}>
-<button onClick={() => focusPlace(pl)} aria-label={`${i + 1}軒目 ${pl.name}を見る`} className="flex w-full items-center gap-2.5 rounded-2xl bg-white/[0.07] px-3 py-2 text-left ring-1 ring-white/10">
-<span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white text-[11px] font-extrabold text-[#0a0a0a]">{i + 1}</span>
+<button onClick={() => focusPlace(pl)} aria-label={`${i + 1}軒目 ${pl.name}を見る`} className="boku-course-row flex w-full items-center gap-2.5 px-3 py-2 text-left">
+<span className="boku-course-index flex h-6 w-6 shrink-0 items-center justify-center text-[11px] font-extrabold">{i + 1}</span>
 <span className="min-w-0 flex-1">
-<span className="block truncate text-[13px] font-extrabold">{visited.includes(id) ? '✓ ' : course.ids.find((x) => !visited.includes(x)) === id ? '▶ ' : ''}{slotLabel}・{phase}｜{pl.name}</span>
-<span className="block truncate text-[11px] font-bold text-neutral-400">{pl.person}「{pl.quote}」</span>
+<span className="boku-course-name block text-[13px] font-extrabold">{visited.includes(id) ? '✓ ' : course.ids.find((x) => !visited.includes(x)) === id ? '▶ ' : ''}{slotLabel}・{phase}｜{pl.name}</span>
+<span className="boku-course-quote block text-[11px] font-bold">{pl.person}「{pl.quote}」</span>
 </span>
-<span aria-hidden="true" className="shrink-0 text-neutral-400">→</span>
+<span aria-hidden="true" className="boku-course-arrow shrink-0">→</span>
 </button>
 </li>
 );
 })}
 </ol>
 <div className="mt-3 flex flex-wrap gap-2">
-<button onClick={() => makeCourse(course.mood, course.ids)} className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-xs font-extrabold text-[#0a0a0a]">
+<button onClick={() => makeCourse(course.mood, course.ids)} className="boku-course-quiet inline-flex items-center gap-1.5 px-2 py-2 text-xs font-extrabold">
 <RotateCcw size={13} /> もう一度作る
 </button>
-<button onClick={() => { play('drop'); setShowMoods(true); }} className="inline-flex items-center gap-1.5 rounded-full border border-white/50 px-3.5 py-2 text-xs font-bold text-white">
+<button onClick={() => { play('drop'); setShowMoods(true); }} className="boku-course-quiet inline-flex items-center gap-1.5 px-2 py-2 text-xs font-bold">
 気分を変える
 </button>
-<button onClick={shareCourse} className="inline-flex items-center gap-1.5 rounded-full border border-white/50 px-3.5 py-2 text-xs font-bold text-white">
+<button onClick={shareCourse} className="boku-course-share inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-extrabold">
 <Share2 size={13} /> <span className="boku-en">SHARE</span>シェア
 </button>
 {course.ids.every((id) => visited.includes(id)) && (
 <a href={`https://www.threads.com/intent/post?text=${encodeURIComponent(`BOKU MAPの気分コース、3軒巡りきった。\n${course.ids.map((id) => PLACES.find((pl) => pl.id === id)?.name).filter(Boolean).join(' → ')}\n@boku_magazine ※ベータ版・掲載店は架空です`)}&url=${encodeURIComponent(window.location.href)}`} target="_blank" rel="noreferrer" onClick={() => play('pop')} className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-xs font-extrabold text-[#0a0a0a]">Threadsに残す</a>
 )}
-<button onClick={shareCourseImage} className="inline-flex items-center gap-1.5 rounded-full border border-white/50 px-3.5 py-2 text-xs font-bold text-white">
+<button onClick={shareCourseImage} className="boku-course-quiet inline-flex items-center gap-1.5 px-2 py-2 text-xs font-bold">
 <ImageDown size={13} /> <span className="boku-en">SHARE</span>画像でシェア
 </button>
 </div>
 </div>
 );
 })()}
-{started && !longHintSeen && places.length > 0 && (
+{started && !course && !longHintSeen && places.length > 0 && (
 <p className="boku-longpress-hint">
 <span>カードを長押しすると、店主の声が大きくなる</span>
 <button type="button" onClick={dismissLongHint} aria-label="長押しのヒントを閉じる"><X size={13} /></button>
@@ -2825,7 +2829,7 @@ BETA版 — 掲載店・店主・住所はすべて架空です
 </section>
 
 {undoAction && (
-<div key={undoAction.key} className={`boku-undo-toast${prefPulse ? ' has-pulse' : ''}`} role="status">
+<div key={undoAction.key} className={`boku-undo-toast${prefPulse ? ' has-pulse' : ''}${selected ? ' is-sheet' : ''}`} role="status">
 <span>{undoAction.label}</span>
 <button type="button" onClick={() => { const undo = undoAction.undo; clearTimeout(undoTimerRef.current); setUndoAction(null); undo?.(); }}>戻す</button>
 </div>
@@ -2846,7 +2850,7 @@ BETA版 — 掲載店・店主・住所はすべて架空です
 </div>
 )}
 
-{!showRequest && !showBadges && !ownerSpotId && !selected && !recommendEndVisible && !undoAction && !celebration && !prefPulse && (
+{!course && !showRequest && !showBadges && !ownerSpotId && !selected && !recommendEndVisible && !undoAction && !celebration && !prefPulse && (
 <button
 onClick={() => { play('pop'); buzz(10); setShowRequest(true); }}
 aria-label="BOKUへオススメを紹介する"

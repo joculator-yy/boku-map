@@ -2442,3 +2442,39 @@ img { content-visibility: auto; }
 .boku-cover .boku-pick-owner { width: 126px; height: 126px; }
 .boku-pick-name { font-size: 18px; }
 .boku-pick-person, .boku-pick-place { font-size: 12px; }
+
+/* --- 2026-12-30 brush-up all: overlap / course paper / cover balance --- */
+/* Undo: thin bar above detail sheet, never over SAVE/GO */
+.boku-undo-toast.is-sheet { top: calc(max(0.75rem, env(safe-area-inset-top)) + 8px); bottom: auto; padding: 6px 8px 6px 14px; font-size: 12.5px; }
+.boku-undo-toast.is-sheet button { min-height: 36px; }
+/* Course: paper + rules, share is the only hero */
+.boku-course-paper { background: #fff; color: var(--boku-ink); border: 1px solid rgba(17,17,16,.28); border-radius: 2px; box-shadow: none; }
+.boku-course-paper .boku-en { color: #57534a; }
+.boku-course-progress { color: #57534a; }
+.boku-course-row { background: transparent; border-top: 1px solid rgba(17,17,16,.16); border-radius: 0; min-height: 52px; }
+.boku-course-story li:last-child .boku-course-row { border-bottom: 1px solid rgba(17,17,16,.16); }
+.boku-course-index { width: 24px; height: 24px; border: 1.5px solid var(--boku-ink); border-radius: 999px; background: transparent; color: var(--boku-ink); }
+.boku-course-name { white-space: normal; overflow-wrap: anywhere; line-height: 1.4; }
+.boku-course-quote { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; color: #57534a; line-height: 1.45; }
+.boku-course-arrow { color: #57534a; }
+.boku-course-share { background: var(--boku-ink); color: #fff; border-radius: 999px; min-height: 44px; }
+.boku-course-quiet { color: var(--boku-ink); text-decoration: underline; text-decoration-color: rgba(17,17,16,.35); text-underline-offset: 4px; min-height: 44px; }
+.boku-course-close { color: var(--boku-ink); border: 1px solid rgba(17,17,16,.35); border-radius: 999px; min-width: 36px; min-height: 36px; }
+.boku-night .boku-course-paper { background: #171717; color: #fafafa; border-color: rgba(255,255,255,.32); }
+.boku-night .boku-course-paper .boku-en, .boku-night .boku-course-progress, .boku-night .boku-course-quote, .boku-night .boku-course-arrow { color: #c9c9c9; }
+.boku-night .boku-course-row { border-top-color: rgba(255,255,255,.2); }
+.boku-night .boku-course-index { border-color: #fafafa; color: #fafafa; }
+.boku-night .boku-course-share { background: #fafafa; color: #111110; }
+.boku-night .boku-course-quiet, .boku-night .boku-course-close { color: #fafafa; }
+.boku-pane { padding-bottom: 96px; }
+/* Cover balance */
+.boku-cover .boku-pick-owner { width: 152px; height: 152px; }
+.boku-pick-main { gap: 20px; }
+.boku-pick-quote { text-wrap: balance; }
+.boku-pick-saved { margin: 0 0 0 8px; vertical-align: 2px; }
+@media (max-width: 359px) { .boku-cover .boku-pick-owner { width: 104px; height: 104px; } }
+@media (max-height: 700px) { .boku-cover .boku-pick-owner { width: 104px; height: 104px; } }
+/* Night: photos dim slightly, rules brighter */
+.boku-night img, .boku-night .boku-owner-frame { filter: brightness(.88); }
+.boku-night .boku-header-logo { filter: invert(1) brightness(.92); }
+.boku-night .boku-place-card, .boku-night .boku-sheet-facts, .boku-night .boku-recommend-end { border-color: rgba(255,255,255,.3); }
