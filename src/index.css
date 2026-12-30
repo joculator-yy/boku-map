@@ -2685,3 +2685,26 @@ img { content-visibility: auto; }
 @media (max-height: 700px) { .boku-pick-minimap svg { width: min(220px, 76%); min-height: 0; } }
 .boku-pick-note-row .boku-pick-note { white-space: nowrap; font-size: 9.5px; letter-spacing: .08em; }
 .boku-cover-map-link { letter-spacing: .02em; white-space: nowrap; }
+
+/* --- 2026-12-30 intuitive operation: immediate feedback everywhere --- */
+button, a, [role="button"] { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+button:not(:disabled), a { transition-property: transform, opacity, background-color, color, border-color, box-shadow; transition-duration: .16s; transition-timing-function: cubic-bezier(.22,1,.36,1); }
+button:not(:disabled):active, a:active { transform: scale(.98); }
+.boku-filter-bar button:not(:disabled):active, .boku-panel-tabs button:not(:disabled):active, .boku-map-toggle-float:active { transform: none; }
+.boku-map-toggle-float:active { transform: translateX(-50%) scale(.97); }
+button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid var(--boku-ink, #111110); outline-offset: 3px; }
+.boku-night button:focus-visible, .boku-night a:focus-visible, .boku-night input:focus-visible { outline-color: #fafafa; }
+.boku-place-card { cursor: pointer; }
+.boku-place-card:active { background: #f3efe6 !important; }
+.boku-night .boku-place-card:active { background: rgba(255,255,255,.08) !important; }
+.boku-sheet-inner { transition: max-height .3s ease-out, transform .34s cubic-bezier(.22,1,.36,1); will-change: transform; }
+.boku-sheet-handle { min-height: 44px; justify-content: center; cursor: grab; }
+.boku-sheet-handle:active { cursor: grabbing; }
+.boku-sheet-handle > span { transition: width .2s ease, background-color .2s ease; }
+.boku-sheet-handle:active > span { width: 56px; background: #8a8578; }
+.boku-pager, .boku-pane, .boku-chip-row, .boku-search-words { overscroll-behavior: contain; }
+.boku-pane { scroll-padding-top: 8px; }
+@media (prefers-reduced-motion: reduce) {
+  button:not(:disabled):active, a:active { transform: none; }
+  .boku-sheet-inner { transition: none; }
+}

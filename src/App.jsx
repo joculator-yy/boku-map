@@ -982,10 +982,18 @@ export default function App() {
   const [listCompact, setListCompact] = useState(false);
   const [panel, setPanel] = useState(initialUi.panel || 'shops'); // SHOPS | Threads | Instagram | note（横スワイプ）
   const pagerRef = useRef(null);
+  const PANEL_KEYS = ['shops', 'threads', 'instagram', 'note'];
+  const goPanel = (key, behavior) => {
+    setPanel(key);
+    const pager = pagerRef.current;
+    const pane = paneRefs.current[key];
+    if (pager && pane) pager.scrollTo({ left: pane.offsetLeft, behavior: behavior || (reducedMotion ? 'auto' : 'smooth') });
+  };
   const [mapExpanded, setMapExpanded] = useState(false); // リストを畳んで地図を大きく
   const [searchOpen, setSearchOpen] = useState(false);
   const [sheetExpanded, setSheetExpanded] = useState(false);
   const sheetDragRef = useRef(null);
+  const sheetInnerRef = useRef(null);
   const [now, setNow] = useState(() => new Date());
   const [manualNight, setManualNight] = useState(null); // null=時刻で自動
   const night = manualNight ?? isNightHour(now);
@@ -1410,7 +1418,7 @@ export default function App() {
       const pager = pagerRef.current;
       if (pager) {
         const idx = ['shops', 'threads', 'instagram', 'note'].indexOf(initialUi.panel || 'shops');
-        pager.scrollLeft = pager.clientWidth * Math.max(0, idx);
+        const pane = pager.children[Math.max(0, idx)]; if (pane) pager.scrollLeft = pane.offsetLeft;
       }
       Object.entries(initialUi.scroll || {}).forEach(([key, y]) => {
         const el = paneRefs.current[key];
@@ -1743,6 +1751,7 @@ export default function App() {
         });
         map.on('load', () => { map.resize(); if (!selected && !mapViewRef.current) fitPlaces(map, course ? course.ids.map((id) => PLACES.find((pl) => pl.id === id)).filter(Boolean) : PLACES, course ? { duration: 0, maxZoom: 9 } : undefined); syncZoomClass(); });
         map.on('click', (e) => {
+          setSelectedId(null);
           playRef.current('ripple', e.lngLat.lng);
           const el = document.createElement('div');
           el.className = 'boku-ripple';
@@ -2389,14 +2398,14 @@ aria-label={`${pick.name}。カードを右へ運ぶとGO、左へ運ぶとPASS`
 <header className="boku-masthead flex items-center gap-2 px-3 py-1 sm:px-5 sm:py-2.5">
 <button
 onClick={(e) => {
-play('pop'); buzz([10, 40, 10]);
-confetti(e.clientX, e.clientY + 10, 18);
+play('pop'); buzz(8);
+setSelectedId(null); goPanel('shops'); paneRefs.current.shops?.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
 e.currentTarget.classList.remove('boku-wave');
 void e.currentTarget.offsetWidth;
 e.currentTarget.classList.add('boku-wave');
 }}
 className="flex shrink-0 items-center gap-2 whitespace-nowrap text-base font-extrabold tracking-tight sm:text-lg"
-aria-label="BOKU MAP"
+aria-label="BOKU MAPの先頭へ戻る"
 >
 <span className="whitespace-nowrap">{'BOKU MAP'.split('').map((ch, i) => (
 <span key={i} className="boku-letter" style={{ animationDelay: `${i * 55}ms` }}>{ch === ' ' ? '\u00A0' : ch}</span>
@@ -2443,7 +2452,7 @@ className="inline-flex items-center rounded-full border border-white/40 p-2"
 {(searchOpen || query) ? (
 <label className="boku-search flex min-w-0 flex-1 items-center gap-2 rounded-full border border-neutral-300 bg-white px-4 py-1.5">
 <Search size={16} className="shrink-0 text-neutral-400" />
-<input autoFocus={searchOpen && !query} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="店名・朝・夜・うつわ・気分で探す" aria-label="店名・朝・夜・うつわ・気分で探す" className="w-full min-w-0 bg-transparent outline-none" />
+<input autoFocus={searchOpen && !query} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="店名・朝・夜・うつわ・気分で探す" aria-label="店名・朝・夜・うつわ・気分で探す" enterKeyHint="search" onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { setQuery(''); setSearchOpen(false); } }} className="w-full min-w-0 bg-transparent outline-none" />
 <button onClick={() => { setQuery(''); setSearchOpen(false); }} aria-label="検索を閉じる" className="shrink-0 rounded-full p-1"><X size={16} className="text-neutral-400" /></button>
 </label>
 ) : (
@@ -2559,25 +2568,30 @@ className="boku-sheet fixed inset-x-0 bottom-0 z-[950] sm:right-5 sm:bottom-5 sm
 role="dialog"
 aria-label={`${selected.name}の詳細`}
 >
-<div className={`boku-sheet-inner overflow-y-auto rounded-t-3xl bg-white px-4 pt-1.5 shadow-[0_-8px_36px_rgba(10,10,10,0.28)] ring-1 ring-neutral-200 transition-[max-height] duration-300 ease-out sm:rounded-3xl ${sheetExpanded ? 'max-h-[64dvh]' : 'max-h-[306px]'}`} style={{ paddingBottom: 'max(0.9rem, env(safe-area-inset-bottom))' }}>
+<div ref={sheetInnerRef} className={`boku-sheet-inner overflow-y-auto rounded-t-3xl bg-white px-4 pt-1.5 shadow-[0_-8px_36px_rgba(10,10,10,0.28)] ring-1 ring-neutral-200 transition-[max-height] duration-300 ease-out sm:rounded-3xl ${sheetExpanded ? 'max-h-[64dvh]' : 'max-h-[306px]'}`} style={{ paddingBottom: 'max(0.9rem, env(safe-area-inset-bottom))' }}>
 <button
 type="button"
 aria-label={sheetExpanded ? '詳細をたたむ' : '詳細を広げる'}
 aria-expanded={sheetExpanded}
 onClick={(e) => { if (e.detail === 0) setSheetExpanded((v) => !v); }}
-onPointerDown={(e) => { sheetDragRef.current = e.clientY; }}
-onPointerCancel={() => { sheetDragRef.current = null; }}
+onPointerDown={(e) => { sheetDragRef.current = { id: e.pointerId, y: e.clientY, lastY: e.clientY, lastT: performance.now(), velocity: 0 }; e.currentTarget.setPointerCapture?.(e.pointerId); const el = sheetInnerRef.current; if (el) { el.style.transition = 'none'; el.style.transform = 'translate3d(0,0,0)'; } }}
+onPointerMove={(e) => { const d = sheetDragRef.current; if (!d || d.id !== e.pointerId) return; const dy = e.clientY - d.y; const now = performance.now(); const dt = Math.max(1, now - d.lastT); d.velocity = d.velocity * 0.65 + ((e.clientY - d.lastY) / dt) * 0.35; d.lastY = e.clientY; d.lastT = now; const el = sheetInnerRef.current; if (!el) return; const resisted = dy < 0 ? dy * (sheetExpanded ? 0.18 : 0.42) : dy; el.style.transform = `translate3d(0,${resisted}px,0)`; }}
+onPointerCancel={() => { sheetDragRef.current = null; const el = sheetInnerRef.current; if (el) { el.style.transition = ''; el.style.transform = ''; } }}
 onPointerUp={(e) => {
-const startY = sheetDragRef.current;
+const d = sheetDragRef.current;
 sheetDragRef.current = null;
-if (startY == null) return;
-const dy = e.clientY - startY;
-if (dy < -28) setSheetExpanded(true);
-else if (dy > 48 && !sheetExpanded) { play('close'); setSelectedId(null); }
-else if (dy > 28) setSheetExpanded(false);
-else setSheetExpanded((v) => !v);
+const el = sheetInnerRef.current;
+if (el) { el.style.transition = ''; el.style.transform = ''; }
+if (!d || d.id !== e.pointerId) return;
+const dy = e.clientY - d.y;
+const flickDown = dy > 18 && d.velocity > 0.45;
+const flickUp = dy < -18 && d.velocity < -0.45;
+if (dy < -28 || flickUp) { play('pop'); buzz(8); setSheetExpanded(true); }
+else if ((dy > 64 || flickDown) && !sheetExpanded) { play('close'); buzz(8); setSelectedId(null); }
+else if (dy > 28 || flickDown) { play('pop'); buzz(8); setSheetExpanded(false); }
+else if (Math.abs(dy) < 8) { play('pop'); buzz(8); setSheetExpanded((v) => !v); }
 }}
-className="flex w-full touch-none flex-col items-center gap-1 py-1.5"
+className="boku-sheet-handle flex w-full touch-none flex-col items-center gap-1"
 >
 <span className="h-1.5 w-11 rounded-full bg-neutral-300" />
 
@@ -2685,18 +2699,18 @@ className={`boku-action-btn inline-flex items-center gap-1 px-1 py-2 text-[11px]
 <section className="boku-list relative z-10 -mt-8 flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-3xl bg-neutral-100 shadow-[0_-10px_28px_rgba(10,10,10,0.18)] sm:mt-0 sm:rounded-none sm:shadow-none">
 <div className="boku-list-head sticky top-0 z-10 -mx-3 flex items-center gap-2 bg-neutral-100 px-3 py-1 sm:-mx-5 sm:px-5">
 <nav aria-label="SHOPSとThreadsとInstagramとnoteの切り替え" className="boku-panel-tabs shrink-0">
-<button type="button" aria-pressed={panel === 'shops'} onClick={() => { play('pop'); buzz(8); setPanel('shops'); pagerRef.current?.scrollTo({ left: 0, behavior: reducedMotion ? 'auto' : 'smooth' }); }} aria-label="お店リスト">SHOPS</button>
+<button type="button" aria-pressed={panel === 'shops'} onClick={() => { play('pop'); buzz(8); if (panel === 'shops') paneRefs.current.shops?.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' }); else goPanel('shops'); }} aria-label="お店リスト">SHOPS</button>
 <span aria-hidden="true" className="boku-panel-sep">|</span>
-<button type="button" aria-pressed={panel === 'threads'} onClick={() => { play('pop'); buzz(8); setPanel('threads'); const el = pagerRef.current; el?.scrollTo({ left: el.clientWidth, behavior: reducedMotion ? 'auto' : 'smooth' }); }}>{'Threads'}{socialDot('threads', THREADS_UPDATED) && <span className="boku-social-dot" aria-label="新着あり" />}</button>
+<button type="button" aria-pressed={panel === 'threads'} onClick={() => { play('pop'); buzz(8); if (panel === 'threads') paneRefs.current.threads?.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' }); else goPanel('threads'); }}>{'Threads'}{socialDot('threads', THREADS_UPDATED) && <span className="boku-social-dot" aria-label="新着あり" />}</button>
 <span aria-hidden="true" className="boku-panel-sep">|</span>
-<button type="button" aria-pressed={panel === 'instagram'} onClick={() => { play('pop'); buzz(8); setPanel('instagram'); const el = pagerRef.current; el?.scrollTo({ left: el.clientWidth * 2, behavior: reducedMotion ? 'auto' : 'smooth' }); }}>{'Instagram'}{socialDot('instagram', INSTAGRAM_UPDATED) && <span className="boku-social-dot" aria-label="新着あり" />}</button>
+<button type="button" aria-pressed={panel === 'instagram'} onClick={() => { play('pop'); buzz(8); if (panel === 'instagram') paneRefs.current.instagram?.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' }); else goPanel('instagram'); }}>{'Instagram'}{socialDot('instagram', INSTAGRAM_UPDATED) && <span className="boku-social-dot" aria-label="新着あり" />}</button>
 <span aria-hidden="true" className="boku-panel-sep">|</span>
-<button type="button" aria-pressed={panel === 'note'} onClick={() => { play('pop'); buzz(8); setPanel('note'); const el = pagerRef.current; el?.scrollTo({ left: el.clientWidth * 3, behavior: reducedMotion ? 'auto' : 'smooth' }); }}>{'note'}{socialDot('note', NOTE_UPDATED) && <span className="boku-social-dot" aria-label="新着あり" />}</button>
+<button type="button" aria-pressed={panel === 'note'} onClick={() => { play('pop'); buzz(8); if (panel === 'note') paneRefs.current.note?.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' }); else goPanel('note'); }}>{'note'}{socialDot('note', NOTE_UPDATED) && <span className="boku-social-dot" aria-label="新着あり" />}</button>
 </nav>
 <span className="hidden shrink-0 text-xs font-bold whitespace-nowrap text-neutral-400 min-[420px]:inline">{panel === 'shops' ? `${places.length} SHOPS${nearSort ? ' · NEAR' : ''}` : panel === 'note' ? 'BOKU' : '@boku_magazine'}</span>
 
 </div>
-<div ref={pagerRef} className="boku-pager boku-pager-peek" data-panel={panel} onScroll={(e) => { const el = e.currentTarget; if (!el.clientWidth) return; const idx = Math.round(el.scrollLeft / el.clientWidth); const next = idx >= 3 ? 'note' : idx === 2 ? 'instagram' : idx === 1 ? 'threads' : 'shops'; setPanel((v) => (v === next ? v : next)); }}>
+<div ref={pagerRef} className="boku-pager boku-pager-peek" data-panel={panel} onScroll={(e) => { const el = e.currentTarget; const panes = [...el.children]; if (!panes.length) return; let idx = 0; let best = Infinity; panes.forEach((pane, i) => { const d = Math.abs(pane.offsetLeft - el.scrollLeft); if (d < best) { best = d; idx = i; } }); const next = PANEL_KEYS[idx] || 'shops'; setPanel((v) => (v === next ? v : next)); }}>
 <div ref={(el) => { listRef.current = el; paneRefs.current.shops = el; }} onScroll={(e) => { const y = e.currentTarget.scrollTop; setListCompact((v) => (y > 28 ? true : y < 6 ? false : v)); persistUiState(); }} className={`boku-pane boku-pane-shops ${selected ? 'pb-[322px] sm:pb-28' : 'pb-[76px] sm:pb-28'}`}>
 {locateMsg && (
 <p role="status" className="mb-2 rounded-full bg-neutral-200 px-3.5 py-1.5 text-center text-xs font-bold text-neutral-600">
@@ -2861,7 +2875,7 @@ onClick={(e) => {
   }
   clearTimeout(tap.timer);
   tap.id = place.id; tap.t = now;
-  tap.timer = setTimeout(() => { tap.id = null; tap.t = 0; focusPlace(place); }, 300);
+  setFocusId(place.id); play('pop'); buzz(6); tap.timer = setTimeout(() => { tap.id = null; tap.t = 0; focusPlace(place, true); }, 240);
 }}
 onContextMenu={(e) => e.preventDefault()}
 aria-pressed={active}
