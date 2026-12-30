@@ -1963,7 +1963,6 @@ const renderPickFace = (place, index) => (
 </div>
 </div>
 );
-const visitedPrefsCount = new Set(PLACES.filter((pl) => visited.includes(pl.id)).map((pl) => pl.prefecture)).size;
 const start = (e) => { setStarted(true); play('drop'); buzz([12, 40, 12]); confetti(e.clientX || window.innerWidth / 2, e.clientY || window.innerHeight / 2, 24); };
 return (
 <div
@@ -2003,7 +2002,7 @@ aria-label={`${pick.name}。カードを右へ運ぶとGO、左へ運ぶとPASS`
 <button onClick={(e) => exitPickCard(false, e)} aria-label={`${pick.name}は行きたくない、次へ`} className="boku-pick-pass inline-flex min-h-[50px] flex-1 items-center justify-center text-[15px] font-extrabold tracking-[0.18em]">PASS</button>
 <button onClick={(e) => exitPickCard(true, e)} aria-label={`${pick.name}に行きたい、保存して次へ`} className="boku-pick-go inline-flex min-h-[50px] flex-[1.35] items-center justify-center text-[15px] font-extrabold tracking-[0.18em]">GO →</button>
 </div>
-<p className="boku-pick-note">カードを運んで選ぶ　·　右 GO / 左 PASS</p>
+<div className="boku-pick-note-row"><p className="boku-pick-note">カードを運んで選ぶ　·　右 GO / 左 PASS</p><button onClick={(e) => { e.stopPropagation(); start(e); }} className="boku-cover-map-link">地図へ →</button></div>
 </>
 ) : (
 <div className="boku-pick-face">
@@ -2022,13 +2021,6 @@ aria-label={`${pick.name}。カードを右へ運ぶとGO、左へ運ぶとPASS`
 </div>
 )}
 </div>
-<div className="mt-4 flex w-full shrink-0 items-center justify-between gap-3">
-{(saved.length > 0 || visited.length > 0) && (
-<button onClick={(e) => { e.stopPropagation(); setStarted(true); setSavedOnly(saved.length > 0); setSavedMapOnly(saved.length > 0); play('pop'); buzz(10); }} className="boku-btn-line px-4 py-2.5 text-[12px] font-extrabold">MY LIST {saved.length}軒・{visitedPrefsCount >= 7 ? '九州一周' : `あと${7 - visitedPrefsCount}県`} →</button>
-)}
-<button onClick={(e) => { e.stopPropagation(); start(e); }} className="boku-splash-cta px-2 py-2.5 text-[13px] font-extrabold underline underline-offset-4">地図を見る</button>
-</div>
-<div className="boku-cover-foot"><span>FUKUOKA / SAGA / NAGASAKI / KUMAMOTO</span><span>OITA / MIYAZAKI / KAGOSHIMA</span></div>
 </div>
 );
 })()}

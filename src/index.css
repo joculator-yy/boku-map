@@ -1227,12 +1227,6 @@ header :focus-visible { outline-color: var(--boku-ink); }
 .boku-cover .boku-splash-logo { animation-duration: .8s; }
 @media (prefers-reduced-motion: reduce) { .boku-season-layer { display: none; } }
 
-.boku-cover-foot {
-  margin-top: auto; padding-top: 22px;
-  display: flex; flex-direction: column; gap: 3px;
-  border-top: 1px solid var(--boku-ink);
-  font-size: 9.5px; font-weight: 800; letter-spacing: .16em; color: #6f6a61;
-}
 .boku-badge-strip > span:first-child { border-radius: 2px !important; background: var(--boku-ink) !important; }
 .boku-night .boku-badge-strip > span:first-child { background: #fafafa !important; color: #0a0a0a; }
 .boku-night .boku-next-action.is-dock-secondary { background: #1c1c1e; color: #fafafa; }
@@ -1399,7 +1393,6 @@ header :focus-visible { outline-color: var(--boku-ink); }
 .boku-slot-tag { border: none; color: #8a857a; padding-left: 0; padding-right: 0; }
 .boku-cover .boku-owner-cat { display: none; }
 .boku-cover .boku-btn-line { border-color: rgba(17,17,16,.3); }
-.boku-cover-foot { border-top-color: var(--boku-rule); }
 
 /* Detail sheet: hairline top, quieter actions */
 .boku-sheet-inner { border-top: 1px solid rgba(17,17,16,.22); box-shadow: 0 -8px 24px rgba(17,17,16,.14); }
@@ -1624,7 +1617,7 @@ header :focus-visible { outline-color: var(--boku-ink); }
 body .text-neutral-400 { color: #5c574e; }
 body .text-neutral-500 { color: #4f4a42; }
 .boku-caption { color: #57534a; }
-.boku-cover-foot, .boku-slot-tag { color: #57534a; }
+.boku-slot-tag { color: #57534a; }
 .boku-beta-tag { color: #57534a; }
 .boku-place-card .boku-card-meta { color: #57534a; }
 .boku-chip-row .boku-chip { color: #4f4a42; }
@@ -1989,3 +1982,48 @@ body .text-neutral-500 { color: #4f4a42; }
   .boku-pick-meta { gap: 10px; }
   .boku-pick-place { flex-basis: 40%; }
 }
+
+/* Cover 2026-12-30: 下部のMY LIST/県名羅列を削り、カード表示枠へ回す */
+.boku-cover .boku-today-card { padding: 22px; }
+.boku-pick-stack { height: 300px; margin-top: 18px; }
+.boku-pick-card, .boku-pick-next { padding: 22px; }
+.boku-pick-main { gap: 18px; }
+.boku-cover .boku-pick-owner { width: 104px; height: 104px; }
+.boku-pick-copy { padding-top: 4px; }
+.boku-pick-quote { margin-top: 10px; font-size: 21px; line-height: 1.56; }
+.boku-pick-meta { padding-top: 16px; gap: 18px; }
+.boku-pick-name { font-size: 17px; }
+.boku-pick-person { margin-top: 4px; font-size: 11.5px; }
+.boku-pick-place { font-size: 10.5px; line-height: 1.65; }
+.boku-pick-actions { margin-top: 18px !important; }
+.boku-cover .boku-pick-actions button { min-height: 52px !important; height: 52px !important; }
+.boku-pick-note-row {
+  margin-top: 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.boku-pick-note-row .boku-pick-note { margin-top: 0; text-align: left; }
+.boku-cover-map-link {
+  position: relative; flex: none; padding: 2px 0;
+  font-size: 11px; font-weight: 800; letter-spacing: .08em; color: #454138;
+  text-decoration: underline; text-decoration-color: rgba(17,17,16,.35); text-underline-offset: 4px;
+}
+.boku-cover-map-link::after { content: ""; position: absolute; inset: -14px -8px; }
+.boku-cover .boku-pick-face { min-height: 404px; display: flex; flex-direction: column; }
+.boku-cover .boku-pick-face > div:last-child { margin-top: auto !important; }
+.boku-cover .boku-pick-face > div:last-child button { min-height: 52px !important; height: 52px !important; }
+@media (max-width: 359px) {
+  .boku-cover .boku-today-card { padding: 18px; }
+  .boku-pick-stack { height: 312px; }
+  .boku-pick-card, .boku-pick-next { padding: 18px; }
+  .boku-cover .boku-pick-owner { width: 88px; height: 88px; }
+  .boku-pick-quote { font-size: 19px; }
+  .boku-cover .boku-pick-face { min-height: 416px; }
+}
+@media (max-height: 700px) {
+  .boku-pick-stack { height: 248px; }
+  .boku-cover .boku-pick-owner { width: 88px; height: 88px; }
+  .boku-pick-quote { font-size: 19px; }
+  .boku-cover .boku-pick-face { min-height: 352px; }
+}
+
+.boku-pick-kicker { letter-spacing: .12em; }
+.boku-pick-place { flex-basis: 48%; letter-spacing: -.04em; }
