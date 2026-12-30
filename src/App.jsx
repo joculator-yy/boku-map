@@ -2489,7 +2489,7 @@ className={`boku-course-btn inline-flex items-center justify-center whitespace-n
 ))}
 </div>
 )}
-{/* 2行目: MY LISTは固定、県・近い順だけ横に流れる。選択中は中央へ寄せる */}
+{/* 2行目: MY LISTは固定、近い順を先頭に県が横に流れる。選択中は中央へ寄せる */}
 <div className={`boku-filter-bar flex items-center transition-all duration-300 ${controlsCompact ? 'mt-0 max-h-0 opacity-0 pointer-events-none' : 'mt-1 max-h-9 opacity-100'}`} aria-hidden={controlsCompact}>
 <button onClick={() => {
 play('chip'); buzz(8);
@@ -2501,6 +2501,9 @@ if (!next || saved.length) fitPlaces(mapRef.current, next ? PLACES.filter((pl) =
 </button>
 <span aria-hidden="true" className="boku-filter-divider" />
 <div ref={chipRowRef} className="boku-chip-row boku-scroll-fade flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto">
+<button onClick={locate} data-scroll-active={nearSort} aria-pressed={nearSort} disabled={locating} title={nearSort ? '通常順に戻す' : '現在地から近い順に並べる'} className={`${chip(nearSort)} boku-near-sort`} aria-label={nearSort ? '近い順を解除して通常順に戻す' : '現在地から近い順に並べる'}>
+<LocateFixed size={13} strokeWidth={1.75} className={locating ? 'animate-pulse' : ''} /> {locating ? '取得中…' : nearSort ? '近い順 ✓' : '近い順'}
+</button>
 {PREFECTURES.map((pref) => (
 <button
 key={pref}
@@ -2520,9 +2523,6 @@ className={chip(prefecture === pref)}
 {category !== 'すべて' && (
 <button data-scroll-active="true" onClick={() => { play('chip'); buzz(8); setCategory('すべて'); }} aria-label={`カテゴリ「${category}」を解除`} className={`${chip(true)} boku-active-cat`}>{category} ×</button>
 )}
-<button onClick={locate} data-scroll-active={nearSort} aria-pressed={nearSort} disabled={locating} title={nearSort ? '通常順に戻す' : '現在地から近い順に並べる'} className={`${chip(nearSort)} boku-near-sort`} aria-label={nearSort ? '近い順を解除して通常順に戻す' : '現在地から近い順に並べる'}>
-<LocateFixed size={13} strokeWidth={1.75} className={locating ? 'animate-pulse' : ''} /> {locating ? '取得中…' : nearSort ? '近い順 ✓' : '近い順'}
-</button>
 </div>
 </div>
 </div>

@@ -2708,3 +2708,29 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
   button:not(:disabled):active, a:active { transform: none; }
   .boku-sheet-inner { transition: none; }
 }
+
+/* --- 2026-12-30 prefecture filter: horizontal only, no vertical wobble ---
+   The chips' expanded hit area (::after inset -6px) made the row's
+   scrollable height taller than the row itself, so a sideways swipe
+   also drifted up/down on iOS. Lock the row to the x axis: clip y,
+   pan-x only, and keep the pseudo hit area inside the 36px row.
+   The near-sort (現在地) chip now sits first in the row. */
+.boku-filter-bar .boku-chip-row,
+.boku-search-words {
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
+  flex-wrap: nowrap !important;
+  touch-action: pan-x;
+  overscroll-behavior-x: contain;
+  overscroll-behavior-y: none;
+  -webkit-overflow-scrolling: touch;
+}
+.boku-filter-bar .boku-chip-row > button,
+.boku-search-words > button {
+  touch-action: pan-x;
+}
+.boku-filter-bar .boku-chip-row .boku-chip::after,
+.boku-search-words .boku-chip::after {
+  inset: -1px -3px;
+}
+.boku-filter-bar .boku-chip-row .boku-near-sort { order: 0; }
