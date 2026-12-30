@@ -2415,7 +2415,7 @@ aria-label="BOKU MAPの先頭へ戻る"
 <span className="boku-settings-wrap">
 <button
 onClick={() => { play('chip'); buzz(8); setShowSettings((v) => !v); }}
-aria-label="設定を開く（夜の地図・音・称号）"
+aria-label="設定を開く（TODAY'S PICKS・夜の地図・音・称号）"
 aria-expanded={showSettings}
 aria-haspopup="true"
 className="inline-flex items-center rounded-full border border-white/40 p-2"
@@ -2426,6 +2426,10 @@ className="inline-flex items-center rounded-full border border-white/40 p-2"
 <>
 <button type="button" aria-label="設定を閉じる" onClick={() => setShowSettings(false)} className="boku-settings-backdrop" />
 <span className="boku-settings-pop" role="menu" aria-label="設定">
+<button type="button" role="menuitem" onClick={() => { setShowSettings(false); setSelectedId(null); setPickStep(0); setPickGoIds([]); try { localStorage.removeItem(PICKS_DONE_KEY); } catch {} setNow(new Date()); setStarted(false); play('drop'); buzz(10); }} className="boku-settings-row">
+<span className="inline-flex items-center gap-2"><RotateCcw size={15} /> TODAY'S PICKS</span>
+<span className="boku-settings-state">表紙へ</span>
+</button>
 <button type="button" role="menuitemcheckbox" aria-checked={night} onClick={toggleNight} className="boku-settings-row">
 <span className="inline-flex items-center gap-2">{night ? <Sun size={15} /> : <Moon size={15} />} 夜の地図</span>
 <span className={`boku-settings-state ${night ? 'is-on' : ''}`}>{night ? 'ON' : 'OFF'}</span>
