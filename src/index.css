@@ -2529,3 +2529,63 @@ img { content-visibility: auto; }
 .boku-chip-row .boku-chip, .boku-search-words .boku-chip { border-color: #d6d3d1; }
 .boku-chip-active { border-color: #0a0a0a !important; }
 .boku-night .boku-chip-active { border-color: #fafafa !important; }
+
+/* --- 2026-12-30 RECOMMEND: conversation, not a form --- */
+.boku-request-modal { border-radius: 28px 28px 0 0 !important; border-top: none !important; }
+@media (min-width: 640px) { .boku-request-modal { border-radius: 28px !important; } }
+.boku-rec-close {
+  flex: none; width: 44px; height: 44px; margin: -6px -10px 0 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: transparent !important; border: none !important; color: var(--boku-ink);
+}
+.boku-rec-line {
+  border: none; border-bottom: 1.5px solid rgba(17,17,16,.28); border-radius: 0;
+  padding: 8px 2px 10px; color: var(--boku-ink); transition: border-color .25s ease, box-shadow .25s ease;
+}
+.boku-rec-line::placeholder { color: #a8a29a; }
+.boku-rec-line:focus { border-bottom-color: var(--boku-ink); box-shadow: 0 1.5px 0 var(--boku-ink); }
+.boku-rec-name { font-size: 20px !important; font-weight: 800; letter-spacing: -.01em; }
+.boku-rec-name.is-error { border-bottom-color: var(--boku-accent); box-shadow: 0 1.5px 0 var(--boku-accent); }
+.boku-rec-sub { font-size: 16px !important; font-weight: 700; }
+.boku-rec-label { display: block; margin-bottom: 2px; font-size: 11px; font-weight: 800; letter-spacing: .08em; color: #73706a; }
+.boku-rec-chip {
+  min-height: 40px; padding: 0 16px; border-radius: 999px;
+  border: 1px solid rgba(17,17,16,.28); background: transparent;
+  font-size: 13px; font-weight: 800; color: #57534a;
+  transition: background .2s ease, color .2s ease, border-color .2s ease;
+}
+.boku-rec-chip.is-active { background: var(--boku-ink); border-color: var(--boku-ink); color: #fff; }
+.boku-rec-more-toggle {
+  min-height: 44px; padding: 0 2px; background: transparent; border: none;
+  font-size: 13.5px; font-weight: 800; color: #454138;
+}
+.boku-rec-sentence { font-size: 14px; font-weight: 800; line-height: 1.7; color: #454138; overflow-wrap: anywhere; }
+.boku-rec-hero {
+  display: flex; width: 100%; min-height: 54px; align-items: center; justify-content: center; gap: 6px;
+  border-radius: 999px; border: none; background: var(--boku-ink); color: #fff;
+  font-size: 15px; font-weight: 800; transition: background .25s ease, color .25s ease;
+}
+.boku-rec-hero.is-empty { background: transparent; color: #a8a29a; font-size: 13.5px; }
+.boku-rec-quiet {
+  display: inline-flex; min-height: 44px; align-items: center; gap: 5px;
+  background: transparent; border: none; padding: 0 2px;
+  font-size: 13.5px; font-weight: 800; color: var(--boku-ink);
+  text-decoration: underline; text-decoration-color: rgba(17,17,16,.35); text-underline-offset: 5px;
+}
+.boku-night .boku-request-modal { background: #141413; color: #fafafa; }
+.boku-night .boku-rec-close { color: #fafafa; }
+.boku-night .boku-rec-line { border-bottom-color: rgba(255,255,255,.32); color: #fafafa; background: transparent !important; }
+.boku-night .boku-rec-line::placeholder { color: #8a857a; }
+.boku-night .boku-rec-line:focus { border-bottom-color: #fafafa; box-shadow: 0 1.5px 0 #fafafa; }
+.boku-night .boku-rec-name.is-error { border-bottom-color: var(--boku-accent); box-shadow: 0 1.5px 0 var(--boku-accent); }
+.boku-night .boku-rec-label, .boku-night .boku-rec-sentence { color: #b5b5b5; }
+.boku-night .boku-rec-chip { border-color: rgba(255,255,255,.32); color: #d4d4d4; }
+.boku-night .boku-rec-chip.is-active { background: #fafafa; border-color: #fafafa; color: #111110; }
+.boku-night .boku-rec-more-toggle { color: #e5e0d5; }
+.boku-night .boku-rec-hero { background: #fafafa; color: #111110; }
+.boku-night .boku-rec-hero.is-empty { background: transparent; color: #8a857a; }
+.boku-night .boku-rec-quiet { color: #fafafa; text-decoration-color: rgba(255,255,255,.4); }
+.boku-night .boku-request-modal select option { color: #111110; }
+.boku-request-modal .boku-rec-chip, .boku-request-modal .boku-rec-hero { border-radius: 999px !important; }
+.boku-request-modal .boku-rec-line { border-radius: 0 !important; outline: none !important; }
+.boku-request-modal .boku-rec-close, .boku-request-modal .boku-rec-quiet, .boku-request-modal .boku-rec-more-toggle { border-radius: 0 !important; }
