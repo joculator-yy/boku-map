@@ -2144,3 +2144,19 @@ body .text-neutral-500 { color: #4f4a42; }
 }
 .boku-masthead .boku-settings-pop .boku-settings-row::after,
 .boku-masthead .boku-settings-backdrop::after { content: none !important; }
+
+/* --- 2026-12-30 dock: one full-width recommend bar ---
+   The saved-shop / MY LIST induction button is gone; the recommend
+   button owns the whole dock row and its label is always visible. */
+.boku-request-fab > span:last-child { display: block !important; }
+@media (max-width: 639px) {
+  .boku-request-fab {
+    left: 0.75rem !important; right: 0.75rem !important;
+    width: auto !important; min-width: 0 !important;
+    min-height: 48px; height: 48px;
+    justify-content: flex-start;
+  }
+  .boku-request-fab > span:last-child {
+    font-size: 14px; line-height: 1.2; text-align: left;
+  }
+}

@@ -1762,12 +1762,7 @@ if (await copyText(`${text}\n${url}`)) celebrate('リンクをコピーしたよ
 }
 };
 
-const dockCourseNext = course?.ids.map((id) => PLACES.find((pl) => pl.id === id)).find((pl) => pl && !visited.includes(pl.id));
-const dockSavedNext = PLACES.find((pl) => saved.includes(pl.id) && !visited.includes(pl.id));
-const dockVisitedPrefs = new Set(PLACES.filter((pl) => visited.includes(pl.id)).map((pl) => pl.prefecture));
-const dockNextPref = PREFECTURES.filter((pf) => pf !== 'すべて').find((pf) => !dockVisitedPrefs.has(pf));
 const controlsCompact = listCompact || mapExpanded;
-const dockNextPrimary = Boolean(dockCourseNext || dockSavedNext || (visited.length > 0 && dockNextPref));
 placesRef.current = places;
 shuffleRef.current = shuffle;
 focusRef.current = focusPlace;
@@ -2663,42 +2658,16 @@ BETA版 — 掲載店・店主・住所はすべて架空です
 </div>
 )}
 
-{started && !showRequest && !showMoods && !showBadges && !ownerSpotId && !selected && !shuffling && (() => {
-let label; let action;
-const courseNext = course?.ids.map((id) => PLACES.find((pl) => pl.id === id)).find((pl) => pl && !visited.includes(pl.id));
-const savedNext = PLACES.find((pl) => saved.includes(pl.id) && !visited.includes(pl.id));
-const visitedPrefs = new Set(PLACES.filter((pl) => visited.includes(pl.id)).map((pl) => pl.prefecture));
-const nextPref = PREFECTURES.filter((pf) => pf !== 'すべて').find((pf) => !visitedPrefs.has(pf));
-if (courseNext) {
-label = `次は「${courseNext.name}」へ`;
-action = () => focusPlace(courseNext);
-} else if (savedNext) {
-label = `保存した「${savedNext.name}」へ行く`;
-action = () => focusPlace(savedNext);
-} else if (visited.length > 0 && nextPref) {
-label = `${nextPref}の店を見る（あと${7 - visitedPrefs.size}県）`;
-action = () => { play('chip'); buzz(8); setPrefecture(nextPref); fitPlaces(mapRef.current, PLACES.filter((pl) => pl.prefecture === nextPref), { duration: 850, maxZoom: 9.2 }); };
-} else {
-return null;
-}
-return (
-<button onClick={action} className="boku-next-action is-dock-secondary" aria-label={label}>
-<span className="boku-next-action-label min-w-0 flex-1 text-left">{label}</span>
-<span aria-hidden="true" className="shrink-0 font-extrabold">→</span>
-</button>
-);
-})()}
-
 {!showRequest && !showBadges && !ownerSpotId && !selected && (
 <button
 onClick={() => { play('pop'); buzz(10); setShowRequest(true); }}
-aria-label="この人、いいよって誰？推したい人・店を教えて"
+aria-label="BOKUへオススメを紹介する"
 className={`boku-request-fab is-dock-secondary fixed z-[900] flex min-h-[52px] items-center gap-2.5 rounded-full bg-[#0a0a0a] py-2 pr-4 pl-2 text-left text-white shadow-[0_10px_28px_rgba(10,10,10,0.38)] ring-1 ring-white/70 sm:min-w-[320px]`}
 >
 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[#0a0a0a]">
 <Plus size={22} strokeWidth={2.75} />
 </span>
-<span className="min-w-0 flex-1 text-sm font-extrabold tracking-tight whitespace-nowrap">推したい人、誰？</span>
+<span className="min-w-0 flex-1 text-sm font-extrabold tracking-tight whitespace-nowrap">BOKUへオススメを紹介する</span>
 </button>
 )}
 
