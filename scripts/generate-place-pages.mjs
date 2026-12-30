@@ -7,7 +7,7 @@ const OG_IMAGE = 'https://images.weserv.nl/?url=joculator-yy.github.io/boku-map/
 mkdirSync(new URL('../public/place/', import.meta.url), { recursive: true });
 for (const p of PLACES) {
   const title = `${p.name}｜BOKU MAP`;
-  const desc = `${p.prefecture}・${p.city} ${p.name}。${p.person}「${p.quote}」※ベータ版・架空の店です`;
+  const desc = `${p.prefecture}・${p.city} ${p.name}。${p.person}「${p.quote}」※BETA版・架空の店です`;
   const target = `../?place=${p.id}`;
   const html = `<!doctype html>
 <html lang="ja"><head>
@@ -33,7 +33,7 @@ for (const p of PLACES) {
 <script>location.replace(${JSON.stringify(target)});</script>
 </head><body>
 <p>${esc(p.prefecture)}・${esc(p.city)} ${esc(p.name)}。${esc(p.person)}「${esc(p.quote)}」</p>
-<p><a href="${target}">BOKU MAPで見る</a>（ベータ版・架空の店です）</p>
+<p><a href="${target}">BOKU MAPを見る</a>（BETA版・架空の店です）</p>
 </body></html>
 `;
   writeFileSync(new URL(`../public/place/${p.id}.html`, import.meta.url), html);

@@ -9,6 +9,49 @@ const BOKU_THREADS_URL = 'https://www.threads.net/@boku_magazine';
 const BOKU_NOTE_URL = 'https://note.com/boku_official';
 import { THREADS_RECENT, THREADS_UPDATED, INSTAGRAM_RECENT, INSTAGRAM_UPDATED, NOTE_RECENT, NOTE_UPDATED } from './social-data.js';
 const KYUSHU_CENTER = [130.68, 32.59]; // [lng, lat] 11軒の中心付近
+// ミニマップ用の九州本島の輪郭（簡略化した海岸線。[lng, lat]）。
+// 結果画面・地図が読めない時の代替表示・シェア画像で同じ形を使う。
+const KYUSHU_OUTLINE = [
+  [130.92, 33.98], [131.10, 33.88], [131.28, 33.72], [131.48, 33.57],
+  [131.80, 33.48], [131.72, 33.30], [131.48, 33.30], [131.58, 33.16],
+  [131.88, 33.04], [131.96, 32.79], [131.78, 32.62], [131.66, 32.50],
+  [131.64, 32.34], [131.55, 32.08], [131.42, 31.91], [131.42, 31.68],
+  [131.36, 31.42], [131.22, 31.45], [131.02, 31.48], [130.92, 31.36],
+  [130.78, 31.16], [130.66, 31.00], [130.60, 31.18], [130.82, 31.42],
+  [130.84, 31.68], [130.72, 31.90], [130.50, 31.80], [130.50, 31.56],
+  [130.60, 31.30], [130.48, 31.22], [130.30, 31.27], [130.18, 31.48],
+  [130.16, 31.78], [130.20, 32.03], [130.36, 32.10], [130.42, 32.24],
+  [130.60, 32.48], [130.64, 32.72], [130.58, 32.90], [130.44, 33.04],
+  [130.38, 33.18], [130.20, 33.20], [130.08, 33.08], [130.02, 32.90],
+  [130.22, 32.84], [130.40, 32.74], [130.24, 32.58], [130.04, 32.68],
+  [129.88, 32.72], [129.68, 32.60], [129.70, 32.88], [129.64, 33.04],
+  [129.72, 33.18], [129.58, 33.36], [129.72, 33.34], [129.88, 33.26],
+  [129.97, 33.45], [130.12, 33.64], [130.38, 33.66], [130.56, 33.84],
+  [130.88, 33.96],
+];
+const minimapProject = (lng, lat) => [88 + (lng - 129.45) * 54, 238 - (lat - 30.85) * 64];
+function KyushuMinimap({ goIds = [] }) {
+  const goPlaces = goIds.map((id) => PLACES.find((pl) => pl.id === id)).filter(Boolean);
+  const goLine = goPlaces.map((pl) => minimapProject(pl.lng, pl.lat).join(',')).join(' ');
+  return (
+    <svg viewBox="0 0 320 248" aria-hidden="true">
+      <text x="18" y="24" className="boku-minimap-label">KYUSHU</text>
+      <polygon points={KYUSHU_OUTLINE.map(([lng, lat]) => minimapProject(lng, lat).join(',')).join(' ')} className="boku-minimap-land" />
+      {goLine && goPlaces.length > 1 && <polyline points={goLine} className="boku-minimap-line" />}
+      {PLACES.map((pl) => {
+        const [x, y] = minimapProject(pl.lng, pl.lat);
+        const gi = goIds.indexOf(pl.id);
+        const go = gi >= 0;
+        return (
+          <g key={pl.id}>
+            <circle cx={x} cy={y} r={go ? 10 : 3} className={go ? 'boku-minimap-go' : 'boku-minimap-dot'} />
+            {go && <text x={x} y={y + 3.5} textAnchor="middle" className="boku-minimap-num">{gi + 1}</text>}
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
 
 // カテゴリ別のお店アイコン（絵文字ではなくSVG線画）。24x24 / stroke。
 const svgIcon = (paths) =>
@@ -584,7 +627,7 @@ const BADGE_DEFS = [
   { id: 'course-clear', name: 'コース制覇', icon: RouteIcon, color: '#b05c6e', soft: '#f8e3e8', target: 1, unit: '回', hint: '気分コースの3軒をすべて訪れる', get: (c) => c.stats.completedCourses.length },
   { id: 'mood-maker', name: '気分屋', icon: Heart, color: '#be185d', soft: '#fce7f1', target: 3, unit: '回', hint: '気分コースを3回作る', get: (c) => c.stats.coursesMade },
   { id: 'rare', name: 'レア引き', icon: Dices, color: '#b45309', soft: '#fef3c7', target: 1, unit: '回', hint: '抽選で「レアな一軒」を引く', get: (c) => c.stats.rare },
-  { id: 'requester', name: 'リクエストした人', icon: Send, color: '#2563eb', soft: '#dbeafe', target: 1, unit: '回', hint: 'お店をリクエストする', get: (c) => c.stats.requests },
+  { id: 'requester', name: '紹介した人', icon: Send, color: '#2563eb', soft: '#dbeafe', target: 1, unit: '回', hint: 'BOKUへオススメを紹介する', get: (c) => c.stats.requests },
   { id: 'weather', name: '天気マスター', icon: Umbrella, color: '#0369a1', soft: '#e0f2fe', target: 1, unit: '軒', hint: '雨・雪・霧の日に店を訪れる', get: (c) => c.stats.rainyIds.length },
   { id: 'complete', name: '全店制覇', icon: Crown, color: '#92400e', soft: '#fef3c7', target: PLACES.length, unit: '軒', hint: '掲載店すべてを訪れる', get: (c) => c.visited.length },
 ];
@@ -779,6 +822,14 @@ async function makeShareImage({ title, subtitle, places, numbered = true, progre
     mapY + (1 - (pl.lat - minLat) / (maxLat - minLat)) * mapH,
   ];
   ctx.save(); rr(mapX, mapY, mapW, mapH, 36); ctx.clip();
+  ctx.beginPath();
+  KYUSHU_OUTLINE.forEach(([lng, lat], i) => {
+    const [x, y] = proj({ lng, lat });
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  });
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(255,255,255,.62)'; ctx.fill();
+  ctx.strokeStyle = '#b7beb7'; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.stroke();
   PLACES.forEach((pl) => {
     if (places.includes(pl)) return;
     const [x, y] = proj(pl);
@@ -1290,7 +1341,7 @@ export default function App() {
       progress,
     });
     const result = await shareImageFile(blob, 'boku-map-saved.png', `MY LISTは${pts.length}軒・${savedPrefs}県。あなたはどこ保存した？ @boku_magazine`);
-    if (result === 'downloaded') celebrate('保存マップの画像を保存したよ');
+    if (result === 'downloaded') celebrate('MY LISTの画像を保存したよ');
     else if (result === 'failed') celebrate('画像を作れなかった。もう一度試して');
   };
   const sharePrefectureImage = async () => {
@@ -1609,7 +1660,7 @@ export default function App() {
   useEffect(() => {
     const place = PLACES.find((pl) => pl.id === selectedId);
     document.title = place ? `${place.name}｜BOKU MAP` : course ? '気分コース｜BOKU MAP' : 'BOKU MAP';
-    const desc = place ? `${place.prefecture}・${place.city} ${place.name}。${place.person}「${place.quote}」※ベータ版・架空の店です` : '九州の人と店を巡るマップ。今日の3軒をGO / PASSで選ぶ。※ベータ版・掲載店は架空です';
+    const desc = place ? `${place.prefecture}・${place.city} ${place.name}。${place.person}「${place.quote}」※BETA版・架空の店です` : '九州の人と店を巡るマップ。今日の3軒をGO / PASSで選ぶ。※BETA版・掲載店は架空です';
     document.querySelector('meta[name="description"]')?.setAttribute('content', desc);
     document.querySelector('meta[property="og:title"]')?.setAttribute('content', document.title);
     document.querySelector('meta[property="og:description"]')?.setAttribute('content', desc);
@@ -2022,7 +2073,7 @@ const addToCalendar = (place) => {
     `DTSTART:${fmt(start)}`, `DTEND:${fmt(end)}`,
     `SUMMARY:${esc(`${place.name}（BOKU MAP）`)}`,
     `LOCATION:${esc(place.address || `${place.prefecture}・${place.city}`)}`,
-    `DESCRIPTION:${esc(`${place.person || ''}「${place.quote || ''}」 ${place.hours || ''} ※ベータ版・架空の店です ${placeShareUrl(place)}`)}`,
+    `DESCRIPTION:${esc(`${place.person || ''}「${place.quote || ''}」 ${place.hours || ''} ※BETA版・架空の店です ${placeShareUrl(place)}`)}`,
     'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
   const url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }));
   const a = document.createElement('a'); a.href = url; a.download = `boku-map-${place.id}.ics`;
@@ -2033,7 +2084,7 @@ const addToCalendar = (place) => {
 const drawThreadsUrl = (place) => {
   // Threads公式の投稿インテント: 文面入りの投稿画面が直接開く（コピペ不要）
   const url = placeShareUrl(place);
-  const text = `BOKU MAPで${SLOT_LABEL[timeSlot()]}を引いたら、${place.person}の${place.name}（${place.prefecture}・${place.city}）が出た。\n「${place.quote}」\nあなたはどれが出た？\n@boku_magazine ※ベータ版・掲載店は架空です`;
+  const text = `BOKU MAPで${SLOT_LABEL[timeSlot()]}を引いたら、${place.person}の${place.name}（${place.prefecture}・${place.city}）が出た。\n「${place.quote}」\nあなたはどれが出た？\n@boku_magazine ※BETA版・掲載店は架空です`;
   return `https://www.threads.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`;
 };
 
@@ -2277,7 +2328,7 @@ const start = (e) => { storageSet('boku-map-pick-note-seen', 'seen'); setStarted
 return (
 <div
 onClick={start}
-aria-label={`BOKU MAP。${coverMeta}。今日のおすすめ3軒、行きたいか選んで`}
+aria-label={`BOKU MAP。${coverMeta}。TODAY'S PICKSの3軒、行きたいか選んで`}
 className="boku-splash boku-cover fixed inset-0 z-[3000] flex cursor-pointer flex-col items-stretch justify-start overflow-y-auto px-5 py-8"
 >
 <span className="boku-cover-title mt-7 text-[44px] leading-[1.05] font-extrabold tracking-tight">
@@ -2310,24 +2361,14 @@ aria-label={`${pick.name}。カードを右へ運ぶとGO、左へ運ぶとPASS`
 <button onClick={(e) => exitPickCard(false, e)} aria-label={`${pick.name}は行きたくない、次へ`} className="boku-pick-pass inline-flex min-h-[50px] flex-1 items-center justify-center text-[15px] font-extrabold tracking-[0.18em]">PASS</button>
 <button onClick={(e) => exitPickCard(true, e)} aria-label={`${pick.name}に行きたい、保存して次へ`} className="boku-pick-go inline-flex min-h-[50px] flex-[1.35] items-center justify-center text-[15px] font-extrabold tracking-[0.18em]">GO →</button>
 </div>
-<div className="boku-pick-note-row">{storageGet('boku-map-pick-note-seen') !== 'seen' && <p className="boku-pick-note">カードを運んで選ぶ　·　右 GO / 左 PASS</p>}<button onClick={(e) => { e.stopPropagation(); start(e); }} className="boku-cover-map-link">地図へ →</button></div>
+<div className="boku-pick-note-row">{storageGet('boku-map-pick-note-seen') !== 'seen' && <p className="boku-pick-note">カードを運んで選ぶ　·　右 GO / 左 PASS</p>}<button onClick={(e) => { e.stopPropagation(); start(e); }} className="boku-cover-map-link">BOKU MAPを見る →</button></div>
 </>
 ) : (
 <div className="boku-pick-face">
 <p className="mt-3 text-[19px] leading-snug font-extrabold tracking-tight">{pickGoPlaces.length ? `GO ${pickGoPlaces.length}軒。` : '今日は、PASSで。'}</p>
-{(() => {
-const proj = (pl) => [24 + ((pl.lng - 129.3) / (132.0 - 129.3)) * 272, 138 - ((pl.lat - 30.9) / (34.1 - 30.9)) * 122];
-const goLine = pickGoPlaces.map((pl) => proj(pl).join(',')).join(' ');
-return (
 <div className="boku-pick-minimap" role="img" aria-label={pickGoPlaces.length ? `GOした${pickGoPlaces.length}軒の場所を示す九州の小さな地図` : '九州の店の場所を示す小さな地図'}>
-<svg viewBox="0 0 320 152" aria-hidden="true">
-<text x="24" y="16" className="boku-minimap-label">KYUSHU</text>
-{goLine && pickGoPlaces.length > 1 && <polyline points={goLine} className="boku-minimap-line" />}
-{PLACES.map((pl) => { const [x, y] = proj(pl); const gi = pickGoIds.indexOf(pl.id); const go = gi >= 0; return <g key={pl.id}><circle cx={x} cy={y} r={go ? 10 : 3} className={go ? 'boku-minimap-go' : 'boku-minimap-dot'} />{go && <text x={x} y={y + 3.5} textAnchor="middle" className="boku-minimap-num">{gi + 1}</text>}</g>; })}
-</svg>
+<KyushuMinimap goIds={pickGoIds} />
 </div>
-);
-})()}
 {pickGoPlaces.length > 0 && (
 <ul className="boku-pick-result">
 {pickGoPlaces.map((pl, i) => <li key={pl.id}><span><span className="boku-result-num" aria-hidden="true">{i + 1}</span>{pl.name}</span><span className="boku-caption">{pl.prefecture}・{pl.city}</span></li>)}
@@ -2337,7 +2378,7 @@ return (
 {pickGoPlaces.length > 0 && (
 <button onClick={(e) => { e.stopPropagation(); setStarted(true); setSavedOnly(true); setSavedMapOnly(true); play('drop'); buzz(10); }} className="boku-pick-go inline-flex min-h-[50px] flex-[1.35] items-center justify-center text-sm font-extrabold">MY LISTを見る →</button>
 )}
-<button onClick={(e) => { e.stopPropagation(); start(e); }} className="boku-pick-pass inline-flex min-h-[50px] flex-1 items-center justify-center text-sm font-extrabold">地図を見る</button>
+<button onClick={(e) => { e.stopPropagation(); start(e); }} className="boku-pick-pass inline-flex min-h-[50px] flex-1 items-center justify-center text-sm font-extrabold">BOKU MAPを見る</button>
 </div>
 </div>
 )}
@@ -2488,7 +2529,7 @@ className={chip(prefecture === pref)}
 {!mapReady && !mapFailed && <div className="boku-map-skeleton" role="status" aria-label="地図を読み込んでいます"><span>九州の地図を読み込んでいます</span></div>}
 {mapFailed && (
 <div className="boku-map-fallback" role="status">
-<svg viewBox="0 0 320 152" aria-hidden="true"><text x="24" y="16" className="boku-minimap-label">KYUSHU</text>{PLACES.map((pl) => { const x = 24 + ((pl.lng - 129.3) / 2.7) * 272; const y = 138 - ((pl.lat - 30.9) / 3.2) * 122; return <circle key={pl.id} cx={x} cy={y} r="4" className="boku-minimap-dot" />; })}</svg>
+<KyushuMinimap />
 <p>{online ? '地図が読み込めなかった。下のリストはそのまま使えるよ' : 'オフライン中。下のリストはそのまま使えるよ'}</p>
 <button type="button" onClick={() => { setMapFailed(false); setMapReady(false); Object.values(markersRef.current).forEach((m) => m.remove()); markersRef.current = {}; try { mapRef.current?.remove(); } catch {} mapRef.current = null; setMapRetryKey((v) => v + 1); }}>地図を再読み込み</button>
 </div>
@@ -2586,11 +2627,11 @@ No.{String(PLACES.findIndex((pl) => pl.id === selected.id) + 1).padStart(2, '0')
 <div><dt>住所</dt><dd>{selected.address || '—'}</dd></div>
 <div><dt>営業時間</dt><dd>{selected.hours || '公式で確認'}</dd></div>
 <div><dt>カテゴリ</dt><dd>{selected.category}</dd></div>
-<div><dt>店主写真</dt><dd>イメージ写真（ベータ版）</dd></div>
-<div><dt>アクセス</dt><dd>{selected.access || `${selected.city}内（ベータ版・詳細は公式で確認）`}</dd></div>
+<div><dt>店主写真</dt><dd>イメージ写真（BETA版）</dd></div>
+<div><dt>アクセス</dt><dd>{selected.access || `${selected.city}内（BETA版・詳細は公式で確認）`}</dd></div>
 <div><dt>駐車場</dt><dd>{selected.parking || '公式で確認'}</dd></div>
-<div><dt>最終確認</dt><dd>{selected.verifiedAt || 'ベータ版のため未確認'}</dd></div>
-<div><dt>掲載情報</dt><dd>ベータ版のため架空の店です</dd></div>
+<div><dt>最終確認</dt><dd>{selected.verifiedAt || 'BETA版のため未確認'}</dd></div>
+<div><dt>掲載情報</dt><dd>BETA版のため架空の店です</dd></div>
 </dl>
 </>
 )}
@@ -2698,13 +2739,13 @@ return (
 {savedPlaces.length >= 4 && [['all','全部'],['open','今から行ける'],['closing','閉店が近い順'],['near','近い順']].map(([mode,label]) => (
 <button key={mode} type="button" aria-pressed={planMode === mode} onClick={() => { play('chip'); buzz(8); setPlanMode(mode); if (mode === 'near' && !myPos) locate(); }} className={planMode === mode ? 'is-active' : ''}>{label}</button>
 ))}
-{savedPlaces.length >= 2 && <button type="button" onClick={() => { const pool = [...savedPlaces].filter((pl) => !visited.includes(pl.id)); const base = (pool.length >= 2 ? pool : savedPlaces); const sorted = [...base].sort((a,b) => (openStatus(b, now)?.open ? 1 : 0) - (openStatus(a, now)?.open ? 1 : 0) || (myPos ? distanceKm(myPos,a)-distanceKm(myPos,b) : 0)); const ids = sorted.slice(0,3).map((pl)=>pl.id); setCourse({ mood:'nonbiri', ids }); setSavedOnly(false); setSavedMapOnly(false); play('drop'); buzz([12,40,12]); celebrate('MY LISTから巡る順を作った'); }}>保存から3軒巡る →</button>}
+{savedPlaces.length >= 2 && <button type="button" onClick={() => { const pool = [...savedPlaces].filter((pl) => !visited.includes(pl.id)); const base = (pool.length >= 2 ? pool : savedPlaces); const sorted = [...base].sort((a,b) => (openStatus(b, now)?.open ? 1 : 0) - (openStatus(a, now)?.open ? 1 : 0) || (myPos ? distanceKm(myPos,a)-distanceKm(myPos,b) : 0)); const ids = sorted.slice(0,3).map((pl)=>pl.id); setCourse({ mood:'nonbiri', ids }); setSavedOnly(false); setSavedMapOnly(false); play('drop'); buzz([12,40,12]); celebrate('MY LISTから巡る順を作った'); }}>MY LISTから3軒巡る →</button>}
 </div>
 )}
  {(saved.length >= 2 || showRoute) && (
 <div className="mt-2.5">
 <button onClick={() => { play('chip'); setShowRoute((v) => !v); }} aria-pressed={showRoute} className="boku-route-toggle inline-flex items-center gap-1.5 px-2 py-1.5 text-[11px] font-bold whitespace-nowrap">
-<Route size={13} strokeWidth={1.75} /><span className="boku-en">ROUTE</span>{showRoute ? '保存ルートを消す' : '保存ルートを見る'}
+<Route size={13} strokeWidth={1.75} /><span className="boku-en">ROUTE</span>{showRoute ? 'MY LISTのルートを消す' : 'MY LISTのルートを見る'}
 </button>
 </div>
 )}
@@ -2764,7 +2805,7 @@ return (
 <Share2 size={13} /> <span className="boku-en">SHARE</span>シェア
 </button>
 {course.ids.every((id) => visited.includes(id)) && (
-<a href={`https://www.threads.com/intent/post?text=${encodeURIComponent(`BOKU MAPの気分コース、3軒巡りきった。\n${course.ids.map((id) => PLACES.find((pl) => pl.id === id)?.name).filter(Boolean).join(' → ')}\n@boku_magazine ※ベータ版・掲載店は架空です`)}&url=${encodeURIComponent(window.location.href)}`} target="_blank" rel="noreferrer" onClick={() => play('pop')} className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-xs font-extrabold text-[#0a0a0a]">Threadsに残す</a>
+<a href={`https://www.threads.com/intent/post?text=${encodeURIComponent(`BOKU MAPの気分コース、3軒巡りきった。\n${course.ids.map((id) => PLACES.find((pl) => pl.id === id)?.name).filter(Boolean).join(' → ')}\n@boku_magazine ※BETA版・掲載店は架空です`)}&url=${encodeURIComponent(window.location.href)}`} target="_blank" rel="noreferrer" onClick={() => play('pop')} className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-xs font-extrabold text-[#0a0a0a]">Threadsに残す</a>
 )}
 <button onClick={shareCourseImage} className="boku-course-quiet inline-flex items-center gap-1.5 px-2 py-2 text-xs font-bold">
 <ImageDown size={13} /> <span className="boku-en">SHARE</span>画像でシェア
@@ -2791,7 +2832,7 @@ className="boku-chip mt-3 rounded-full border border-neutral-300 bg-white px-4 p
 条件をリセットして全部見る
 </button>
 <div className="boku-empty-picks">
-<p className="boku-caption">代わりに、今日のおすすめ</p>
+<p className="boku-caption">代わりに、TODAY'S PICKS</p>
 {todayPickPlaces(now, weather).map((pl) => (
 <button key={pl.id} type="button" onClick={() => { setPrefecture('すべて'); setCategory('すべて'); setQuery(''); setSavedOnly(false); setSavedMapOnly(false); focusPlace(pl); }}>
 <span>{pl.name}</span><span>{pl.prefecture}・{pl.city}｜{pl.person}</span>

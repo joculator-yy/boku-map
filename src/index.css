@@ -2676,3 +2676,12 @@ img { content-visibility: auto; }
 .boku-social-more { display:inline-flex; align-items:center; min-height:44px; margin-top:6px; font-size:12.5px; font-weight:800; text-decoration:underline; text-underline-offset:4px; }
 
 .boku-cover .boku-pick-quote { font-size:19px; }
+
+/* --- 2026-12-30 minimap outline + BOKU MAP wording --- */
+.boku-minimap-land { fill: #fbf7ec; stroke: #a79d8b; stroke-width: 1.8; stroke-linejoin: round; }
+.boku-night .boku-minimap-land { fill: #24231f; stroke: #5b564c; }
+.boku-pick-minimap svg { width: min(300px, 92%); min-height: 0; margin: 0 auto; }
+.boku-map-fallback svg { width: min(196px, 62%); max-height: 62%; }
+@media (max-height: 700px) { .boku-pick-minimap svg { width: min(220px, 76%); min-height: 0; } }
+.boku-pick-note-row .boku-pick-note { white-space: nowrap; font-size: 9.5px; letter-spacing: .08em; }
+.boku-cover-map-link { letter-spacing: .02em; white-space: nowrap; }
