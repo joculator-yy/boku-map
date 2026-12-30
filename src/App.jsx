@@ -93,12 +93,36 @@ function fitPlaces(map, list, { duration = 0, maxZoom = 7.4 } = {}) {
 
 // 小さな音の道具箱。素材ファイルなしで、その場で音を作る。
 let audioCtx = null;
+let masterGain = null;
+let audioUnlocked = false;
 function ctx() {
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) throw new Error('Web Audio unavailable');
-  if (!audioCtx) audioCtx = new AC();
+  if (!audioCtx) {
+    audioCtx = new AC();
+    masterGain = audioCtx.createGain();
+    masterGain.gain.value = 0.9;
+    const comp = audioCtx.createDynamicsCompressor();
+    comp.threshold.value = -18; comp.knee.value = 24; comp.ratio.value = 6;
+    comp.attack.value = 0.003; comp.release.value = 0.18;
+    masterGain.connect(comp).connect(audioCtx.destination);
+  }
   if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
   return audioCtx;
+}
+function out() { ctx(); return masterGain; }
+// iOS: 最初のタップで解錠を済ませる。表紙1枚目のスワイプ音が間に合わない問題への対処。
+function unlockAudio() {
+  try {
+    const ac = ctx();
+    if (ac.state === 'suspended') ac.resume().catch(() => {});
+    if (!audioUnlocked) {
+      audioUnlocked = true;
+      const src = ac.createBufferSource();
+      src.buffer = ac.createBuffer(1, 1, ac.sampleRate);
+      src.connect(masterGain); src.start(0);
+    }
+  } catch {}
 }
 function tone(freq, { type = 'sine', dur = 0.15, gain = 0.08, delay = 0, slideTo = null } = {}) {
   const ac = ctx();
@@ -111,7 +135,7 @@ function tone(freq, { type = 'sine', dur = 0.15, gain = 0.08, delay = 0, slideTo
   g.gain.setValueAtTime(0, t);
   g.gain.linearRampToValueAtTime(gain, t + 0.008);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  osc.connect(g).connect(ac.destination);
+  osc.connect(g).connect(out());
   osc.start(t);
   osc.stop(t + dur + 0.05);
 }
@@ -161,14 +185,14 @@ function startPaperDrag() {
   const src = ac.createBufferSource(); src.buffer = noiseBuffer(ac); src.loop = true;
   const filter = ac.createBiquadFilter(); filter.type = 'bandpass'; filter.frequency.value = 780; filter.Q.value = 0.65;
   const gain = ac.createGain(); gain.gain.value = 0;
-  src.connect(filter).connect(gain).connect(ac.destination); src.start();
+  src.connect(filter).connect(gain).connect(out()); src.start();
   paperDragNode = { ac, src, filter, gain };
 }
 function updatePaperDrag(intensity = 0, speed = 0) {
   if (!paperDragNode) return;
   const { ac, filter, gain } = paperDragNode;
   const level = Math.min(1, Math.max(0, intensity));
-  const target = level <= 0.02 ? 0 : 0.003 + level * 0.026;
+  const target = level <= 0.02 ? 0 : 0.014 + level * 0.052;
   gain.gain.cancelScheduledValues(ac.currentTime);
   gain.gain.setTargetAtTime(target, ac.currentTime, 0.045);
   filter.frequency.setTargetAtTime(620 + level * 900 + Math.min(500, Math.abs(speed) * 260), ac.currentTime, 0.05);
@@ -191,15 +215,16 @@ function paperBurst({ dur = 0.26, gain = 0.045, from = 560, to = 1700 } = {}) {
   g.gain.setValueAtTime(0, t);
   g.gain.linearRampToValueAtTime(gain, t + dur * 0.32);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  src.connect(filter).connect(g).connect(ac.destination);
+  src.connect(filter).connect(g).connect(out());
   src.start(t); src.stop(t + dur + 0.05);
 }
-const paperThrow = (go) => paperBurst(go ? { dur: 0.3, gain: 0.042, from: 520, to: 1850 } : { dur: 0.26, gain: 0.036, from: 1500, to: 480 });
-const paperReturn = () => paperBurst({ dur: 0.14, gain: 0.016, from: 900, to: 520 });
-const paperThreshold = () => paperBurst({ dur: 0.09, gain: 0.02, from: 1100, to: 1700 });
+const paperThrow = (go) => paperBurst(go ? { dur: 0.3, gain: 0.075, from: 520, to: 1850 } : { dur: 0.26, gain: 0.065, from: 1500, to: 480 });
+const paperReturn = () => paperBurst({ dur: 0.14, gain: 0.032, from: 900, to: 520 });
+const paperThreshold = () => paperBurst({ dur: 0.09, gain: 0.045, from: 1100, to: 1700 });
 
 // モノトーンの紙吹雪。保存とルーレット確定のごほうび。
 function confetti(x = window.innerWidth / 2, y = window.innerHeight / 2, n = 26) {
+  n = Math.min(n, 16); // ご褒美は鈴・県の色・紙の音が主役。紙吹雪は控えめに
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   for (let i = 0; i < n; i++) {
     const el = document.createElement('div');
@@ -2047,7 +2072,7 @@ return (
 <div className={`relative flex h-full flex-col text-[#0a0a0a] season-${season} ${night ? 'boku-night bg-neutral-950 text-neutral-100' : 'bg-[#fafafa]'}`}>
 {seasonOn && !reducedMotion && (
 <div className={`boku-season-layer boku-season-${season}`} aria-hidden="true">
-{SEASON_PARTICLES.map((pt, i) => (
+{SEASON_PARTICLES.slice(0, 10).map((pt, i) => (
 <span
 key={i}
 className="boku-particle"
@@ -2168,7 +2193,7 @@ const pickPointerDown = (e) => {
     velocity: 0,
     crossed: false,
   };
-  playDirect(startPaperDrag);
+  unlockAudio(); playDirect(startPaperDrag);
   e.currentTarget.setPointerCapture?.(e.pointerId);
   setPickDrag({ x: 0, dragging: true, exiting: false });
 };
@@ -2232,7 +2257,7 @@ const renderPickFace = (place, index) => (
 <span className="boku-owner-cat" dangerouslySetInnerHTML={{ __html: CATEGORY_ICONS[place.category] || FALLBACK_ICON }} />
 </span>
 <span className="boku-pick-copy">
-<span className="boku-caption boku-pick-kicker">No.0{index + 1} / {place.prefecture}・{place.city}</span>
+<span className="boku-caption boku-pick-kicker">No.0{index + 1}</span>
 <span className="boku-pick-quote">「{place.quote}」</span>
 </span>
 </div>
@@ -2255,15 +2280,14 @@ onClick={start}
 aria-label={`BOKU MAP。${coverMeta}。今日のおすすめ3軒、行きたいか選んで`}
 className="boku-splash boku-cover fixed inset-0 z-[3000] flex cursor-pointer flex-col items-stretch justify-start overflow-y-auto px-5 py-8"
 >
-<div className="boku-cover-meta justify-end"><span>BETA ISSUE</span></div>
 <span className="boku-cover-title mt-7 text-[44px] leading-[1.05] font-extrabold tracking-tight">
 {'BOKU MAP'.split('').map((ch, i) => (
 <span key={i} className="boku-letter boku-splash-letter" style={{ animationDelay: `${i * 55}ms` }}>{ch === ' ' ? '\u00A0' : ch}</span>
 ))}
 </span>
-<p className="boku-cover-line mt-3">{coverMeta}</p>
+<p className="boku-cover-line mt-3"><span>{coverMeta}</span><span className="boku-cover-beta">BETA</span></p>
 <div className={`boku-today-card mt-4 w-full p-[18px] text-left ${pickDone ? 'is-result' : ''}`} onClick={(e) => e.stopPropagation()}>
-<div className="flex items-center justify-between gap-3"><p className="boku-caption">TODAY'S PICKS — 今日の3軒</p><span className="boku-slot-tag">{pickDone ? '3 / 3' : `${pickStep + 1} / 3`}</span></div>
+<p className="boku-caption">TODAY'S PICKS</p>
 <div className="boku-pick-progress" aria-hidden="true">{picks.map((pl, i) => <span key={pl.id} className={i < pickStep ? 'is-done' : i === pickStep ? 'is-now' : ''} />)}</div>
 {!pickDone ? (
 <>
@@ -2341,7 +2365,7 @@ aria-label="BOKU MAP"
 <span className="boku-settings-wrap">
 <button
 onClick={() => { play('chip'); buzz(8); setShowSettings((v) => !v); }}
-aria-label="設定を開く（夜の地図・季節の演出・音・シェア）"
+aria-label="設定を開く（夜の地図・音・称号）"
 aria-expanded={showSettings}
 aria-haspopup="true"
 className="inline-flex items-center rounded-full border border-white/40 p-2"
@@ -2356,19 +2380,13 @@ className="inline-flex items-center rounded-full border border-white/40 p-2"
 <span className="inline-flex items-center gap-2">{night ? <Sun size={15} /> : <Moon size={15} />} 夜の地図</span>
 <span className={`boku-settings-state ${night ? 'is-on' : ''}`}>{night ? 'ON' : 'OFF'}</span>
 </button>
-{(() => { const SeasonIcon = SEASONS[season].icon; return (
-<button type="button" role="menuitemcheckbox" aria-checked={seasonOn} onClick={() => { play('chip'); buzz(8); setSeasonOn((v) => !v); }} className="boku-settings-row">
-<span className="inline-flex items-center gap-2"><SeasonIcon size={15} /> {SEASONS[season].label}の演出</span>
-<span className={`boku-settings-state ${seasonOn ? 'is-on' : ''}`}>{seasonOn ? 'ON' : 'OFF'}</span>
-</button>
-); })()}
 <button type="button" role="menuitemcheckbox" aria-checked={soundOn} onClick={() => { setSoundOn((v) => !v); if (!soundOn) setTimeout(() => sounds.tap(), 30); }} className="boku-settings-row">
 <span className="inline-flex items-center gap-2">{soundOn ? <Volume2 size={15} /> : <VolumeX size={15} />} 音</span>
 <span className={`boku-settings-state ${soundOn ? 'is-on' : ''}`}>{soundOn ? 'ON' : 'OFF'}</span>
 </button>
-<button type="button" role="menuitem" onClick={() => { setShowSettings(false); share(null); }} className="boku-settings-row">
-<span className="inline-flex items-center gap-2"><Share2 size={15} /> シェア</span>
-<span aria-hidden="true">→</span>
+<button type="button" role="menuitem" onClick={() => { setShowSettings(false); play('pop'); buzz(10); setShowBadges(true); }} className="boku-settings-row">
+<span className="inline-flex items-center gap-2"><Award size={15} /> 称号</span>
+<span className="boku-settings-state">{unlockedBadges.length}/{BADGE_DEFS.length}</span>
 </button>
 </span>
 </>
@@ -2459,9 +2477,9 @@ className={chip(prefecture === pref)}
 </div>
 </div>
 
-{(prefecture !== 'すべて' || category !== 'すべて' || query || savedOnly || nearSort) && !course && (
+{(prefecture !== 'すべて' || category !== 'すべて' || query || nearSort) && !course && (
 <div className="boku-condition-line" role="status">
-<span>{[savedOnly ? 'MY LIST' : null, prefecture !== 'すべて' ? prefecture : null, category !== 'すべて' ? category : null, query ? `「${query}」` : null, nearSort ? '近い順' : null].filter(Boolean).join('・')}・{places.length}軒</span>
+<span>{[prefecture !== 'すべて' ? prefecture : null, category !== 'すべて' ? category : null, query ? `「${query}」` : null, nearSort ? '近い順' : null].filter(Boolean).join('・')}・{places.length}軒</span>
 <button type="button" onClick={() => { play('chip'); buzz(8); setPrefecture('すべて'); setCategory('すべて'); setQuery(''); setSavedOnly(false); setSavedMapOnly(false); setNearSort(false); }}>条件を外す</button>
 </div>
 )}
@@ -2649,7 +2667,7 @@ const savedPlaces = PLACES.filter((pl) => saved.includes(pl.id));
 const savedPrefs = new Set(savedPlaces.map((pl) => pl.prefecture)).size;
 const visitedPrefs = new Set(PLACES.filter((pl) => visited.includes(pl.id)).map((pl) => pl.prefecture));
 return (
-<div className="boku-collection mb-2 rounded-3xl bg-[#0a0a0a] p-3.5 text-white shadow-md">
+<div className="boku-collection boku-collection-paper mb-2 p-3.5">
 <div className="flex items-center gap-3">
 <span className="boku-face-stack flex shrink-0" aria-hidden="true">
 {savedPlaces.slice(0, 4).map((pl) => (
@@ -2659,30 +2677,25 @@ return (
 ))}
 </span>
 <span className="min-w-0 flex-1">
-<span className="boku-caption block !text-neutral-400">MY LIST</span><span className="block truncate text-[15px] font-extrabold tracking-tight">保存した店 {savedPlaces.length}軒</span>
-{savedPlaces.length > 0 ? <span className="boku-course-quote block text-[11px] font-bold">{savedPrefs}県・{savedPlaces.map((pl) => pl.person).filter(Boolean).slice(0, 3).join('、')}{savedPlaces.length > 3 ? ' ほか' : ''}に会いに行く</span> : <span className="block text-[11px] font-bold text-neutral-400">気になる店を保存すると、ここに集まる</span>}
+<span className="block truncate text-[15px] font-extrabold tracking-tight">MY LIST {savedPlaces.length}軒</span>
+{savedPlaces.length > 0 ? <span className="boku-course-quote block text-[11px] font-bold">{savedPrefs}県・{savedPlaces.map((pl) => pl.person).filter(Boolean).slice(0, 3).join('、')}{savedPlaces.length > 3 ? ' ほか' : ''}に会いに行く</span> : <span className="block text-[11px] font-bold text-neutral-500">気になる店を保存すると、ここに集まる</span>}
 </span>
-{savedPlaces.length > 0 && <button onClick={shareSavedImage} className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-3 py-2 text-[11px] font-extrabold whitespace-nowrap text-[#0a0a0a]"><ImageDown size={13} strokeWidth={1.75} /> <span className="boku-en">SHARE</span>画像でシェア</button>}
+{savedPlaces.length > 0 && <button onClick={shareSavedImage} className="boku-collection-share inline-flex shrink-0 items-center gap-1 px-2 py-2 text-[11px] font-extrabold whitespace-nowrap"><ImageDown size={13} strokeWidth={1.75} /> 画像でシェア</button>}
 </div>
 {savedPlaces.length === 0 && (
-<button onClick={() => { play('drop'); buzz(10); setSavedOnly(false); setSavedMapOnly(false); setPickStep(0); setPickGoIds([]); setStarted(false); }} className="boku-collection-go mt-2.5 flex w-full items-center justify-between border-t border-white/15 pt-2.5 text-left text-[13px] font-extrabold text-white">
+<button onClick={() => { play('drop'); buzz(10); setSavedOnly(false); setSavedMapOnly(false); setPickStep(0); setPickGoIds([]); setStarted(false); }} className="boku-collection-go mt-2.5 flex w-full items-center justify-between pt-2.5 text-left text-[13px] font-extrabold">
 <span>まず1軒、GOしてみて</span><span aria-hidden="true">→</span>
 </button>
 )}
-<button onClick={() => { play('pop'); buzz(10); setShowBadges(true); }} aria-label={`称号バッジ ${unlockedBadges.length}/${BADGE_DEFS.length} 解放済み。一覧を開く`} className="boku-collection-badges mt-2.5 flex w-full items-center gap-2 border-t border-white/15 pt-2.5 text-left text-[12px] font-extrabold text-neutral-200">
-<Award size={14} strokeWidth={1.75} aria-hidden="true" />
-<span className="min-w-0 flex-1 truncate">称号 {unlockedBadges.length}/{BADGE_DEFS.length}{titleBadge ? `・${titleBadge.name}` : ''}</span>
-<span aria-hidden="true" className="text-neutral-400">→</span>
-</button>
 <div className="mt-2.5 flex items-center gap-1" aria-label={`訪れた県 ${visitedPrefs.size}/7${visitedPrefs.size >= 7 ? '、九州一周' : `、あと${7 - visitedPrefs.size}県`}`}>
 {PREFECTURES.filter((pf) => pf !== 'すべて').map((pf) => (
-<button key={pf} onClick={() => { if (visitedPrefs.has(pf)) return; play('pop'); buzz(8); setSavedOnly(false); setSavedMapOnly(false); setPrefecture(pf); }} aria-label={visitedPrefs.has(pf) ? `${pf}は訪れた` : `次は${pf}の店を見る`} className={`min-w-0 flex-1 rounded-full px-0.5 py-1.5 text-center text-[9px] font-extrabold tracking-tight whitespace-nowrap ${visitedPrefs.has(pf) ? 'bg-white text-[#0a0a0a]' : 'bg-white/10 text-neutral-200 ring-1 ring-white/15'}`}>{pf}</button>
+<button key={pf} onClick={() => { if (visitedPrefs.has(pf)) return; play('pop'); buzz(8); setSavedOnly(false); setSavedMapOnly(false); setPrefecture(pf); }} aria-label={visitedPrefs.has(pf) ? `${pf}は訪れた` : `次は${pf}の店を見る`} className={`boku-pref-seg ${visitedPrefs.has(pf) ? 'is-visited' : ''}`}>{pf}</button>
 ))}
-<span className="shrink-0 pl-1 text-[10px] font-extrabold text-neutral-300">{visitedPrefs.size >= 7 ? '九州一周' : `あと${7 - visitedPrefs.size}県`}</span>
+<span className="shrink-0 pl-1 text-[10px] font-extrabold text-neutral-500">{visitedPrefs.size >= 7 ? '九州一周' : `あと${7 - visitedPrefs.size}県`}</span>
 </div>
 {savedPlaces.length > 0 && (
 <div className="boku-plan-row" role="group" aria-label="MY LISTの並べ方">
-{[['all','全部'],['open','今から行ける'],['closing','閉店が近い順'],['near','近い順']].map(([mode,label]) => (
+{savedPlaces.length >= 4 && [['all','全部'],['open','今から行ける'],['closing','閉店が近い順'],['near','近い順']].map(([mode,label]) => (
 <button key={mode} type="button" aria-pressed={planMode === mode} onClick={() => { play('chip'); buzz(8); setPlanMode(mode); if (mode === 'near' && !myPos) locate(); }} className={planMode === mode ? 'is-active' : ''}>{label}</button>
 ))}
 {savedPlaces.length >= 2 && <button type="button" onClick={() => { const pool = [...savedPlaces].filter((pl) => !visited.includes(pl.id)); const base = (pool.length >= 2 ? pool : savedPlaces); const sorted = [...base].sort((a,b) => (openStatus(b, now)?.open ? 1 : 0) - (openStatus(a, now)?.open ? 1 : 0) || (myPos ? distanceKm(myPos,a)-distanceKm(myPos,b) : 0)); const ids = sorted.slice(0,3).map((pl)=>pl.id); setCourse({ mood:'nonbiri', ids }); setSavedOnly(false); setSavedMapOnly(false); play('drop'); buzz([12,40,12]); celebrate('MY LISTから巡る順を作った'); }}>保存から3軒巡る →</button>}
@@ -2690,7 +2703,7 @@ return (
 )}
  {(saved.length >= 2 || showRoute) && (
 <div className="mt-2.5">
-<button onClick={() => { play('chip'); setShowRoute((v) => !v); }} aria-pressed={showRoute} className="inline-flex items-center gap-1.5 rounded-full border border-white/40 px-3 py-1.5 text-[11px] font-bold whitespace-nowrap">
+<button onClick={() => { play('chip'); setShowRoute((v) => !v); }} aria-pressed={showRoute} className="boku-route-toggle inline-flex items-center gap-1.5 px-2 py-1.5 text-[11px] font-bold whitespace-nowrap">
 <Route size={13} strokeWidth={1.75} /><span className="boku-en">ROUTE</span>{showRoute ? '保存ルートを消す' : '保存ルートを見る'}
 </button>
 </div>
@@ -2874,7 +2887,7 @@ BETA版 — 掲載店・店主・住所はすべて架空です
 </div>
 <h3 className="mt-1 text-[17px] font-extrabold tracking-tight">直近の投稿</h3>
 <ul className="boku-threads-list">
-{THREADS_RECENT.map((post) => (
+{THREADS_RECENT.slice(0, 3).map((post) => (
 <li key={post.url}>
 <a href={post.url} target="_blank" rel="noreferrer" aria-label={`Threads投稿 ${post.title}（${post.date}）を開く`}>
 <span className="boku-threads-date">{post.date.slice(5).replace('-', '/')}</span>
@@ -2885,6 +2898,7 @@ BETA版 — 掲載店・店主・住所はすべて架空です
 </li>
 ))}
 </ul>
+<a href={BOKU_THREADS_URL} target="_blank" rel="noreferrer" className="boku-social-more">もっと見る →</a>
 <p className="pt-4 pb-4 text-center text-[10px] leading-relaxed tracking-[0.14em] text-neutral-400 uppercase">
 BETA版 — 掲載店・店主・住所はすべて架空です
 </p>
@@ -2898,7 +2912,7 @@ BETA版 — 掲載店・店主・住所はすべて架空です
 </div>
 <h3 className="mt-1 text-[17px] font-extrabold tracking-tight">直近の投稿</h3>
 <ul className="boku-ig-grid">
-{INSTAGRAM_RECENT.map((post) => (
+{INSTAGRAM_RECENT.slice(0, 3).map((post) => (
 <li key={post.url}>
 <a href={post.url} target="_blank" rel="noreferrer" aria-label={`Instagram投稿 ${post.title}（${post.date}）を開く`}>
 <span className="boku-ig-thumb">{instagramThumbs[post.url] && !brokenThumbs[post.url] ? <img src={instagramThumbs[post.url]} alt="" loading="lazy" onError={() => setBrokenThumbs((v) => ({ ...v, [post.url]: true }))} /> : <Instagram size={22} aria-hidden="true" />}</span>
@@ -2908,6 +2922,7 @@ BETA版 — 掲載店・店主・住所はすべて架空です
 </li>
 ))}
 </ul>
+<a href={BOKU_INSTAGRAM_URL} target="_blank" rel="noreferrer" className="boku-social-more">もっと見る →</a>
 <p className="pt-4 pb-4 text-center text-[10px] leading-relaxed tracking-[0.14em] text-neutral-400 uppercase">
 BETA版 — 掲載店・店主・住所はすべて架空です
 </p>
@@ -2921,7 +2936,7 @@ BETA版 — 掲載店・店主・住所はすべて架空です
 </div>
 <h3 className="mt-1 text-[17px] font-extrabold tracking-tight">直近の記事</h3>
 <ul className="boku-threads-list">
-{NOTE_RECENT.map((post) => (
+{NOTE_RECENT.slice(0, 3).map((post) => (
 <li key={post.url}>
 <a href={post.url} target="_blank" rel="noreferrer" aria-label={`note記事 ${post.title}（${post.date}）を開く`}>
 <span className="boku-threads-date">{post.date.replaceAll('-', '/')}</span>
@@ -2931,6 +2946,7 @@ BETA版 — 掲載店・店主・住所はすべて架空です
 </li>
 ))}
 </ul>
+<a href={BOKU_NOTE_URL} target="_blank" rel="noreferrer" className="boku-social-more">もっと見る →</a>
 <p className="pt-4 pb-4 text-center text-[10px] leading-relaxed tracking-[0.14em] text-neutral-400 uppercase">
 BETA版 — 掲載店・店主・住所はすべて架空です
 </p>

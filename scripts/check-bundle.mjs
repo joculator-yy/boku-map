@@ -6,4 +6,4 @@ for (const f of readdirSync(dir)) {
   if (/^index-.*\.(js|css)$/.test(f)) { const n = statSync(new URL(f, dir)).size; initial += n; console.log(f, Math.round(n/1024)+'KB'); }
 }
 console.log('initial index total', Math.round(initial/1024)+'KB');
-if (initial > 620*1024) { console.error('bundle budget exceeded: 620KB'); process.exit(1); }
+if (initial > 560*1024) { console.error('bundle budget exceeded: 560KB'); process.exit(1); }
