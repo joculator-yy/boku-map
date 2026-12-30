@@ -1971,8 +1971,7 @@ aria-label={`BOKU MAP。${coverMeta}。今日のおすすめ3軒、行きたい�
 className="boku-splash boku-cover fixed inset-0 z-[3000] flex cursor-pointer flex-col items-stretch justify-start overflow-y-auto px-5 py-8"
 >
 <div className="boku-cover-meta justify-end"><span>BETA ISSUE</span></div>
-<img src={BOKU_LOGO} alt="BOKU" className="boku-splash-logo mt-5 h-14 w-14 shrink-0 bg-white object-cover" />
-<span className="boku-cover-title mt-2 text-[44px] leading-none font-extrabold tracking-tight">
+<span className="boku-cover-title mt-7 text-[44px] leading-[1.05] font-extrabold tracking-tight">
 {'BOKU MAP'.split('').map((ch, i) => (
 <span key={i} className="boku-letter boku-splash-letter" style={{ animationDelay: `${i * 55}ms` }}>{ch === ' ' ? '\u00A0' : ch}</span>
 ))}

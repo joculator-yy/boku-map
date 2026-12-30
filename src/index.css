@@ -2027,3 +2027,16 @@ body .text-neutral-500 { color: #4f4a42; }
 
 .boku-pick-kicker { letter-spacing: .12em; }
 .boku-pick-place { flex-basis: 48%; letter-spacing: -.04em; }
+
+/* Cover 2026-12-30: アイコンを外し、日付・天気・催しの行が見切れないようにする。
+   表紙は縦flexで全体が画面高を超えるため、子要素が縮むと
+   overflow:hidden の日付行が上下に切れていた。全子要素を縮ませず、
+   行高と余白を確保して、収まらない分は表紙自体のスクロールに任せる。 */
+.boku-cover > * { flex: 0 0 auto; }
+.boku-cover-title { display: block; line-height: 1.05; padding-bottom: 3px; overflow: visible; }
+.boku-cover-line {
+  line-height: 1.7; min-height: calc(1.7em + 20px);
+  padding: 10px 0; margin-top: 14px;
+  white-space: normal; overflow: visible; text-overflow: clip;
+  overflow-wrap: anywhere;
+}
