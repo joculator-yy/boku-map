@@ -2752,3 +2752,10 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid 
   box-shadow: 0 3px 12px rgba(17,17,16,.16) !important;
 }
 .boku-pane { padding-bottom: 72px; }
+
+/* --- 2026-12-31: map first; TODAY'S PICKS opens from its button --- */
+.boku-picks-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:8px; }
+.boku-picks-title { font-size:26px; line-height:1.05; font-weight:900; letter-spacing:.01em; }
+.boku-picks-close { width:44px; height:44px; flex:0 0 44px; display:inline-flex; align-items:center; justify-content:center; border:1.5px solid var(--boku-ink); border-radius:999px; background:transparent; color:var(--boku-ink); }
+.boku-picks-close:active { transform:scale(.96); }
+.boku-cover .boku-today-card { margin-top:14px; }

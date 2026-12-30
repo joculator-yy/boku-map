@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 // MapLibre 本体は初回表示を軽くするため動的 import（下の地図初期化 effect）。
-import { Bookmark, Check, Clock, Cloud, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Copy, Instagram, LocateFixed, MapPin, Navigation, Plus, Search, Moon, Route, Share2, Shuffle, Stamp, Sun, Volume2, VolumeX, X, Snowflake, Flower2, Leaf, Heart, Sparkles, RotateCcw, Award, Sunrise, MoonStar, Coffee, Crown, Compass, Route as RouteIcon, Dices, Send, Umbrella, Footprints, Map as MapIcon, Palette, ImageDown, AtSign, SlidersHorizontal } from 'lucide-react';
+import { Bookmark, Check, Clock, Cloud, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Copy, Instagram, LocateFixed, MapPin, Navigation, Plus, Search, Moon, Route, Share2, Stamp, Sun, Volume2, VolumeX, X, Snowflake, Flower2, Leaf, Heart, Sparkles, RotateCcw, Award, Sunrise, MoonStar, Coffee, Crown, Compass, Route as RouteIcon, Send, Umbrella, Footprints, Map as MapIcon, Palette, ImageDown, AtSign, SlidersHorizontal } from 'lucide-react';
 import { PLACES, PREFECTURES } from './data.js';
 
 const BOKU_INSTAGRAM_URL = 'https://www.instagram.com/boku_magazine/';
@@ -154,7 +154,7 @@ function ctx() {
   return audioCtx;
 }
 function out() { ctx(); return masterGain; }
-// iOS: 最初のタップで解錠を済ませる。表紙1枚目のスワイプ音が間に合わない問題への対処。
+// iOS: 最初のタップで解錠を済ませる。PICKS1枚目のスワイプ音が間に合わない問題への対処。
 function unlockAudio() {
   try {
     const ac = ctx();
@@ -184,7 +184,7 @@ function tone(freq, { type = 'sine', dur = 0.15, gain = 0.08, delay = 0, slideTo
 }
 // 音の使い分け（2026-12-28 ゆきち指示）
 // 通常タップ／ピン／カード = 木のポップ、保存・行った・制覇などのご褒美 = 鈴、
-// 引く・今日のおすすめ・気分コースなど発見の場面 = 水滴。
+// TODAY'S PICKS・気分コースなど発見の場面 = 水滴。
 const woodPop = (from = 620, to = 240, gain = 0.14) =>
   tone(from, { dur: 0.09, gain, slideTo: to });
 const bell = (gain = 0.08, delay = 0) => {
@@ -389,7 +389,7 @@ function todayKyushuLine(date = new Date(), weather = null) {
   return { label, body, full: `${label}｜${body}` };
 }
 
-// 表紙の上部は1行だけ: 日付・天気・近い暦の催し。
+// PICKSの上部は1行だけ: 日付・天気・近い暦の催し。
 // 催しは日付固定の暦（TODAY_SPECIAL）から拾い、具体的な開催情報は捏造しない。
 // 近い催しがなければ季節の提案を短く置く。
 const COVER_SEASON_NOTE = {
@@ -626,7 +626,6 @@ const BADGE_DEFS = [
   { id: 'saver', name: '保存マスター', icon: Bookmark, color: '#97762a', soft: '#f4ecd4', target: 5, unit: '軒', hint: '気になる店を5軒保存する', get: (c) => c.saved.length },
   { id: 'course-clear', name: 'コース制覇', icon: RouteIcon, color: '#b05c6e', soft: '#f8e3e8', target: 1, unit: '回', hint: '気分コースの3軒をすべて訪れる', get: (c) => c.stats.completedCourses.length },
   { id: 'mood-maker', name: '気分屋', icon: Heart, color: '#be185d', soft: '#fce7f1', target: 3, unit: '回', hint: '気分コースを3回作る', get: (c) => c.stats.coursesMade },
-  { id: 'rare', name: 'レア引き', icon: Dices, color: '#b45309', soft: '#fef3c7', target: 1, unit: '回', hint: '抽選で「レアな一軒」を引く', get: (c) => c.stats.rare },
   { id: 'requester', name: '紹介した人', icon: Send, color: '#2563eb', soft: '#dbeafe', target: 1, unit: '回', hint: 'BOKUへオススメを紹介する', get: (c) => c.stats.requests },
   { id: 'weather', name: '天気マスター', icon: Umbrella, color: '#0369a1', soft: '#e0f2fe', target: 1, unit: '軒', hint: '雨・雪・霧の日に店を訪れる', get: (c) => c.stats.rainyIds.length },
   { id: 'complete', name: '全店制覇', icon: Crown, color: '#92400e', soft: '#fef3c7', target: PLACES.length, unit: '軒', hint: '掲載店すべてを訪れる', get: (c) => c.visited.length },
@@ -655,23 +654,6 @@ function loadUiState() {
         ? { lng: raw.mapView.lng, lat: raw.mapView.lat, zoom: Math.min(13, Math.max(5, raw.mapView.zoom)) } : null,
     };
   } catch { return {}; }
-}
-const PICKS_DONE_KEY = 'boku-map-picks-done';
-const localDateKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-// SNS等の深いリンクと、その日のPICKS済み再訪では表紙を通らせない。
-function shouldSkipCover() {
-  try {
-    const params = new URLSearchParams(window.location.search);
-    const placeId = params.get('place');
-    if (placeId && PLACES.some((pl) => pl.id === placeId)) return true;
-    const rawCourse = params.get('course');
-    if (rawCourse) {
-      const [mood, ids] = rawCourse.split(':');
-      const list = [...new Set((ids || '').split(',').filter((id) => PLACES.some((pl) => pl.id === id)))].slice(0, 3);
-      if (MOODS.some((m) => m.id === mood) && list.length >= 2) return true;
-    }
-    return storageGet(PICKS_DONE_KEY) === localDateKey();
-  } catch { return false; }
 }
 const PLACE_IDS = new Set(PLACES.map((pl) => pl.id));
 function loadIdList(key) {
@@ -971,8 +953,7 @@ export default function App() {
   const weatherCacheRef = useRef({});
   const [showRequest, setShowRequest] = useState(false);
   const [soundOn, setSoundOn] = useState(() => storageGet('boku-map-sound') !== 'off');
-  const [shuffling, setShuffling] = useState(false);
-  const [started, setStarted] = useState(shouldSkipCover);
+  const [started, setStarted] = useState(true); // 入口は地図。TODAY'S PICKSはボタンから開く
   const [pickStep, setPickStep] = useState(0); // TODAY'S PICK: 0〜2を選ぶ、3で結果
   const [pickGoIds, setPickGoIds] = useState([]); // GOした店（MY LISTへ）
   const [pickDrag, setPickDrag] = useState({ x: 0, dragging: false, exiting: false });
@@ -1014,9 +995,6 @@ export default function App() {
   const [brokenThumbs, setBrokenThumbs] = useState({});
   const [socialSeen, setSocialSeen] = useState(() => { try { return JSON.parse(storageGet('boku-map-social-seen') || '{}'); } catch { return {}; } });
   const clusteredRef = useRef(true);
-  const [spinId, setSpinId] = useState(null); // 抽選中に光るピン
-  const [decidedId, setDecidedId] = useState(null); // 抽選が決まった瞬間
-  const [drawnId, setDrawnId] = useState(null); // 引いた一軒（Threadsで比べる入口）
   const [course, setCourse] = useState(() => {
     try {
       const raw = new URLSearchParams(window.location.search).get('course') || (() => { try { const c = JSON.parse(storageGet('boku-map-course') || 'null'); return c?.mood && c?.ids?.length ? `${c.mood}:${c.ids.join(',')}` : null; } catch { return null; } })();
@@ -1040,7 +1018,6 @@ export default function App() {
   useEffect(() => () => { clearTimeout(prefPulseTimerRef.current); clearTimeout(actionPulseTimerRef.current); clearTimeout(undoTimerRef.current); clearTimeout(uiSaveTimerRef.current); }, []);
   const cardTapRef = useRef({ id: null, t: 0, timer: null }); // 店舗カード: 1回=詳細、2回=店主スポットライト
   const [celebration, setCelebration] = useState('');
-  const [rarePick, setRarePick] = useState(false);
   const celebrationTimerRef = useRef(null);
   const celebrate = (text) => {
     setCelebration(text);
@@ -1048,8 +1025,6 @@ export default function App() {
     celebrationTimerRef.current = setTimeout(() => setCelebration(''), 2400);
   };
   const courseSeedRef = useRef(Date.now() % 100000);
-  const shuffleTimersRef = useRef([]);
-  useEffect(() => () => { shuffleTimersRef.current.forEach(clearTimeout); }, []);
   const listRef = useRef(null);
   const sheetRef = useRef(null);
   const [reducedMotion, setReducedMotion] = useState(
@@ -1180,7 +1155,6 @@ export default function App() {
   const playRef = useRef(play);
   const tapCountRef = useRef({});
   const placesRef = useRef([]);
-  const shuffleRef = useRef(() => {});
   const focusRef = useRef(() => {});
   playRef.current = play;
   const markersRef = useRef({});
@@ -1392,11 +1366,6 @@ export default function App() {
   useEffect(() => {
     storageSet(BADGE_STORAGE_KEY, JSON.stringify(badgeState));
   }, [badgeState]);
-
-  // 今日の3軒を選び終えたら記録し、同日の再訪は地図へ直行する。
-  useEffect(() => {
-    if (pickStep >= 3) storageSet(PICKS_DONE_KEY, localDateKey());
-  }, [pickStep]);
 
   // 状態復帰: タブ・フィルタ・検索・スクロール・地図位置を同じタブ内だけ覚える。
   uiValuesRef.current = { panel, prefecture, category, query, savedOnly: savedOnly || savedMapOnly };
@@ -1628,7 +1597,8 @@ export default function App() {
     const onKey = (e) => {
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
       if (e.key === 'Escape') {
-        if (showSettings) setShowSettings(false);
+        if (!started) setStarted(true);
+        else if (showSettings) setShowSettings(false);
         else if (ownerSpotId) setOwnerSpotId(null);
         else if (showMoods) setShowMoods(false);
         else if (showRequest) setShowRequest(false);
@@ -1636,9 +1606,7 @@ export default function App() {
         else setSelectedId(null);
         return;
       }
-      // モーダル中・開始前・ボタン上のスペース（ボタン自体の操作）では抽選しない
       if (!started || showMoods || showRequest || showBadges || ownerSpotId) return;
-      if (e.key === ' ' && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'A') { e.preventDefault(); shuffleRef.current(); }
       if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
         const list = placesRef.current;
         if (!list.length) return;
@@ -1797,10 +1765,10 @@ export default function App() {
       ? PLACES.filter((pl) => saved.includes(pl.id) || pl.id === selectedId)
       : places;
     // 遠いズームでは県ごとにクラスタ表示（北部の密集・ラベル重なり対策）。
-    // コース中・抽選中・選択中の店は個別ピンのまま。タップでその県に寄ると開く。
+    // コース中・選択中の店は個別ピンのまま。タップでその県に寄ると開く。
     const clusterGroups = new Map();
     const singlePlaces = [];
-    if (clustered && !course && !shuffling) {
+    if (clustered && !course) {
       const byPref = new Map();
       markerPlaces.forEach((pl) => {
         if (pl.id === selectedId) { singlePlaces.push(pl); return; }
@@ -1929,7 +1897,7 @@ export default function App() {
         .setLngLat([myPos.lng, myPos.lat])
         .addTo(map);
     }
-  }, [places, selectedId, myPos, course, savedMapOnly, saved, clustered, shuffling, mapReady, ownerPhotos]);
+  }, [places, selectedId, myPos, course, savedMapOnly, saved, clustered, mapReady, ownerPhotos]);
 
   // リストで一番見えているカードのピンを強調する。
   useEffect(() => {
@@ -1951,68 +1919,17 @@ export default function App() {
       const el = marker.getElement?.();
       if (!el) return;
       const inCluster = (el.dataset.placeIds || '').split(',').includes(focusId);
-      el.classList.toggle('boku-pin-focus', (id === focusId || inCluster) && focusId !== selectedId && !shuffling);
-      el.classList.toggle('boku-pin-spin-glow', id === spinId);
+      el.classList.toggle('boku-pin-focus', (id === focusId || inCluster) && focusId !== selectedId);
     });
-  }, [focusId, spinId, selectedId, shuffling, places, myPos]);
+  }, [focusId, selectedId, places, myPos]);
 
   const focusPlace = (place, silent = false) => {
-if (!silent) { play('place', PLACES.indexOf(place)); buzz(10); setDrawnId(null); }
+if (!silent) { play('place', PLACES.indexOf(place)); buzz(10); }
 setSelectedId(place.id);
 const map = mapRef.current;
 if (map) {
 map.easeTo({ center: [place.lng, place.lat], zoom: Math.max(map.getZoom(), 10.6), bearing: 0, pitch: 0, offset: [0, -64], duration: reducedMotion ? 0 : 980, easing: (t) => 1 - Math.pow(1 - t, 3), essential: true });
 }
-};
-
-const shuffle = () => {
-if (shuffling) return;
-const basePool = places.length ? places : PLACES;
-const slotPool = basePool.filter((p)=>(p.slots||[]).includes(timeSlot()));
-const pool = slotPool.length ? slotPool : basePool;
-// 時間帯に合う店の中から、天気に合う店ほど選ばれやすくする
-const weights = pool.map((p) => 1 + weatherScore(p, weather) * 2);
-let r = Math.random() * weights.reduce((a, b) => a + b, 0);
-let final = pool[pool.length - 1];
-for (let i = 0; i < pool.length; i++) { r -= weights[i]; if (r <= 0) { final = pool[i]; break; } }
-setShuffling(true);
-setDecidedId(null);
-setDrawnId(null);
-const rare = Math.random() < 0.08; // たまにレア演出（変動報酬）
-setRarePick(rare);
-setSelectedId(null);
-play('whoosh'); buzz(10);
-mapRef.current?.easeTo({ bearing: (mapRef.current?.getBearing() || 0) + 72, pitch: 24, duration: reducedMotion ? 0 : 1500, essential: true });
-let step = 0;
-const total = 9;
-let lastId = null;
-const spin = () => {
-step += 1;
-if (step < total) {
-if (step > 1) play('land', step); if (step % 3 === 0) buzz(4);
-let cand = pool[Math.floor(Math.random() * pool.length)];
-if (pool.length > 1 && cand.id === lastId) cand = pool[(pool.indexOf(cand) + 1) % pool.length];
-lastId = cand.id;
-setSpinId(cand.id);
-shuffleTimersRef.current.push(setTimeout(spin, reducedMotion ? 30 : 60 + step * step * 5));
-} else {
-setSpinId(final.id);
-setDecidedId(final.id);
-setDrawnId(final.id);
-if (rare) bumpBadgeStats((st) => ({ rare: st.rare + 1 }));
-play('drop');
-buzz([15, 50, 15, 50, 30]);
-confetti(window.innerWidth / 2, window.innerHeight * 0.42, rare ? 64 : 26);
-if (rare) shuffleTimersRef.current.push(setTimeout(() => play('save'), 220));
-shuffleTimersRef.current.push(setTimeout(() => {
-setShuffling(false);
-setSpinId(null);
-setDecidedId(null);
-focusPlace(final, true);
-}, reducedMotion ? 350 : 900));
-}
-};
-spin();
 };
 
 const locate = () => {
@@ -2090,13 +2007,6 @@ const addToCalendar = (place) => {
   setTimeout(() => URL.revokeObjectURL(url), 4000);
   celebrate('カレンダー用の予定を作ったよ');
 };
-const drawThreadsUrl = (place) => {
-  // Threads公式の投稿インテント: 文面入りの投稿画面が直接開く（コピペ不要）
-  const url = placeShareUrl(place);
-  const text = `BOKU MAPで${SLOT_LABEL[timeSlot()]}を引いたら、${place.person}の${place.name}（${place.prefecture}・${place.city}）が出た。\n「${place.quote}」\nあなたはどれが出た？\n@boku_magazine ※BETA版・掲載店は架空です`;
-  return `https://www.threads.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`;
-};
-
 const share = async (place) => {
 play('pop');
 const text = place
@@ -2118,7 +2028,6 @@ if (await copyText(`${text}\n${url}`)) celebrate('リンクをコピーしたよ
 
 const controlsCompact = listCompact || mapExpanded;
 placesRef.current = places;
-shuffleRef.current = shuffle;
 focusRef.current = focusPlace;
 
 const chip = (active) =>
@@ -2203,7 +2112,6 @@ const answerPick = (go, e, alreadySounded = false) => {
     setPickStep(stepBefore);
     setPickGoIds(goIdsBefore);
     if (go && !savedBefore) setSaved((prev) => prev.filter((id) => id !== pick.id));
-    if (stepBefore < 3) { try { localStorage.removeItem(PICKS_DONE_KEY); } catch {} }
     resetPickCard();
     play('pop'); buzz(8);
   });
@@ -2336,17 +2244,15 @@ const renderPickFace = (place, index) => (
 const start = (e) => { storageSet('boku-map-pick-note-seen', 'seen'); setStarted(true); play('drop'); buzz([12, 40, 12]); confetti(e.clientX || window.innerWidth / 2, e.clientY || window.innerHeight / 2, 24); };
 return (
 <div
-aria-label={`BOKU MAP。${coverMeta}。TODAY'S PICKSの3軒、行きたいか選んで`}
+aria-label={`TODAY'S PICKS。${coverMeta}。今日の3軒、行きたいか選んで`}
 className="boku-splash boku-cover fixed inset-0 z-[3000] flex flex-col items-stretch justify-start overflow-y-auto px-5 py-8"
 >
-<span className="boku-cover-title mt-7 text-[44px] leading-[1.05] font-extrabold tracking-tight">
-{'BOKU MAP'.split('').map((ch, i) => (
-<span key={i} className="boku-letter boku-splash-letter" style={{ animationDelay: `${i * 55}ms` }}>{ch === ' ' ? '\u00A0' : ch}</span>
-))}
-</span>
-<p className="boku-cover-line mt-3"><span>{coverMeta}</span><span className="boku-cover-beta">BETA</span></p>
+<div className="boku-picks-head">
+<span className="boku-picks-title">TODAY'S PICKS</span>
+<button type="button" onClick={(e) => { e.stopPropagation(); start(e); }} aria-label="TODAY'S PICKSを閉じてBOKU MAPを見る" className="boku-picks-close"><X size={18} strokeWidth={2.25} /></button>
+</div>
+<p className="boku-cover-line mt-2"><span>{coverMeta}</span><span className="boku-cover-beta">BETA</span></p>
 <div className={`boku-today-card mt-4 w-full p-[18px] text-left ${pickDone ? 'is-result' : ''}`} onClick={(e) => e.stopPropagation()}>
-<p className="boku-caption">TODAY'S PICKS</p>
 <div className="boku-pick-progress" aria-hidden="true">{picks.map((pl, i) => <span key={pl.id} className={i < pickStep ? 'is-done' : i === pickStep ? 'is-now' : ''} />)}</div>
 {!pickDone ? (
 <>
@@ -2398,15 +2304,15 @@ aria-label={`${pick.name}。カードを右へ運ぶとGO、左へ運ぶとPASS`
 <button
 onClick={(e) => {
 play('drop'); buzz(10);
-setSelectedId(null); setShowSettings(false); setPickStep(0); setPickGoIds([]);
-try { localStorage.removeItem(PICKS_DONE_KEY); } catch {}
-setNow(new Date()); setStarted(false);
+setSelectedId(null); setShowSettings(false); setStarted(true);
+if (panel === 'shops') paneRefs.current.shops?.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
+else goPanel('shops');
 e.currentTarget.classList.remove('boku-wave');
 void e.currentTarget.offsetWidth;
 e.currentTarget.classList.add('boku-wave');
 }}
 className="flex shrink-0 items-center gap-2 whitespace-nowrap text-base font-extrabold tracking-tight sm:text-lg"
-aria-label="TODAY'S PICKSの表紙へ戻る"
+aria-label="BOKU MAPの店リスト先頭へ戻る"
 >
 <span className="whitespace-nowrap">{'BOKU MAP'.split('').map((ch, i) => (
 <span key={i} className="boku-letter" style={{ animationDelay: `${i * 55}ms` }}>{ch === ' ' ? '\u00A0' : ch}</span>
@@ -2447,8 +2353,8 @@ className="inline-flex items-center rounded-full border border-white/40 p-2"
 </header>
 
 <div className={`boku-controls shrink-0 px-3 transition-all duration-300 ease-out sm:px-5 pt-1 pb-1`}>
-{/* 上部は2行だけ: 検索/DRAW/MOOD と 県/SAVED。今日の九州・天気は表紙に一本化 */}
-{/* 1行目: 検索はアイコン化。主役はDRAW */}
+{/* 上部は2行だけ: 検索/TODAY'S PICKS/MOOD と 県/SAVED */}
+{/* 1行目: 検索はアイコン化。主役はTODAY'S PICKS */}
 <div className="flex gap-2">
 {(searchOpen || query) ? (
 <label className="boku-search flex min-w-0 flex-1 items-center gap-2 rounded-full border border-neutral-300 bg-white px-4 py-1.5">
@@ -2465,12 +2371,11 @@ className="boku-chip inline-flex w-11 shrink-0 items-center justify-center round
 >
 <Search size={17} />
 </button>
-<button onClick={shuffle} disabled={shuffling} className={`boku-shuffle boku-chip-active inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#0a0a0a] px-3 text-sm font-extrabold text-white transition-all duration-300 py-1.5 ${shuffling ? 'opacity-70' : ''}`}>
-<Shuffle size={15} strokeWidth={1.75} className={shuffling ? 'animate-spin' : ''} /> <span className="boku-en boku-en-onink">DRAW</span>{shuffling ? '選んでいます…' : `${SLOT_LABEL[timeSlot()]}を引く`}
+<button onClick={() => { play('drop'); buzz(10); setNow(new Date()); setPickStep(0); setPickGoIds([]); setPickDrag({ x: 0, dragging: false, exiting: false }); setSelectedId(null); setShowSettings(false); setStarted(false); }} aria-label="TODAY'S PICKS、今日の3軒を選ぶ" className="boku-shuffle boku-picks-btn boku-chip-active inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#0a0a0a] px-3 text-sm font-extrabold text-white transition-all duration-300 py-1.5">
+<Sparkles size={15} strokeWidth={1.75} aria-hidden="true" /> <span className="boku-en boku-en-onink">TODAY'S PICKS</span>今日の3軒
 </button>
 <button
 onClick={() => { play('drop'); buzz(10); setShowMoods(true); }}
-disabled={shuffling}
 aria-label="気分で3軒巡るコースを作る"
 className={`boku-course-btn inline-flex items-center justify-center whitespace-nowrap px-2 text-[13px] font-extrabold transition-all duration-300 py-1.5 ${course ? 'boku-chip-active' : ''}`}
 >
@@ -2548,20 +2453,7 @@ className={chip(prefecture === pref)}
 <div className={`boku-map-air ${night ? 'is-night' : timeSlot(now.getHours()) === 'morning' ? 'is-morning' : 'is-day'} ${weather && ['rain', 'snow', 'thunder', 'fog'].includes(weather.kind) ? 'is-rain' : ''}`} aria-hidden="true" />
 {seasonOn && <div className={`boku-season-tint boku-tint-${season}`} aria-hidden="true" />}
 {!mapFailed && <button type="button" onClick={() => { play('pop'); buzz(10); setMapExpanded((v) => !v); }} aria-pressed={mapExpanded} aria-label={mapExpanded ? '地図を小さくしてリストに戻す' : '地図を大きくする'} className="boku-map-toggle-float"><MapIcon size={14} strokeWidth={1.75} aria-hidden="true" />{mapExpanded ? 'リストに戻す' : '地図を大きく'}</button>}
-{(shuffling || decidedId) && (() => {
-const cand = PLACES.find((p) => p.id === (decidedId || spinId));
-if (!cand) return null;
-return (
-<div className="boku-shuffle-overlay" aria-live="polite">
-<div key={`${cand.id}-${decidedId ? 'decided' : 'spin'}`} className={`boku-shuffle-card ${decidedId ? 'decided' : ''} ${decidedId && rarePick ? 'rare' : ''}`}>
-<p className="boku-shuffle-meta">{decidedId ? (rarePick ? '★ レアな一軒！' : '決まった！') : SLOT_LABEL[timeSlot()] + ' を選んでいます…'}</p>
-<p className="boku-shuffle-name">{cand.name}</p>
-<p className="boku-shuffle-meta">{cand.prefecture}・{cand.city} / {cand.category}</p>
-</div>
-</div>
-);
-})()}
-{selected && !shuffling && (
+{selected && (
 <div
 key={selected.id}
 ref={sheetRef}
@@ -2629,12 +2521,6 @@ No.{String(PLACES.findIndex((pl) => pl.id === selected.id) + 1).padStart(2, '0')
 {dist != null && <span>現在地から{dist < 1 ? `${Math.round(dist * 1000)}m` : `${dist.toFixed(1)}km`}・車で約{Math.max(1, Math.round(dist * 2.2))}分</span>}
 <span className="inline-flex items-center gap-1"><MapPin size={12} className="shrink-0" aria-hidden="true" />{[selected.address, selected.hours].filter(Boolean).join('　·　')}</span>
 </p>); })()}
-{drawnId === selected.id && (
-<div className="mt-2 flex items-center gap-2 rounded-full bg-[#0a0a0a] py-1 pr-1 pl-3.5 text-white">
-<span className="min-w-0 flex-1 truncate text-xs font-extrabold">あなたはどれが出た？</span>
-<a href={drawThreadsUrl(selected)} target="_blank" rel="noreferrer" onClick={() => { play('pop'); buzz(10); }} aria-label="Threadsで答える。文面入りの投稿画面を開く" className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-3 py-2 text-[11px] font-extrabold whitespace-nowrap text-[#0a0a0a]"><AtSign size={13} /> Threadsで答える</a>
-</div>
-)}
 {sheetExpanded && (
 <>
 <p className="mt-2.5 text-sm leading-relaxed text-neutral-600">{selected.note}</p>
@@ -2679,11 +2565,9 @@ className={`boku-action-btn inline-flex items-center gap-1 px-1 py-2 text-[11px]
 <a href={selected.instagram ? `https://www.instagram.com/${selected.instagram}/` : BOKU_INSTAGRAM_URL} target="_blank" rel="noreferrer" aria-label="Instagramで見る（@boku_magazine）" className="inline-flex items-center gap-1 px-1 py-2 text-[11px] font-extrabold whitespace-nowrap">
 <Instagram size={13} strokeWidth={1.75} /> Instagram
 </a>
-{drawnId !== selected.id && (
 <a href={BOKU_THREADS_URL} target="_blank" rel="noreferrer" aria-label="Threadsで話す（@boku_magazine）" className="inline-flex items-center gap-1 px-1 py-2 text-[11px] font-extrabold whitespace-nowrap">
 <AtSign size={13} /> Threads
 </a>
-)}
 </div>
 {sheetExpanded && (<div className="boku-sheet-quiet boku-sheet-maps">
 <a href={`https://maps.apple.com/?q=${encodeURIComponent(`${selected.name} ${selected.city}`)}&ll=${selected.lat},${selected.lng}`} target="_blank" rel="noreferrer" aria-label={`${selected.name}をApple Mapsで開く`}>Apple Maps</a>
