@@ -2589,3 +2589,39 @@ img { content-visibility: auto; }
 .boku-request-modal .boku-rec-chip, .boku-request-modal .boku-rec-hero { border-radius: 999px !important; }
 .boku-request-modal .boku-rec-line { border-radius: 0 !important; outline: none !important; }
 .boku-request-modal .boku-rec-close, .boku-request-modal .boku-rec-quiet, .boku-request-modal .boku-rec-more-toggle { border-radius: 0 !important; }
+
+/* --- 2026-12-30 prefecture tabs: one identical box, selected or not ---
+   Earlier layers disagreed on border (none !important vs 1px vs 2px
+   underline), padding (1px vs 12px) and min-height (32 vs none), so the
+   selected tab sat on a different baseline. Lock every geometry property
+   for the whole filter row; selection changes colour only. */
+.boku-filter-bar {
+  height: 36px !important; min-height: 36px !important; max-height: 36px !important;
+  align-items: center !important;
+}
+.boku-filter-bar .boku-chip-row {
+  height: 36px !important; padding-top: 0 !important; padding-bottom: 0 !important;
+  align-items: center !important; gap: 6px !important;
+}
+.boku-filter-bar .boku-chip-row > button,
+.boku-filter-bar .boku-saved-shortcut {
+  -webkit-appearance: none; appearance: none;
+  display: inline-flex !important; align-items: center !important; justify-content: center !important;
+  flex: none !important;
+  height: 34px !important; min-height: 34px !important; max-height: 34px !important;
+  margin: 0 !important; padding: 0 10px !important;
+  border: 1px solid transparent !important; border-radius: 2px !important;
+  box-sizing: border-box !important; vertical-align: middle !important;
+  font-size: 13px !important; font-weight: 800 !important; line-height: 1 !important;
+  transform: none !important;
+}
+.boku-filter-bar .boku-chip-row > button.boku-chip-active,
+.boku-filter-bar .boku-saved-shortcut.boku-chip-active {
+  border-color: var(--boku-ink) !important;
+  box-shadow: inset 0 -1px 0 var(--boku-ink) !important;
+}
+.boku-night .boku-filter-bar .boku-chip-row > button.boku-chip-active,
+.boku-night .boku-filter-bar .boku-saved-shortcut.boku-chip-active {
+  border-color: #fafafa !important;
+  box-shadow: inset 0 -1px 0 #fafafa !important;
+}
