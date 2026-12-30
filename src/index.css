@@ -1082,12 +1082,11 @@ body { background: var(--boku-paper); color: var(--boku-ink); }
   font-size: 10px; font-weight: 800; letter-spacing: .18em; white-space: nowrap;
 }
 .boku-cover-title { letter-spacing: -.02em; }
-.boku-cover-streak {
-  align-self: flex-start; border: 1.5px solid var(--boku-ink);
-  padding: 3px 9px; font-size: 11px; font-weight: 800;
+.boku-cover-line {
+  font-size: 12px; font-weight: 800; letter-spacing: .06em; color: #454138;
+  border-top: 1px solid var(--boku-rule); border-bottom: 1px solid var(--boku-rule);
+  padding: 8px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.boku-cover-today { border-left: 3px solid var(--boku-accent); padding-left: 10px; color: #555149; }
-.boku-cover-today > span:first-child { color: var(--boku-ink); }
 .boku-cover .boku-today-card {
   background: #fff; color: var(--boku-ink);
   border: 1.5px solid var(--boku-ink); border-radius: 2px;
@@ -1397,8 +1396,7 @@ header :focus-visible { outline-color: var(--boku-ink); }
 /* Cover: remove offset shadow and boxed tags, keep the magazine air */
 .boku-cover .boku-today-card { border: 1px solid rgba(17,17,16,.22); box-shadow: none; }
 .boku-cover-meta { border-top-width: 1px; border-bottom-color: var(--boku-rule); }
-.boku-slot-tag, .boku-cover-streak { border: none; color: #8a857a; padding-left: 0; padding-right: 0; }
-.boku-cover-today { border-left: none; padding-left: 0; }
+.boku-slot-tag { border: none; color: #8a857a; padding-left: 0; padding-right: 0; }
 .boku-cover .boku-owner-cat { display: none; }
 .boku-cover .boku-btn-line { border-color: rgba(17,17,16,.3); }
 .boku-cover-foot { border-top-color: var(--boku-rule); }
@@ -1620,9 +1618,7 @@ header :focus-visible { outline-color: var(--boku-ink); }
 body .text-neutral-400 { color: #5c574e; }
 body .text-neutral-500 { color: #4f4a42; }
 .boku-caption { color: #57534a; }
-.boku-cover-lede { color: #3d3a33; }
-.boku-cover-today { color: #454138; }
-.boku-cover-foot, .boku-slot-tag, .boku-cover-streak { color: #57534a; }
+.boku-cover-foot, .boku-slot-tag { color: #57534a; }
 .boku-beta-tag { color: #57534a; }
 .boku-place-card .boku-card-meta { color: #57534a; }
 .boku-chip-row .boku-chip { color: #4f4a42; }

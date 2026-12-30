@@ -293,6 +293,33 @@ function todayKyushuLine(date = new Date(), weather = null) {
   return { label, body, full: `${label}｜${body}` };
 }
 
+// 表紙の上部は1行だけ: 日付・天気・近い暦の催し。
+// 催しは日付固定の暦（TODAY_SPECIAL）から拾い、具体的な開催情報は捏造しない。
+// 近い催しがなければ季節の提案を短く置く。
+const COVER_SEASON_NOTE = {
+  winter: '冬の九州、温かい一杯を',
+  spring: '春の九州、花を探して',
+  summer: '夏の九州、冷たいものを',
+  autumn: '秋の九州、夕方の光を',
+};
+const COVER_WEATHER_LABEL = { clear: '晴れ', cloudy: '曇り', fog: '霧', rain: '雨', snow: '雪', thunder: '雷雨' };
+function coverMetaLine(date = new Date(), weather = null) {
+  const dow = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'][date.getDay()];
+  const parts = [`${date.getMonth() + 1}/${date.getDate()} ${dow}`];
+  if (weather) parts.push(`${weather.area} ${COVER_WEATHER_LABEL[weather.kind] || ''} ${Math.round(weather.temp)}℃`.trim());
+  let event = null;
+  for (let add = 0; add <= 7 && !event; add += 1) {
+    const d = new Date(date); d.setDate(date.getDate() + add);
+    const hit = TODAY_SPECIAL[`${d.getMonth() + 1}-${d.getDate()}`];
+    if (hit) {
+      const name = hit.split('。')[0];
+      event = add === 0 ? `今日は${name}` : add === 1 ? `明日は${name}` : `${add}日後は${name}`;
+    }
+  }
+  parts.push(event || COVER_SEASON_NOTE[seasonOf(date)]);
+  return parts.join('　·　');
+}
+
 // 天気連動（Open-Meteo / キー不要）。取得失敗時は null のまま通常動作。
 const PREF_WEATHER_POINT = {
   '福岡': { label: '福岡', lat: 33.591, lng: 130.398 },
@@ -790,18 +817,6 @@ export default function App() {
   const [started, setStarted] = useState(false);
   const [pickStep, setPickStep] = useState(0); // TODAY'S PICK: 0〜2を選ぶ、3で結果
   const [pickGoIds, setPickGoIds] = useState([]); // GOした店（MY LISTへ）
-  const [visitStreak] = useState(() => {
-    const day = (d) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-    const today = day(new Date());
-    try {
-      const prev = JSON.parse(storageGet('boku-map-visit') || 'null');
-      const yesterday = day(new Date(Date.now() - 86400000));
-      const streak = prev?.day === today ? Math.max(1, prev.streak || 1)
-        : prev?.day === yesterday ? (prev.streak || 1) + 1 : 1;
-      storageSet('boku-map-visit', JSON.stringify({ day: today, streak }));
-      return streak;
-    } catch { return 1; }
-  });
   const [listCompact, setListCompact] = useState(false);
   const [panel, setPanel] = useState('shops'); // SHOPS | Threads | Instagram | note（横スワイプ）
   const pagerRef = useRef(null);
@@ -1720,7 +1735,7 @@ animationDelay: `${pt.delay}s`,
 </div>
 )}
 {!started && (() => {
-const today = todayKyushuLine(now, weather);
+const coverMeta = coverMetaLine(now, weather);
 const picks = todayPickPlaces(now, weather);
 const pick = picks[Math.min(pickStep, picks.length - 1)];
 const pickDone = pickStep >= picks.length;
@@ -1739,7 +1754,7 @@ const start = (e) => { setStarted(true); play('drop'); buzz([12, 40, 12]); confe
 return (
 <div
 onClick={start}
-aria-label={`BOKU MAP。${today.full}。今日のおすすめ3軒、行きたいか選んで`}
+aria-label={`BOKU MAP。${coverMeta}。今日のおすすめ3軒、行きたいか選んで`}
 className="boku-splash boku-cover fixed inset-0 z-[3000] flex cursor-pointer flex-col items-stretch justify-start overflow-y-auto px-5 py-8"
 >
 <div className="boku-cover-meta justify-end"><span>BETA ISSUE</span></div>
@@ -1749,13 +1764,8 @@ className="boku-splash boku-cover fixed inset-0 z-[3000] flex cursor-pointer fle
 <span key={i} className="boku-letter boku-splash-letter" style={{ animationDelay: `${i * 55}ms` }}>{ch === ' ' ? '\u00A0' : ch}</span>
 ))}
 </span>
-<p className="boku-cover-lede mt-2 text-[13px] font-extrabold tracking-[0.08em]">九州の人と店を巡るマップ</p>
-{visitStreak >= 2 && <span className="boku-cover-streak mt-3">おかえり・{visitStreak}日目</span>}
-<span className="boku-cover-today mt-3 text-[12px] leading-relaxed font-bold">
-<span>{today.label}</span>｜{today.body}
-
-</span>
-<div className="boku-today-card mt-5 w-full p-[18px] text-left" onClick={(e) => e.stopPropagation()}>
+<p className="boku-cover-line mt-3">{coverMeta}</p>
+<div className="boku-today-card mt-4 w-full p-[18px] text-left" onClick={(e) => e.stopPropagation()}>
 <div className="flex items-center justify-between gap-3"><p className="boku-caption">TODAY'S PICKS — 今日の3軒</p><span className="boku-slot-tag">{pickDone ? '3 / 3' : `${pickStep + 1} / 3`}</span></div>
 <div className="boku-pick-progress" aria-hidden="true">{picks.map((pl, i) => <span key={pl.id} className={i < pickStep ? 'is-done' : i === pickStep ? 'is-now' : ''} />)}</div>
 {!pickDone ? (
