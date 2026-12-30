@@ -1,0 +1,1 @@
+{"name":"BOKU MAP","short_name":"BOKU MAP","description":"九州の人と店を巡るマップ","lang":"ja","start_url":"/boku-map/","scope":"/boku-map/","display":"standalone","background_color":"#f4f1ea","theme_color":"#f4f1ea","icons":[{"src":"/boku-map/icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any"}]}
