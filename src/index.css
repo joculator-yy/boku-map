@@ -2478,3 +2478,54 @@ img { content-visibility: auto; }
 .boku-night img, .boku-night .boku-owner-frame { filter: brightness(.88); }
 .boku-night .boku-header-logo { filter: invert(1) brightness(.92); }
 .boku-night .boku-place-card, .boku-night .boku-sheet-facts, .boku-night .boku-recommend-end { border-color: rgba(255,255,255,.3); }
+
+/* --- 2026-12-30 all ideas: pin faces / minimap / pager peek / install --- */
+.boku-pin-dot.has-face { overflow: hidden; padding: 0; background: #fff; }
+.boku-pin-face { width: 100%; height: 100%; object-fit: cover; object-position: 50% 28%; display: block; border-radius: 999px; }
+.boku-pin.active .boku-pin-dot.has-face { background: #fff; }
+.boku-cluster-dot { position: relative; overflow: visible; }
+.boku-cluster-face { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 28%; border-radius: 999px; }
+.boku-cluster-count { position: relative; z-index: 1; background: rgba(17,17,16,.72); color: #fff; border-radius: 999px; min-width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center; padding: 0 4px; font-size: 11px; }
+.boku-pick-minimap { margin-top: 14px; border-top: 1px solid var(--boku-rule); padding-top: 10px; }
+.boku-pick-minimap svg { width: 100%; height: auto; display: block; }
+.boku-minimap-label { font-size: 10px; letter-spacing: .28em; fill: #8a857a; font-weight: 800; }
+.boku-minimap-dot { fill: #c9c3b8; }
+.boku-minimap-go { fill: var(--boku-accent, #d97706); stroke: #fff; stroke-width: 2; }
+.boku-minimap-line { fill: none; stroke: var(--boku-accent, #d97706); stroke-width: 1.5; stroke-dasharray: 4 4; opacity: .75; }
+.boku-minimap-name { font-size: 11px; font-weight: 800; fill: var(--boku-ink, #111110); }
+/* Pager peek: next pane edge peeks in so swipe is discoverable.
+   Panes are 100% - 22px with snap; tab scroll math uses clientWidth of
+   the pane via scrollTo offsets in JS (clientWidth multiples still land
+   close; snap corrects). */
+.boku-pager-peek { scroll-padding-left: 0; }
+.boku-pager-peek .boku-pane { flex-basis: calc(100% - 22px); }
+.boku-pager-peek .boku-pane:last-child { flex-basis: 100%; }
+.boku-sheet-maps { justify-content: flex-start; gap: 14px; border-top: 1px solid rgba(17,17,16,.12); margin-top: 2px; }
+.boku-night .boku-sheet-maps { border-top-color: rgba(255,255,255,.18); }
+.boku-install-hint {
+  position: fixed; left: 12px; right: 12px; z-index: 1250;
+  bottom: calc(max(0.75rem, env(safe-area-inset-bottom)) + 118px);
+  display: flex; align-items: center; gap: 10px;
+  background: #111110; color: #fff; border: 1px solid rgba(255,255,255,.3);
+  border-radius: 2px; padding: 10px 12px 10px 16px; font-size: 13px; font-weight: 800;
+  box-shadow: 0 12px 32px rgba(10,10,10,.3); animation: boku-row-soft .35s cubic-bezier(.22,1,.36,1) both;
+}
+.boku-install-hint > span:first-child { flex: 1; min-width: 0; }
+.boku-install-hint button { flex: none; min-height: 40px; padding: 0 14px; background: #fff; color: #111110; border-radius: 999px; font-weight: 900; }
+.boku-install-hint button[aria-label] { min-width: 40px; padding: 0; background: transparent; color: #fff; }
+.boku-install-how { font-size: 11.5px; color: #d6d3cd; white-space: nowrap; }
+@media (min-width: 640px) { .boku-install-hint { left: auto; right: 20px; width: 380px; } }
+@media (prefers-reduced-motion: reduce) { .boku-install-hint { animation: none; } }
+
+/* Prefecture chips: selected/unselected same box so the row never shifts */
+.boku-chip-row, .boku-search-words { align-items: center; }
+.boku-chip-row .boku-chip, .boku-chip-row .boku-chip-active,
+.boku-search-words .boku-chip, .boku-search-words .boku-chip-active,
+.boku-filter-bar .boku-saved-shortcut {
+  display: inline-flex; align-items: center; justify-content: center;
+  height: 34px; line-height: 1; box-sizing: border-box;
+  border: 1px solid transparent; vertical-align: middle;
+}
+.boku-chip-row .boku-chip, .boku-search-words .boku-chip { border-color: #d6d3d1; }
+.boku-chip-active { border-color: #0a0a0a !important; }
+.boku-night .boku-chip-active { border-color: #fafafa !important; }

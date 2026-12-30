@@ -1,0 +1,27 @@
+// 実店化データ検証: 座標・営業時間・Instagram・写真クレジット・最終確認日
+// ベータ（架空）は警告のみ。place.real === true の店は必須項目をエラーにする。
+import { PLACES, PREFECTURES } from '../src/data.js';
+const errors = [], warnings = [];
+const ids = new Set();
+for (const p of PLACES) {
+  const tag = p.id || p.name || '(no id)';
+  const req = (cond, msg) => { if (!cond) (p.real ? errors : warnings).push(`${tag}: ${msg}`); };
+  if (!p.id || !/^[a-z0-9-]+$/.test(p.id)) errors.push(`${tag}: id は英小文字・数字・ハイフン`);
+  if (ids.has(p.id)) errors.push(`${tag}: id 重複`); ids.add(p.id);
+  for (const f of ['name','person','quote','prefecture','city','category','hours','note','address'])
+    if (!p[f]) errors.push(`${tag}: ${f} が空`);
+  if (!PREFECTURES.slice(1).includes(p.prefecture)) errors.push(`${tag}: prefecture が九州7県でない`);
+  if (!(p.lat >= 30.9 && p.lat <= 34.3 && p.lng >= 129.2 && p.lng <= 132.3)) errors.push(`${tag}: 座標が九州の範囲外 (${p.lat},${p.lng})`);
+  if (!/\d{1,2}:\d{2}\s*[–—-]\s*\d{1,2}:\d{2}/.test(p.hours || '')) req(false, `営業時間が「H:MM–H:MM」形式でない: ${p.hours}`);
+  if (!Array.isArray(p.slots) || !p.slots.length || p.slots.some(s => !['morning','day','night'].includes(s))) errors.push(`${tag}: slots 不正`);
+  if (p.instagram && !/^[A-Za-z0-9._]{1,30}$/.test(p.instagram)) errors.push(`${tag}: instagram ハンドル不正`);
+  req(!!p.verifiedAt, '最終確認日 verifiedAt がない');
+  if (p.verifiedAt && !/^\d{4}-\d{2}-\d{2}$/.test(p.verifiedAt)) errors.push(`${tag}: verifiedAt は YYYY-MM-DD`);
+  if (p.ownerPhoto) req(!!p.photoCredit, '店主写真があるのに photoCredit がない');
+  req(!!p.instagram, '店の Instagram がない');
+  req(!!p.access, 'アクセス access がない');
+  req(!!p.parking, '駐車場 parking がない');
+}
+warnings.forEach(w => console.warn('warn:', w));
+if (errors.length) { errors.forEach(e => console.error('error:', e)); process.exit(1); }
+console.log(`validate-places: ${PLACES.length}軒 OK（警告 ${warnings.length}件）`);
