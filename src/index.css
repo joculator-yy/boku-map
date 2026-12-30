@@ -2160,3 +2160,72 @@ body .text-neutral-500 { color: #4f4a42; }
     font-size: 14px; line-height: 1.2; text-align: left;
   }
 }
+
+/* --- 2026-12-30 P0: entry / detail / main subtraction ---
+   Deep links and same-day PICKS revisits skip the cover (JSX);
+   detail hero is SAVE + GO with quiet secondary links;
+   header is logo + settings only (badges live in MY LIST,
+   night lives in settings), MOOD is underline text, near-sort
+   sits with the filters, recommend is a thin link + list end. */
+.boku-course-btn {
+  flex: 0 0 auto !important; width: auto !important;
+  border: none !important; background: transparent !important;
+  text-decoration: underline; text-decoration-color: rgba(17,17,16,.4);
+  text-underline-offset: 5px;
+}
+.boku-course-btn.boku-chip-active { text-decoration-color: var(--boku-accent); }
+.boku-night .boku-course-btn { text-decoration-color: rgba(255,255,255,.45); }
+@media (max-width: 419px) { .boku-course-btn { flex: 0 0 auto !important; font-size: 12.5px; } }
+.boku-chip-row .boku-near-sort { gap: 4px; }
+.boku-chip-row .boku-near-sort.boku-chip-active { border-bottom-color: var(--boku-ink) !important; }
+.boku-night .boku-chip-row .boku-near-sort.boku-chip-active { border-bottom-color: #fafafa !important; }
+
+.boku-sheet-meta { color: #57534a; }
+.boku-night .boku-sheet-meta { color: #c9c9c9; }
+.boku-sheet-primary button, .boku-sheet-primary a { min-height: 44px; position: relative; }
+.boku-sheet-go { color: var(--boku-ink); background: #ffffff; }
+.boku-night .boku-sheet-go { color: #fafafa; background: transparent; border-color: rgba(255,255,255,.65); }
+.boku-sheet-quiet button, .boku-sheet-quiet a {
+  position: relative; color: #454138; text-decoration: underline;
+  text-decoration-color: rgba(17,17,16,.32); text-underline-offset: 4px;
+}
+.boku-sheet-quiet button::after, .boku-sheet-quiet a::after { content: ""; position: absolute; inset: -6px -2px; }
+.boku-sheet-quiet .boku-visited-on { color: var(--boku-ink); text-decoration-color: var(--boku-accent); }
+.boku-night .boku-sheet-quiet button, .boku-night .boku-sheet-quiet a { color: #d4d4d4; text-decoration-color: rgba(255,255,255,.4); }
+.boku-night .boku-sheet-quiet .boku-visited-on { color: #fafafa; }
+
+.boku-collection-badges { min-height: 44px; position: relative; }
+.boku-collection-badges::after { content: ""; position: absolute; inset: -2px 0; }
+
+.boku-recommend-end { margin-top: 18px; border-top: 1px solid rgba(17,17,16,.16); padding-top: 6px; }
+.boku-recommend-end button {
+  position: relative; padding: 10px 2px; font-size: 13px; font-weight: 800;
+  color: var(--boku-ink); text-decoration: underline;
+  text-decoration-color: rgba(17,17,16,.35); text-underline-offset: 5px;
+}
+.boku-recommend-end button::after { content: ""; position: absolute; inset: -2px -4px; }
+.boku-night .boku-recommend-end { border-top-color: rgba(255,255,255,.2); }
+.boku-night .boku-recommend-end button { color: #fafafa; text-decoration-color: rgba(255,255,255,.4); }
+
+.boku-request-fab.boku-recommend-thin {
+  left: auto !important; right: 0.75rem !important; width: auto !important;
+  min-width: 0 !important; min-height: 40px; height: 40px;
+  justify-content: flex-start;
+  background: #ffffff !important; color: #111110 !important;
+  border: 1px solid rgba(17,17,16,.55) !important;
+  box-shadow: 0 5px 16px rgba(17,17,16,.2) !important;
+}
+.boku-request-fab.boku-recommend-thin > span:first-child {
+  width: 24px; height: 24px; background: #111110 !important; color: #ffffff !important;
+}
+.boku-request-fab.boku-recommend-thin > span:last-child { display: block !important; font-size: 12px; }
+.boku-night .boku-request-fab.boku-recommend-thin {
+  background: #1c1c1e !important; color: #fafafa !important;
+  border-color: rgba(255,255,255,.55) !important;
+  box-shadow: 0 5px 16px rgba(0,0,0,.5) !important;
+}
+.boku-night .boku-request-fab.boku-recommend-thin > span:first-child {
+  background: #fafafa !important; color: #111110 !important;
+}
+@media (min-width: 640px) { .boku-request-fab.boku-recommend-thin { right: 1.25rem !important; } }
+.boku-chip-row .boku-near-sort { order: -1; }
