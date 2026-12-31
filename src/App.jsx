@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useId, useMemo, useRef, useState } from 'react';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 // MapLibre 本体は初回表示を軽くするため動的 import（下の地図初期化 effect）。
 import { Bookmark, Check, Clock, Cloud, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Copy, Instagram, LocateFixed, MapPin, Navigation, Plus, Search, Moon, Route, Share2, Stamp, Sun, Volume2, VolumeX, X, Snowflake, Flower2, Leaf, Heart, Sparkles, RotateCcw, Award, Sunrise, MoonStar, Coffee, Crown, Compass, Route as RouteIcon, Send, Umbrella, Footprints, Map as MapIcon, Palette, ImageDown, AtSign, SlidersHorizontal } from 'lucide-react';
@@ -30,21 +30,59 @@ const KYUSHU_OUTLINE = [
   [130.88, 33.96],
 ];
 const minimapProject = (lng, lat) => [88 + (lng - 129.45) * 54, 238 - (lat - 30.85) * 64];
-function KyushuMinimap({ goIds = [] }) {
+// 7県の簡略ポリゴン（[lng, lat]）。輪郭でクリップして使うので、
+// 海側は多少はみ出しても九州の形に収まる。訪れた県だけ色づく。
+const PREF_POLYGONS = {
+  '福岡': [[130.42,33.62],[130.56,33.84],[130.88,33.96],[131.10,33.88],[131.28,33.72],[131.48,33.57],[131.30,33.35],[130.75,33.22],[130.55,33.18],[130.25,33.30],[130.30,33.48]],
+  '佐賀': [[129.97,33.45],[130.12,33.64],[130.42,33.62],[130.30,33.48],[130.25,33.30],[130.30,33.05],[130.08,33.08],[129.97,33.26]],
+  '長崎': [[130.08,33.08],[130.30,33.05],[130.22,32.84],[130.40,32.74],[130.24,32.58],[130.04,32.68],[129.88,32.72],[129.68,32.60],[129.70,32.88],[129.72,33.18],[129.97,33.26]],
+  '熊本': [[130.25,33.30],[130.55,33.18],[130.75,33.22],[131.05,32.85],[131.15,32.35],[130.85,32.15],[130.45,32.05],[130.20,32.03],[130.36,32.10],[130.60,32.48],[130.64,32.72],[130.58,32.90],[130.38,33.04],[130.30,33.05]],
+  '大分': [[131.30,33.35],[131.48,33.57],[131.80,33.48],[131.88,33.04],[131.96,32.79],[131.78,32.62],[131.55,32.65],[131.15,32.35],[131.05,32.85],[130.75,33.22]],
+  '宮崎': [[131.55,32.65],[131.78,32.62],[131.64,32.34],[131.42,31.91],[131.42,31.68],[131.36,31.42],[131.22,31.45],[131.25,31.55],[130.85,32.15],[131.15,32.35]],
+  '鹿児島': [[130.45,32.05],[130.85,32.15],[131.25,31.55],[131.02,31.48],[130.92,31.36],[130.78,31.16],[130.66,31.00],[130.60,31.18],[130.82,31.42],[130.84,31.68],[130.72,31.90],[130.50,31.80],[130.50,31.56],[130.60,31.30],[130.48,31.22],[130.30,31.27],[130.18,31.48],[130.16,31.78],[130.20,32.03]],
+};
+const PREF_LABEL_POS = {
+  '福岡': [130.78, 33.58], '佐賀': [130.08, 33.22], '長崎': [129.86, 32.86],
+  '熊本': [130.72, 32.62], '大分': [131.48, 33.12], '宮崎': [131.34, 32.02], '鹿児島': [130.52, 31.36],
+};
+// goIds: 番号ドット（PICKS結果）。visitedPrefs: 色づく県。
+// lineIds: 保存・訪問を結ぶ一周ライン（渡した順に点線でつなぐ）。
+function KyushuMinimap({ goIds = [], visitedPrefs = null, lineIds = [] }) {
+  const clipId = useId().replace(/[^a-zA-Z0-9]/g, '');
   const goPlaces = goIds.map((id) => PLACES.find((pl) => pl.id === id)).filter(Boolean);
-  const goLine = goPlaces.map((pl) => minimapProject(pl.lng, pl.lat).join(',')).join(' ');
+  const linePlaces = (lineIds.length ? lineIds : goIds).map((id) => PLACES.find((pl) => pl.id === id)).filter(Boolean);
+  const linePts = linePlaces.map((pl) => minimapProject(pl.lng, pl.lat).join(',')).join(' ');
+  const visitedSet = visitedPrefs ? new Set(visitedPrefs) : null;
   return (
     <svg viewBox="0 0 320 248" aria-hidden="true">
+      <defs>
+        <clipPath id={`kyushu-clip-${clipId}`}>
+          <polygon points={KYUSHU_OUTLINE.map(([lng, lat]) => minimapProject(lng, lat).join(',')).join(' ')} />
+        </clipPath>
+      </defs>
       <text x="18" y="24" className="boku-minimap-label">KYUSHU</text>
       <polygon points={KYUSHU_OUTLINE.map(([lng, lat]) => minimapProject(lng, lat).join(',')).join(' ')} className="boku-minimap-land" />
-      {goLine && goPlaces.length > 1 && <polyline points={goLine} className="boku-minimap-line" />}
+      {visitedSet && (
+        <g clipPath={`url(#kyushu-clip-${clipId})`}>
+          {Object.entries(PREF_POLYGONS).map(([pref, poly]) => (
+            <polygon key={pref} points={poly.map(([lng, lat]) => minimapProject(lng, lat).join(',')).join(' ')}
+              className={`boku-minimap-pref${visitedSet.has(pref) ? ' is-visited' : ''}`} />
+          ))}
+        </g>
+      )}
+      {visitedSet && Object.entries(PREF_LABEL_POS).map(([pref, [lng, lat]]) => {
+        const [x, y] = minimapProject(lng, lat);
+        return <text key={pref} x={x} y={y} textAnchor="middle" className={`boku-minimap-prefname${visitedSet.has(pref) ? ' is-visited' : ''}`}>{pref}</text>;
+      })}
+      {linePts && linePlaces.length > 1 && <polyline points={linePts} className="boku-minimap-line" />}
       {PLACES.map((pl) => {
         const [x, y] = minimapProject(pl.lng, pl.lat);
         const gi = goIds.indexOf(pl.id);
         const go = gi >= 0;
+        const onLine = lineIds.includes(pl.id);
         return (
           <g key={pl.id}>
-            <circle cx={x} cy={y} r={go ? 10 : 3} className={go ? 'boku-minimap-go' : 'boku-minimap-dot'} />
+            <circle cx={x} cy={y} r={go ? 10 : onLine ? 4.5 : 3} className={go ? 'boku-minimap-go' : onLine ? 'boku-minimap-loopdot' : 'boku-minimap-dot'} />
             {go && <text x={x} y={y + 3.5} textAnchor="middle" className="boku-minimap-num">{gi + 1}</text>}
           </g>
         );
@@ -507,7 +545,8 @@ function todayPickPlaces(date = new Date(), weather = null) {
     if (picks.length >= 3) break;
     if (!picks.includes(pl)) picks.push(pl);
   }
-  return picks;
+  // 九州を縦に旅する順: 北から南へ並べて出す。
+  return picks.sort((a, b) => b.lat - a.lat);
 }
 const WEATHER_ICON = { clear: Sun, cloudy: Cloud, fog: CloudFog, rain: CloudRain, snow: CloudSnow, thunder: CloudLightning };
 
@@ -701,6 +740,13 @@ const CATEGORY_WORDS = {
   '古着': 'ヴィンテージ 服 ファッション vintage',
   'お菓子': 'スイーツ ケーキ 甘いもの タルト 菓子',
 };
+// 地形で巡る九州: カテゴリではなく、海・山・森・坂・湯・街で探せる。
+const TERRAINS = {
+  'hikari-no': '海', 'yoru-no-oto': '街', 'tsuchi-no-wa': '山', 'umi-to-cha': '海',
+  'saka-no-ie': '坂', 'asa-kuma': '街', 'yoru-kuma': '山', 'beppu-furugi': '湯',
+  'miyazaki-record': '海', 'kago-asa': '海', 'kirishima-kashi': '森',
+};
+const TERRAIN_WORDS = { '海': '海 うみ 海沿い 港', '山': '山 やま 山あい', '森': '森 もり 林', '坂': '坂 さか 坂道', '湯': '湯 ゆ 温泉', '街': '街 まち 町' };
 const MOOD_WORDS = {
   nonbiri: 'のんびり ゆっくり 静か',
   oshare: 'おしゃれ お洒落',
@@ -721,6 +767,7 @@ function placeSearchText(place) {
     place.note, place.quote, place.address, place.hours,
     ...(place.slots || []).map((sl) => SLOT_WORDS[sl] || ''),
     CATEGORY_WORDS[place.category] || '',
+    TERRAINS[place.id] || '', TERRAIN_WORDS[TERRAINS[place.id]] || '',
     ...moods,
     (WEATHER_TAGS[place.id] || []).includes('rain') ? '雨の日向き' : '',
   ].join(' '));
@@ -811,6 +858,22 @@ async function makeShareImage({ title, subtitle, places, numbered = true, progre
   });
   ctx.closePath();
   ctx.fillStyle = 'rgba(255,255,255,.62)'; ctx.fill();
+  if (progress?.visitedPrefs) {
+    // 訪れた県だけ暖色に色づく（輪郭でクリップ済みの範囲内）
+    Object.entries(PREF_POLYGONS).forEach(([pref, poly]) => {
+      ctx.beginPath();
+      poly.forEach(([lng, lat], i) => { const [x, y] = proj({ lng, lat }); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+      ctx.closePath();
+      if (progress.visitedPrefs.has(pref)) { ctx.fillStyle = 'rgba(194,94,30,.34)'; ctx.fill(); }
+      ctx.strokeStyle = 'rgba(140,132,116,.55)'; ctx.lineWidth = 2; ctx.stroke();
+    });
+  }
+  ctx.beginPath();
+  KYUSHU_OUTLINE.forEach(([lng, lat], i) => {
+    const [x, y] = proj({ lng, lat });
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  });
+  ctx.closePath();
   ctx.strokeStyle = '#b7beb7'; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.stroke();
   PLACES.forEach((pl) => {
     if (places.includes(pl)) return;
@@ -1188,7 +1251,7 @@ export default function App() {
     if (!map) return;
     const draw = () => {
       if (!map.isStyleLoaded()) return;
-      const pts = PLACES.filter((p) => saved.includes(p.id));
+      const pts = PLACES.filter((p) => saved.includes(p.id)).sort((a, b) => b.lat - a.lat);
       const sig = showRoute && pts.length >= 2 ? `${night}:${pts.map((p) => p.id).join(',')}` : '';
       // styledata は source 追加でも発火する。同じ内容なら描き直さない（ループ防止）
       if (routeDrawnRef.current === sig && (!sig || map.getSource('boku-route'))) return;
@@ -1202,7 +1265,7 @@ export default function App() {
       });
       map.addLayer({
         id: 'boku-route', type: 'line', source: 'boku-route',
-        paint: { 'line-color': night ? '#ffffff' : '#0a0a0a', 'line-width': 2.5, 'line-dasharray': [1.6, 1.6] },
+        paint: { 'line-color': night ? '#ffd68c' : '#c25e1e', 'line-width': 2.5, 'line-dasharray': [1.6, 1.6] },
       });
     };
     draw();
@@ -1564,6 +1627,11 @@ export default function App() {
       if (next.length >= PLACES.length) celebrate('全店制覇！九州を巡りきった');
       else if (courseDone) celebrate('コース制覇！いいデートだった？');
       else if (prefDone) celebrate(`${place.prefecture}制覇！`);
+      else if (course && course.ids.includes(place.id) && (() => { const nx = course.ids.map((id) => PLACES.find((pl) => pl.id === id)).find((pl) => pl && !next.includes(pl.id)); return nx && nx.prefecture !== place.prefecture; })()) {
+        const nx = course.ids.map((id) => PLACES.find((pl) => pl.id === id)).find((pl) => pl && !next.includes(pl.id));
+        celebrate(`県境を越えて、${nx.prefecture}へ`);
+        setTimeout(() => play('drop'), 380); // 静かな水滴で小さな達成感
+      }
       else if ([3, 5, 8].includes(next.length)) celebrate(`${next.length}軒達成！この調子`);
       else if (course && course.ids.includes(place.id)) {
         const left = course.ids.filter((id) => !next.includes(id)).length;
@@ -2248,7 +2316,7 @@ aria-label={`TODAY'S PICKS。${coverMeta}。今日の3軒、行きたいか選�
 className="boku-splash boku-cover fixed inset-0 z-[3000] flex flex-col items-stretch justify-start overflow-y-auto px-5 py-8"
 >
 <div className="boku-picks-head">
-<span className="boku-picks-title">TODAY'S PICKS</span>
+<span className="boku-picks-heading"><span className="boku-picks-title">TODAY'S PICKS</span><span className="boku-picks-route">北から南へ</span></span>
 <button type="button" onClick={(e) => { e.stopPropagation(); start(e); }} aria-label="TODAY'S PICKSを閉じてBOKU MAPを見る" className="boku-picks-close"><X size={18} strokeWidth={2.25} /></button>
 </div>
 <p className="boku-cover-line mt-2"><span>{coverMeta}</span><span className="boku-cover-beta">BETA</span></p>
@@ -2311,11 +2379,11 @@ e.currentTarget.classList.remove('boku-wave');
 void e.currentTarget.offsetWidth;
 e.currentTarget.classList.add('boku-wave');
 }}
-className="flex shrink-0 items-center gap-2 whitespace-nowrap text-base font-extrabold tracking-tight sm:text-lg"
+className="boku-wave flex shrink-0 items-center gap-2 whitespace-nowrap text-base font-extrabold tracking-tight sm:text-lg"
 aria-label="BOKU MAPの店リスト先頭へ戻る"
 >
-<span className="whitespace-nowrap">{'BOKU MAP'.split('').map((ch, i) => (
-<span key={i} className="boku-letter" style={{ animationDelay: `${i * 55}ms` }}>{ch === ' ' ? '\u00A0' : ch}</span>
+<span className="boku-wordmark whitespace-nowrap" aria-hidden="true">{'BOKU MAP'.split('').map((ch, i) => (
+<span key={i} className="boku-letter">{ch === ' ' ? '\u00A0' : ch}</span>
 ))}</span>
 </button>
 <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1">
@@ -2386,7 +2454,7 @@ className={`boku-course-btn inline-flex items-center justify-center whitespace-n
 </div>
 {(searchOpen || query) && (
 <div ref={searchWordsRef} className="boku-search-words boku-scroll-fade mt-2 flex gap-1.5 overflow-x-auto" aria-label="気分ワードで探す">
-{['朝', '夜', 'うつわ', 'おしゃれ', 'のんびり', '雨の日'].map((w) => (
+{['朝', '夜', 'うつわ', 'おしゃれ', 'のんびり', '雨の日', '海', '山', '森', '坂', '湯', '街'].map((w) => (
 <button key={w} onClick={() => { play('chip'); buzz(8); setQuery(query === w ? '' : w); }} aria-pressed={query === w} data-scroll-active={query === w} className={chip(query === w)}>{w}</button>
 ))}
 <span aria-hidden="true" className="mx-0.5 h-5 w-px shrink-0 self-center bg-neutral-300" />
@@ -2498,7 +2566,7 @@ aria-label="詳細を閉じる"
 <X size={18} strokeWidth={2.75} />
 </button>
 <span className="boku-caption inline-block max-w-[calc(100%-7rem)] truncate">
-No.{String(PLACES.findIndex((pl) => pl.id === selected.id) + 1).padStart(2, '0')} — {selected.prefecture}・{selected.city} / {selected.category}
+No.{String(PLACES.findIndex((pl) => pl.id === selected.id) + 1).padStart(2, '0')} — {selected.prefecture}・{selected.city} / {selected.category}{TERRAINS[selected.id] ? `・${TERRAINS[selected.id]}` : ''}
 </span>
 <div className="mt-2 flex items-center gap-3" style={catVars(selected.category)}>
 <button type="button" onClick={() => { play('pop'); buzz(10); setOwnerSpotId(selected.id); }} aria-label={`${selected.person}の声を大きく見る`} className="boku-owner-voice-btn shrink-0">
@@ -2632,6 +2700,19 @@ return (
 ))}
 <span className="shrink-0 pl-1 text-[10px] font-extrabold text-neutral-500">{visitedPrefs.size >= 7 ? '九州一周' : `あと${7 - visitedPrefs.size}県`}</span>
 </div>
+{(() => {
+const loopPlaces = PLACES.filter((pl) => saved.includes(pl.id) || visited.includes(pl.id));
+const cx = loopPlaces.reduce((a, pl) => a + pl.lng, 0) / Math.max(loopPlaces.length, 1);
+const cy = loopPlaces.reduce((a, pl) => a + pl.lat, 0) / Math.max(loopPlaces.length, 1);
+const loopIds = [...loopPlaces].sort((a, b) => Math.atan2(b.lat - cy, b.lng - cx) - Math.atan2(a.lat - cy, a.lng - cx)).map((pl) => pl.id);
+if (loopIds.length >= 3) loopIds.push(loopIds[0]); // 一周ラインとして閉じる
+return (
+<div className="boku-my-kyushu" role="img" aria-label={`九州7県のうち${visitedPrefs.size}県を訪れた。保存・訪問した店を線で結んだ小さな地図`}>
+<KyushuMinimap visitedPrefs={visitedPrefs} lineIds={loopIds} />
+<p className="boku-my-kyushu-cap"><span>訪れた県が色づく {visitedPrefs.size}/7</span>{loopPlaces.length >= 2 && <span>保存・訪問を結ぶ線</span>}</p>
+</div>
+);
+})()}
 {savedPlaces.length > 0 && (
 <div className="boku-plan-row" role="group" aria-label="MY LISTの並べ方">
 {savedPlaces.length >= 4 && [['all','全部'],['open','今から行ける'],['closing','閉店が近い順'],['near','近い順']].map(([mode,label]) => (
@@ -2678,8 +2759,12 @@ const pl = PLACES.find((x) => x.id === id);
 if (!pl) return null;
 const phase = ['はじまり', 'まんなか', 'しめくくり'][i] || `${i + 1}軒目`;
 const slotLabel = (pl.slots || []).includes('morning') && i === 0 ? '朝' : (pl.slots || []).includes('night') && i === course.ids.length - 1 ? '夜' : i === 0 ? '朝' : i === course.ids.length - 1 ? '夜' : '昼';
+const prevPl = i > 0 ? PLACES.find((x) => x.id === course.ids[i - 1]) : null;
+const crossing = prevPl && prevPl.prefecture !== pl.prefecture;
 return (
-<li key={id}>
+<Fragment key={id}>
+{crossing && <li className="boku-course-crossing" aria-label={`${prevPl.prefecture}から${pl.prefecture}へ県境を越える`}><span>県境を越える</span><span>{prevPl.prefecture} → {pl.prefecture}</span></li>}
+<li>
 <button onClick={() => focusPlace(pl)} aria-label={`${i + 1}軒目 ${pl.name}を見る`} className="boku-course-row flex w-full items-center gap-2.5 px-3 py-2 text-left">
 <span className="boku-course-index flex h-6 w-6 shrink-0 items-center justify-center text-[11px] font-extrabold">{i + 1}</span>
 <span className="min-w-0 flex-1">
@@ -2689,6 +2774,7 @@ return (
 <span aria-hidden="true" className="boku-course-arrow shrink-0">→</span>
 </button>
 </li>
+</Fragment>
 );
 })}
 </ol>
