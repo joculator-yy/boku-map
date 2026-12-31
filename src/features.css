@@ -1,0 +1,284 @@
+/* 2026-12-31 ideas: dedicated Kyushu map, people line, together choice,
+   time rail, weekly feature, met records, remaining time, owner day,
+   PASS memory. Kept separate so new surfaces do not add another
+   override layer to index.css. */
+
+.boku-visually-hidden {
+  position: absolute !important;
+  width: 1px; height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* --- time rail on the map --- */
+.boku-time-rail {
+  position: absolute;
+  left: 12px; right: 12px; bottom: 78px;
+  z-index: 620;
+  display: flex; align-items: center; gap: 8px;
+  min-height: 38px;
+  padding: 5px 10px;
+  color: #111110;
+  background: rgba(246, 243, 236, .94);
+  border: 1px solid rgba(17, 17, 16, .72);
+  box-shadow: 0 0 0 1px rgba(255,255,255,.8), 0 4px 14px rgba(17,17,16,.18);
+  font-size: 10.5px; font-weight: 800; letter-spacing: .04em;
+}
+.boku-time-rail input[type="range"] {
+  flex: 1; min-width: 0; height: 28px;
+  accent-color: #c25e1e;
+  cursor: pointer;
+}
+.boku-time-rail button {
+  flex: none; min-height: 30px; padding: 0 8px;
+  border-left: 1px solid rgba(17,17,16,.22);
+  font-size: 10.5px; font-weight: 900; white-space: nowrap;
+}
+.boku-night .boku-time-rail {
+  color: #fafafa;
+  background: rgba(17,17,16,.94);
+  border-color: rgba(255,255,255,.72);
+  box-shadow: 0 0 0 1px rgba(0,0,0,.8), 0 4px 14px rgba(0,0,0,.42);
+}
+.boku-night .boku-time-rail button { border-left-color: rgba(255,255,255,.28); }
+@media (min-width: 640px) { .boku-time-rail { left: 20px; right: auto; width: min(520px, calc(100% - 40px)); bottom: 58px; } }
+
+/* Pins: open places stay present; closed places recede. At close zoom,
+   the owner's words replace the shop name. */
+.boku-pin.is-closed-now .boku-pin-dot,
+.boku-cluster.is-closed-now .boku-cluster-dot { opacity: .48; filter: grayscale(.45); }
+.boku-pin.is-open-now .boku-pin-dot,
+.boku-cluster.is-open-now .boku-cluster-dot { box-shadow: 0 0 0 4px rgba(194,94,30,.18), 0 3px 10px rgba(17,17,16,.3); }
+.boku-night .boku-pin.is-open-now .boku-pin-dot,
+.boku-night .boku-cluster.is-open-now .boku-cluster-dot { box-shadow: 0 0 0 5px rgba(255,214,140,.2), 0 0 18px rgba(255,190,92,.45); }
+.boku-pin-label .label-quote { display: none; }
+.boku-zoom-close .boku-pin-label { width: max-content; max-width: 168px; white-space: normal; line-height: 1.35; }
+.boku-zoom-close .boku-pin-label .label-short,
+.boku-zoom-close .boku-pin-label .label-full { display: none; }
+.boku-zoom-close .boku-pin-label .label-quote { display: inline; }
+
+/* --- weekly feature --- */
+.boku-feature,
+.boku-together {
+  margin-bottom: 10px;
+  padding: 11px 14px 10px;
+  color: #111110;
+  background: #f6f3ec;
+  border-top: 2px solid #111110;
+  border-bottom: 1px solid #d8d2c4;
+}
+.boku-night .boku-feature,
+.boku-night .boku-together {
+  color: #fafafa; background: #1b1b19;
+  border-top-color: #fafafa; border-bottom-color: #3a3a36;
+}
+.boku-feature-head,
+.boku-together-head {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+}
+.boku-feature-head > span,
+.boku-together-head > span { display: grid; gap: 2px; min-width: 0; }
+.boku-feature-head strong,
+.boku-together-head strong { font-size: 16px; line-height: 1.35; letter-spacing: -.01em; }
+.boku-feature-head small { color: #6b665b; font-size: 11px; font-weight: 700; }
+.boku-night .boku-feature-head small { color: #c9c4b8; }
+.boku-feature-head > button,
+.boku-together-head > button {
+  flex: none; min-height: 36px; padding: 0 4px;
+  font-size: 11px; font-weight: 900;
+  text-decoration: underline; text-underline-offset: 4px;
+}
+.boku-feature-people {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
+  margin-top: 11px;
+}
+.boku-feature-people button {
+  display: grid; justify-items: center; gap: 3px;
+  min-width: 0; padding: 8px 4px 7px;
+  border-top: 1px solid #d8d2c4;
+  text-align: center;
+}
+.boku-night .boku-feature-people button { border-top-color: #3a3a36; }
+.boku-feature-people .boku-owner-frame { width: 46px; height: 46px; }
+.boku-feature-people strong { max-width: 100%; font-size: 12px; line-height: 1.3; overflow-wrap: anywhere; }
+.boku-feature-people small { color: #777064; font-size: 10px; font-weight: 800; }
+.boku-feature-archive {
+  display: flex; flex-wrap: wrap; gap: 6px;
+  margin-top: 10px; padding-top: 10px;
+  border-top: 1px solid #d8d2c4;
+}
+.boku-feature-archive button {
+  min-height: 38px; padding: 0 11px;
+  border: 1px solid #c9c2b2; border-radius: 999px;
+  font-size: 11px; font-weight: 900;
+}
+.boku-feature-archive button[aria-pressed="true"] { color: #fff; background: #111110; border-color: #111110; }
+.boku-night .boku-feature-archive { border-top-color: #3a3a36; }
+.boku-night .boku-feature-archive button { border-color: #4a4a44; }
+.boku-night .boku-feature-archive button[aria-pressed="true"] { color: #111110; background: #fafafa; border-color: #fafafa; }
+
+/* --- remaining time --- */
+.boku-budget {
+  display: flex; align-items: center; gap: 6px;
+  margin-bottom: 10px; padding: 2px 2px 8px;
+  border-bottom: 1px solid rgba(17,17,16,.14);
+  font-size: 11px; font-weight: 900;
+}
+.boku-budget > span { flex: none; }
+.boku-budget button {
+  flex: none; min-height: 38px; padding: 0 11px;
+  border: 1px solid rgba(17,17,16,.28); border-radius: 999px;
+  background: transparent; font-size: 11.5px; font-weight: 900;
+}
+.boku-budget button[aria-pressed="true"] { color: #fff; background: #111110; border-color: #111110; }
+.boku-budget small {
+  min-width: 0; color: #777064; font-size: 10px; font-weight: 800; line-height: 1.35;
+}
+.boku-night .boku-budget { border-bottom-color: rgba(255,255,255,.18); }
+.boku-night .boku-budget button { border-color: rgba(255,255,255,.35); }
+.boku-night .boku-budget button[aria-pressed="true"] { color: #111110; background: #fafafa; border-color: #fafafa; }
+.boku-night .boku-budget small { color: #b5b0a4; }
+
+/* --- together choice --- */
+.boku-together-list { display: grid; gap: 7px; margin-top: 11px; }
+.boku-together-list button {
+  display: flex; align-items: center; gap: 10px;
+  width: 100%; min-height: 58px; padding: 7px 10px 7px 7px;
+  border: 1px solid #d8d2c4; background: rgba(255,255,255,.42);
+  text-align: left;
+}
+.boku-together-list button.is-picked { border-color: #c25e1e; box-shadow: inset 3px 0 0 #c25e1e; }
+.boku-together-list .boku-owner-frame { width: 44px; height: 44px; flex: none; }
+.boku-together-list button > span:nth-child(2) { display: grid; flex: 1; min-width: 0; gap: 2px; }
+.boku-together-list strong { font-size: 13.5px; }
+.boku-together-list small { color: #777064; font-size: 10.5px; font-weight: 800; }
+.boku-together-list button > span:last-child { flex: none; font-size: 11px; font-weight: 900; letter-spacing: .12em; }
+.boku-together-list button.is-picked > span:last-child { color: #b45309; }
+.boku-night .boku-together-list button { border-color: #3a3a36; background: rgba(255,255,255,.04); }
+.boku-night .boku-together-list small { color: #b5b0a4; }
+.boku-together-result { margin-top: 10px; font-size: 12px; font-weight: 900; line-height: 1.5; }
+.boku-together-actions,
+.boku-collection-actions {
+  display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px;
+}
+.boku-together-actions button,
+.boku-collection-actions button {
+  min-height: 40px; padding: 0 12px;
+  border: 1px solid currentColor; border-radius: 999px;
+  font-size: 11.5px; font-weight: 900;
+}
+.boku-together-actions button:disabled { opacity: .38; }
+.boku-together-actions button:first-child:not(:disabled) { color: #fff; background: #111110; }
+.boku-night .boku-together-actions button:first-child:not(:disabled) { color: #111110; background: #fafafa; }
+
+/* --- met records --- */
+.boku-met-album { margin-top: 13px; padding-top: 11px; border-top: 1px solid #d8d2c4; }
+.boku-night .boku-met-album { border-top-color: #3a3a36; }
+.boku-met-album > p { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.boku-met-album > p strong { font-size: 13px; }
+.boku-met-album ul { display: grid; gap: 6px; margin-top: 9px; }
+.boku-met-album li button {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  padding: 6px 2px; text-align: left;
+}
+.boku-met-album .boku-owner-frame { width: 42px; height: 42px; flex: none; }
+.boku-met-album li button > span:last-child { display: grid; gap: 1px; min-width: 0; }
+.boku-met-album strong { font-size: 12.5px; }
+.boku-met-album small { color: #777064; font-size: 10.5px; font-weight: 800; }
+.boku-met-album em { color: #454139; font-size: 11.5px; font-style: normal; font-weight: 800; overflow-wrap: anywhere; }
+.boku-night .boku-met-album small { color: #b5b0a4; }
+.boku-night .boku-met-album em { color: #e7e2d6; }
+
+/* --- people line / owner day / visit record in detail --- */
+.boku-people-context {
+  display: block; width: fit-content; max-width: calc(100% - 44px); margin-top: 7px; padding: 3px 8px;
+  color: #8a4310; background: rgba(194,94,30,.1);
+  font-size: 10.5px; font-weight: 900;
+}
+.boku-night .boku-people-context { color: #ffd68c; background: rgba(255,214,140,.12); }
+.boku-people-link {
+  display: flex; align-items: center; gap: 11px; width: 100%;
+  margin-top: 13px; padding: 10px;
+  color: inherit; background: rgba(194,94,30,.07);
+  border: 1px solid rgba(194,94,30,.38);
+  text-align: left;
+}
+.boku-people-link .boku-owner-frame { width: 48px; height: 48px; flex: none; }
+.boku-people-link > span:nth-child(2) { display: grid; flex: 1; min-width: 0; gap: 1px; }
+.boku-people-link small { color: #8a4310; font-size: 10.5px; font-weight: 900; }
+.boku-people-link strong { font-size: 14px; }
+.boku-people-link em { color: #57534a; font-size: 11.5px; font-style: normal; font-weight: 800; line-height: 1.45; }
+.boku-night .boku-people-link { background: rgba(255,214,140,.08); border-color: rgba(255,214,140,.38); }
+.boku-night .boku-people-link small { color: #ffd68c; }
+.boku-night .boku-people-link em { color: #d8d2c4; }
+
+.boku-owner-day { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(17,17,16,.14); }
+.boku-owner-day > p:first-child { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.boku-owner-day > p strong { font-size: 13px; }
+.boku-owner-day ol { display: grid; gap: 0; margin-top: 8px; }
+.boku-owner-day li {
+  display: grid; grid-template-columns: 52px 1fr; gap: 10px;
+  padding: 6px 0; border-bottom: 1px solid rgba(17,17,16,.09);
+  font-size: 12px; font-weight: 800;
+}
+.boku-owner-day time { color: #8a4310; font-variant-numeric: tabular-nums; }
+.boku-owner-voice-text { margin-top: 10px; font-size: 14px; font-weight: 900; line-height: 1.6; }
+.boku-owner-day small { display: block; margin-top: 4px; color: #777064; font-size: 10.5px; font-weight: 800; }
+.boku-owner-day audio { width: 100%; margin-top: 8px; }
+.boku-night .boku-owner-day { border-top-color: rgba(255,255,255,.18); }
+.boku-night .boku-owner-day li { border-bottom-color: rgba(255,255,255,.1); }
+.boku-night .boku-owner-day time { color: #ffd68c; }
+.boku-night .boku-owner-day small { color: #b5b0a4; }
+.boku-owner-day-dark { width: 100%; text-align: left; border-top-color: rgba(255,255,255,.2); }
+.boku-owner-day-dark li { border-bottom-color: rgba(255,255,255,.12); }
+.boku-owner-day-dark time { color: #ffd68c; }
+
+.boku-visit-record { margin-top: 13px; padding: 11px; border: 1px solid rgba(17,17,16,.18); }
+.boku-visit-record label { display: flex; justify-content: space-between; gap: 10px; font-size: 11.5px; font-weight: 900; }
+.boku-visit-record label span { color: #777064; }
+.boku-visit-record > div { display: flex; gap: 7px; margin-top: 8px; }
+.boku-visit-record input {
+  flex: 1; min-width: 0; min-height: 42px; padding: 0 10px;
+  color: inherit; background: transparent;
+  border: 1px solid rgba(17,17,16,.28); border-radius: 0;
+  font: inherit; font-size: 13px; font-weight: 800;
+}
+.boku-visit-record button {
+  flex: none; min-height: 42px; padding: 0 14px;
+  color: #fff; background: #111110; font-size: 12px; font-weight: 900;
+}
+.boku-night .boku-visit-record { border-color: rgba(255,255,255,.24); }
+.boku-night .boku-visit-record input { border-color: rgba(255,255,255,.35); }
+.boku-night .boku-visit-record button { color: #111110; background: #fafafa; }
+
+/* --- PASS reason, optional and quiet --- */
+.boku-pass-reason {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+  margin-top: 12px; padding-top: 10px;
+  border-top: 1px solid rgba(17,17,16,.16);
+  font-size: 10.5px; font-weight: 900; color: #6b665b;
+}
+.boku-pass-reason button {
+  min-height: 36px; padding: 0 10px;
+  border: 1px solid rgba(17,17,16,.28); border-radius: 999px;
+  color: #111110; background: transparent;
+  font-size: 11px; font-weight: 900;
+}
+.boku-pass-reason button:last-child { width: 36px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.boku-night .boku-pass-reason { border-top-color: rgba(255,255,255,.2); color: #b5b0a4; }
+.boku-night .boku-pass-reason button { border-color: rgba(255,255,255,.35); color: #fafafa; }
+
+@media (prefers-reduced-motion: reduce) {
+  .boku-pin.is-open-now .boku-pin-dot,
+  .boku-cluster.is-open-now .boku-cluster-dot { transition: none; }
+}
+
+/* Expanded detail map links stay quiet and separated. */
+.boku-sheet-maps {
+  display: flex; flex-wrap: wrap; gap: 8px 16px;
+  margin-top: 9px; padding-top: 9px;
+  border-top: 1px solid rgba(17,17,16,.12);
+  font-size: 11.5px; line-height: 1.4;
+}
+.boku-night .boku-sheet-maps { border-top-color: rgba(255,255,255,.16); }

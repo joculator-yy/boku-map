@@ -3,6 +3,8 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 // MapLibre 本体は初回表示を軽くするため動的 import（下の地図初期化 effect）。
 import { Bookmark, Check, Clock, Cloud, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Copy, Instagram, LocateFixed, MapPin, Navigation, Plus, Search, Moon, Route, Share2, Stamp, Sun, Volume2, VolumeX, X, Snowflake, Flower2, Leaf, Heart, Sparkles, RotateCcw, Award, Sunrise, MoonStar, Coffee, Crown, Compass, Route as RouteIcon, Send, Umbrella, Footprints, Map as MapIcon, Palette, ImageDown, AtSign, SlidersHorizontal } from 'lucide-react';
 import { PLACES, PREFECTURES } from './data.js';
+import { FEATURES, PASS_REASONS, featureForDate, formatMinutes, isOpenAt, parseHours, travelMinutes } from './editorial.js';
+import { styleBokuMap } from './map-style.js';
 
 const BOKU_INSTAGRAM_URL = 'https://www.instagram.com/boku_magazine/';
 const BOKU_THREADS_URL = 'https://www.threads.net/@boku_magazine';
@@ -526,13 +528,17 @@ function weatherLine(w) {
   }
 }
 // TODAY'S PICK 3軒: 1軒目は従来のおすすめ、残りは県が重ならないよう順に。
-function todayPickPlaces(date = new Date(), weather = null) {
+function todayPickPlaces(date = new Date(), weather = null, passReasons = {}, origin = null) {
   const seed = date.getFullYear() * 372 + (date.getMonth() + 1) * 31 + date.getDate();
   const rnd = seededRandom(seed * 7919 + timeSlot(date.getHours()).length);
   const scored = PLACES.map((pl) => {
     let score = rnd() * 3;
     if ((pl.slots || []).includes(timeSlot(date.getHours()))) score += 4;
     score += weatherScore(pl, weather) * 2.2;
+    const passReason = passReasons[pl.id];
+    if (passReason === 'not-now') score -= 0.9;
+    if (passReason === 'mood') score -= 1.4;
+    if (passReason === 'far') score -= origin ? Math.min(2.2, distanceKm(origin, pl) / 90) : 0.7;
     return { pl, score };
   }).sort((a, b) => b.score - a.score);
   const picks = [];
@@ -608,9 +614,9 @@ function seededRandom(seed) {
   };
 }
 const SLOT_RANK = { morning: 0, day: 1, night: 2 };
-function buildCourse(moodId, weather, seed, avoidIds = []) {
+function buildCourse(moodId, weather, seed, avoidIds = [], date = new Date()) {
   const rnd = seededRandom(seed);
-  const slot = timeSlot();
+  const slot = timeSlot(date.getHours());
   const scored = PLACES.map((place) => {
     let score = rnd() * 2.2;
     if ((MOOD_TAGS[place.id] || []).includes(moodId)) score += 6;
@@ -701,6 +707,12 @@ function loadIdList(key) {
     if (!Array.isArray(raw)) return [];
     return [...new Set(raw.filter((id) => PLACE_IDS.has(id)))];
   } catch { return []; }
+}
+function loadObject(key) {
+  try {
+    const raw = JSON.parse(storageGet(key) || '{}');
+    return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  } catch { return {}; }
 }
 function loadBadgeState() {
   const fallback = { unlocked: [], title: null, stats: { rare: 0, requests: 0, coursesMade: 0, rainyIds: [], completedCourses: [] } };
@@ -964,21 +976,25 @@ function distanceKm(a, b) {
 // 地図の地名ラベルを薄くし、店ピンが主役になるようにする。
 // POI等の細かい文字は消し、県・市などの地名だけ静かに残す。
 function openStatus(place, date = new Date()) {
-  const m = String(place.hours || '').match(/(\d{1,2}):(\d{2})\s*[–-]\s*(\d{1,2}):(\d{2})/);
-  if (!m) return null;
+  const hours = parseHours(place);
+  if (!hours) return null;
+  if (place.temporaryClosure) return { label: place.temporaryClosure, open: false, from: hours.from, to: hours.to };
   const dayNames = ['日曜','月曜','火曜','水曜','木曜','金曜','土曜'];
-  if (String(place.hours).includes(`${dayNames[date.getDay()]}定休`)) return { label: '本日定休', open: false, from: null, to: null };
+  const closed = Array.isArray(place.closedDays) ? place.closedDays.includes(date.getDay()) : String(place.hours).includes(`${dayNames[date.getDay()]}定休`);
+  if (closed) return { label: '本日定休', open: false, from: hours.from, to: hours.to };
   const cur = date.getHours() * 60 + date.getMinutes();
-  const from = Number(m[1]) * 60 + Number(m[2]);
-  let to = Number(m[3]) * 60 + Number(m[4]); if (to === 0) to = 24 * 60;
-  const open = cur >= from && cur < to;
-  return { label: open ? `営業中 · ${m[3]}:${m[4]}まで` : cur < from ? `本日 ${m[1]}:${m[2]}から` : '本日の営業は終了', open, from, to };
+  const fmt = (mins) => `${Math.floor(mins / 60)}:${String(mins % 60).padStart(2, '0')}`;
+  const open = cur >= hours.from && cur < hours.to;
+  return { label: open ? `営業中 · ${fmt(hours.to)}まで` : cur < hours.from ? `本日 ${fmt(hours.from)}から` : '本日の営業は終了', open, from: hours.from, to: hours.to };
 }
+const escapeHtml = (value) => String(value || '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 function freshnessClass(updated) {
   const days = Math.floor((Date.now() - new Date(`${updated}T00:00:00+09:00`).getTime()) / 86400000);
   return days > 14 ? 'is-stale' : days > 3 ? 'is-aging' : 'is-fresh';
 }
-function quietMapLabels(map) {
+function quietMapLabels(map, night = false) {
+  styleBokuMap(map, night, KYUSHU_OUTLINE);
+  if (false) {
   try {
     const layers = map.getStyle()?.layers || [];
     layers.forEach((layer) => {
@@ -994,6 +1010,7 @@ function quietMapLabels(map) {
       map.setPaintProperty(layer.id, 'icon-opacity', Math.min(opacity, 0.45));
     });
   } catch {}
+  }
 }
 
 export default function App() {
@@ -1041,6 +1058,8 @@ export default function App() {
   const [now, setNow] = useState(() => new Date());
   const [manualNight, setManualNight] = useState(null); // null=時刻で自動
   const night = manualNight ?? isNightHour(now);
+  const nightRef = useRef(night);
+  nightRef.current = night;
   const season = seasonOf(now);
   const [seasonOn, setSeasonOn] = useState(() => storageGet('boku-map-season') !== 'off');
   const [focusId, setFocusId] = useState(null); // リストで見えているカード
@@ -1055,6 +1074,33 @@ export default function App() {
     return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); };
   }, []);
   const [planMode, setPlanMode] = useState('all'); // MY LIST: all | open | closing | near
+  const [mapHour, setMapHour] = useState(() => Math.min(24, Math.max(6, new Date().getHours())));
+  const [timePreview, setTimePreview] = useState(false);
+  const [timeBudget, setTimeBudget] = useState(null); // 30 | 120 | 360 分
+  const [mapCenter, setMapCenter] = useState(() => initialUi.mapView ? { lat: initialUi.mapView.lat, lng: initialUi.mapView.lng } : { lat: KYUSHU_CENTER[1], lng: KYUSHU_CENTER[0] });
+  const [peopleLink, setPeopleLink] = useState(null); // { from, to }
+  const peopleLineRef = useRef('');
+  const [featureId, setFeatureId] = useState(() => featureForDate().id);
+  const [featureArchiveOpen, setFeatureArchiveOpen] = useState(false);
+  const [visitRecords, setVisitRecords] = useState(() => loadObject('boku-map-visit-records-v1'));
+  const [visitNoteDraft, setVisitNoteDraft] = useState('');
+  const [passReasons, setPassReasons] = useState(() => loadObject('boku-map-pass-reasons-v1'));
+  const [lastPassId, setLastPassId] = useState(null);
+  const togetherParams = useMemo(() => {
+    const params = new URLSearchParams(window.location.search);
+    const parseIds = (key) => [...new Set((params.get(key) || '').split(',').filter((id) => PLACES.some((pl) => pl.id === id)))].slice(0, 6);
+    return { ids: parseIds('together'), host: parseIds('host'), guest: parseIds('guest') };
+  }, []);
+  const [togetherIds, setTogetherIds] = useState(togetherParams.ids);
+  const [togetherHostIds, setTogetherHostIds] = useState(togetherParams.host);
+  const [togetherPicked, setTogetherPicked] = useState(togetherParams.guest);
+  const [togetherOpen, setTogetherOpen] = useState(togetherParams.ids.length > 0);
+  const importRecordsRef = useRef(null);
+  const previewDate = useMemo(() => {
+    const d = new Date(now);
+    if (timePreview) d.setHours(mapHour === 24 ? 23 : mapHour, mapHour === 24 ? 59 : 0, 0, 0);
+    return d;
+  }, [now, timePreview, mapHour]);
   const [brokenThumbs, setBrokenThumbs] = useState({});
   const [socialSeen, setSocialSeen] = useState(() => { try { return JSON.parse(storageGet('boku-map-social-seen') || '{}'); } catch { return {}; } });
   const clusteredRef = useRef(true);
@@ -1237,11 +1283,24 @@ export default function App() {
         matchesQuery(p, query)
     );
     if (myPos) list = list.map((p) => ({ ...p, dist: distanceKm(myPos, p) }));
-    if (savedOnly && planMode === 'open') list = list.filter((p) => openStatus(p, now)?.open);
-    if (savedOnly && planMode === 'closing') list = [...list].sort((a, b) => (openStatus(a, now)?.to ?? 9999) - (openStatus(b, now)?.to ?? 9999));
+    if (savedOnly && planMode === 'open') list = list.filter((p) => openStatus(p, previewDate)?.open);
+    if (savedOnly && planMode === 'closing') list = [...list].sort((a, b) => (openStatus(a, previewDate)?.to ?? 9999) - (openStatus(b, previewDate)?.to ?? 9999));
     else if (nearSort || (savedOnly && planMode === 'near' && myPos)) list = [...list].sort((a, b) => (a.dist ?? 9999) - (b.dist ?? 9999));
+    if (timeBudget) {
+      const origin = myPos || mapCenter;
+      const stay = timeBudget <= 30 ? 15 : 30;
+      const currentMinutes = now.getHours() * 60 + now.getMinutes();
+      list = list.map((p) => {
+        const dist = distanceKm(origin, p);
+        const travel = travelMinutes(dist);
+        const status = openStatus(p, now);
+        const total = travel + stay;
+        const feasible = status?.open && total <= timeBudget && currentMinutes + total <= (status.to ?? 0);
+        return { ...p, dist: p.dist ?? dist, travel, total, feasible };
+      }).filter((p) => p.feasible).sort((a, b) => a.total - b.total);
+    }
     return list;
-  }, [prefecture, category, myPos, nearSort, query, savedOnly, saved, course, planMode, now]);
+  }, [prefecture, category, myPos, nearSort, query, savedOnly, saved, course, planMode, now, previewDate, timeBudget, mapCenter]);
 
   const selected = PLACES.find((p) => p.id === selectedId) || null;
   const routeDrawnRef = useRef('');
@@ -1305,6 +1364,35 @@ export default function App() {
     return () => map.off('styledata', draw);
   }, [course, night]);
 
+  // 人から人への線: 推した人と推された人を地図上で結ぶ。
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const draw = () => {
+      if (!map.isStyleLoaded()) return;
+      const from = PLACES.find((pl) => pl.id === peopleLink?.from);
+      const to = PLACES.find((pl) => pl.id === peopleLink?.to);
+      const sig = from && to ? `${night}:${from.id}->${to.id}` : '';
+      if (peopleLineRef.current === sig && (!sig || map.getSource('boku-people-line'))) return;
+      peopleLineRef.current = sig;
+      if (map.getLayer('boku-people-line')) map.removeLayer('boku-people-line');
+      if (map.getSource('boku-people-line')) map.removeSource('boku-people-line');
+      if (!sig) return;
+      map.addSource('boku-people-line', {
+        type: 'geojson',
+        data: { type: 'Feature', geometry: { type: 'LineString', coordinates: [[from.lng, from.lat], [to.lng, to.lat]] } },
+      });
+      map.addLayer({
+        id: 'boku-people-line', type: 'line', source: 'boku-people-line',
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': night ? '#ffd68c' : '#c25e1e', 'line-width': 2.4, 'line-dasharray': [0.1, 1.8], 'line-opacity': 0.92 },
+      });
+    };
+    draw();
+    map.on('styledata', draw);
+    return () => map.off('styledata', draw);
+  }, [peopleLink, night]);
+
   useEffect(() => {
     const url = new URL(window.location.href);
     if (course) { url.searchParams.set('course', `${course.mood}:${course.ids.join(',')}`); storageSet('boku-map-course', JSON.stringify(course)); }
@@ -1314,7 +1402,7 @@ export default function App() {
 
   const makeCourse = (moodId, avoidIds = []) => {
     courseSeedRef.current += 7919;
-    const ids = buildCourse(moodId, weather, courseSeedRef.current, avoidIds);
+    const ids = buildCourse(moodId, weather, courseSeedRef.current, avoidIds, previewDate);
     bumpBadgeStats((st) => ({ coursesMade: st.coursesMade + 1 }));
     setCourse({ mood: moodId, ids });
     setShowMoods(false);
@@ -1342,6 +1430,24 @@ export default function App() {
       try { await navigator.share({ title: 'BOKU MAP 気分コース', text, url }); } catch { /* cancelled */ }
     } else {
       if (await copyText(`${text}\n${url}`)) celebrate('コースのリンクをコピーしたよ');
+    }
+  };
+
+  const shareTogether = async (ids, hostIds = ids, guestIds = null) => {
+    const cleanIds = [...new Set(ids)].filter((id) => PLACES.some((pl) => pl.id === id)).slice(0, 6);
+    if (!cleanIds.length) return;
+    play('pop'); buzz(10);
+    const url = new URL(window.location.href);
+    url.search = '';
+    url.searchParams.set('together', cleanIds.join(','));
+    if (hostIds?.length) url.searchParams.set('host', [...new Set(hostIds)].join(','));
+    if (guestIds?.length) url.searchParams.set('guest', [...new Set(guestIds)].join(','));
+    const names = cleanIds.map((id) => PLACES.find((pl) => pl.id === id)?.name).filter(Boolean);
+    const text = `BOKU MAPで一緒に選ぼう。\n${names.join(' / ')}\nどれに行きたい？`;
+    if (navigator.share) {
+      try { await navigator.share({ title: 'BOKU MAP 一緒に選ぶ', text, url: url.toString() }); } catch {}
+    } else if (await copyText(`${text}\n${url.toString()}`)) {
+      celebrate('友達と選ぶリンクをコピーしたよ');
     }
   };
 
@@ -1421,6 +1527,9 @@ export default function App() {
   useEffect(() => {
     storageSet('boku-map-visited', JSON.stringify(visited));
   }, [visited]);
+  useEffect(() => { storageSet('boku-map-visit-records-v1', JSON.stringify(visitRecords)); }, [visitRecords]);
+  useEffect(() => { storageSet('boku-map-pass-reasons-v1', JSON.stringify(passReasons)); }, [passReasons]);
+  useEffect(() => { setVisitNoteDraft(visitRecords[selectedId]?.note || ''); }, [selectedId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     storageSet('boku-map-season', seasonOn ? 'on' : 'off');
@@ -1601,6 +1710,13 @@ export default function App() {
   const toggleVisited = (place, e) => {
     const adding = !visited.includes(place.id);
     if (adding) {
+      setVisitRecords((prev) => ({
+        ...prev,
+        [place.id]: {
+          date: prev[place.id]?.date || new Date().toISOString().slice(0, 10),
+          note: prev[place.id]?.note || '',
+        },
+      }));
       const next = [...visited, place.id];
       setPrefPulse({ pref: place.prefecture, key: Date.now(), done: PLACES.filter((pl) => pl.prefecture === place.prefecture && next.includes(pl.id)).length, total: PLACES.filter((pl) => pl.prefecture === place.prefecture).length });
       clearTimeout(prefPulseTimerRef.current);
@@ -1642,6 +1758,37 @@ export default function App() {
     if (adding && course?.ids.includes(place.id)) {
       const nextId = course.ids.find((id) => id !== place.id && !visited.includes(id));
       if (nextId) setTimeout(() => { const np = PLACES.find((pl) => pl.id === nextId); if (np) focusPlace(np); }, 650);
+    }
+  };
+
+  const exportVisitRecords = () => {
+    const payload = { app: 'BOKU MAP', version: 1, exportedAt: new Date().toISOString(), saved, visited, visitRecords };
+    const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = 'boku-map-records.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    celebrate('会えた記録を書き出したよ');
+  };
+  const importVisitRecords = async (file) => {
+    if (!file) return;
+    try {
+      const payload = JSON.parse(await file.text());
+      const cleanIds = (list) => Array.isArray(list) ? [...new Set(list.filter((id) => PLACE_IDS.has(id)))] : [];
+      const records = {};
+      Object.entries(payload.visitRecords || {}).forEach(([id, record]) => {
+        if (!PLACE_IDS.has(id) || !record || typeof record !== 'object') return;
+        records[id] = {
+          date: /^\d{4}-\d{2}-\d{2}$/.test(record.date || '') ? record.date : new Date().toISOString().slice(0, 10),
+          note: String(record.note || '').slice(0, 160),
+        };
+      });
+      setSaved((prev) => [...new Set([...prev, ...cleanIds(payload.saved)])]);
+      setVisited((prev) => [...new Set([...prev, ...cleanIds(payload.visited)])]);
+      setVisitRecords((prev) => ({ ...prev, ...records }));
+      celebrate('会えた記録を読み込んだよ');
+    } catch {
+      celebrate('記録ファイルを読めなかった');
     }
   };
 
@@ -1761,7 +1908,7 @@ export default function App() {
         collapseAttribution();
         map.on('load', () => { map._bokuLoaded = true; setMapFailed(false); collapseAttribution(); });
         map.on('error', () => { if (!map._bokuLoaded) setMapFailed(true); });
-        map.on('style.load', () => quietMapLabels(map));
+        map.on('style.load', () => quietMapLabels(map, nightRef.current));
         // ズームが遠い間は短縮ラベル＋小さめ、寄ったら正式名ラベルに切り替える。
         const syncZoomClass = () => {
           const el = document.getElementById('boku-map');
@@ -1770,6 +1917,7 @@ export default function App() {
           // ラベル間引き: 遠い=選択/注目だけ、中=短縮を半分だけ、近い=正式名を全部
           el.classList.toggle('boku-zoom-far', z < 7.6);
           el.classList.toggle('boku-zoom-mid', z >= 7.6 && z < 9.0);
+          el.classList.toggle('boku-zoom-close', z >= 10.4);
           const isCluster = z < 7.3;
           if (clusteredRef.current !== isCluster) {
             clusteredRef.current = isCluster;
@@ -1783,6 +1931,7 @@ export default function App() {
         map.on('moveend', () => {
           const c = map.getCenter();
           mapViewRef.current = { lng: c.lng, lat: c.lat, zoom: map.getZoom() };
+          setMapCenter({ lng: c.lng, lat: c.lat });
           persistUiState();
         });
         map.on('load', () => { map.resize(); if (!selected && !mapViewRef.current) fitPlaces(map, course ? course.ids.map((id) => PLACES.find((pl) => pl.id === id)).filter(Boolean) : PLACES, course ? { duration: 0, maxZoom: 9 } : undefined); syncZoomClass(); });
@@ -1904,7 +2053,7 @@ export default function App() {
       const placesIn = group.places;
       const label = group.prefs.join('・');
       const el = document.createElement('button');
-      el.className = `boku-cluster${placesIn.some((pl) => (pl.slots || []).includes('night')) ? ' boku-cluster-night' : ''}`;
+      el.className = `boku-cluster${placesIn.some((pl) => isOpenAt(pl, previewDate)) ? ' boku-cluster-night is-open-now' : ' is-closed-now'}`;
       el.dataset.placeIds = placesIn.map((pl) => pl.id).join(',');
       const lat = placesIn.reduce((a, pl) => a + pl.lat, 0) / placesIn.length;
       const lng = placesIn.reduce((a, pl) => a + pl.lng, 0) / placesIn.length;
@@ -1928,10 +2077,11 @@ export default function App() {
     singlePlaces.forEach((place, idx) => {
       const el = document.createElement('button');
       const courseIdx = course ? course.ids.indexOf(place.id) : -1;
-      el.className = `boku-pin${place.id === selectedId ? ' active' : ''}${(place.slots || []).includes('night') ? ' boku-pin-night-open' : ''}${idx % 2 === 0 || courseIdx >= 0 ? ' boku-pin-label-keep' : ''}`;
+      const openNow = isOpenAt(place, previewDate);
+      el.className = `boku-pin${place.id === selectedId ? ' active' : ''}${openNow ? ' boku-pin-night-open is-open-now' : ' is-closed-now'}${idx % 2 === 0 || courseIdx >= 0 ? ' boku-pin-label-keep' : ''}`;
       const label = PIN_LABELS[place.id] || { short: place.name, pos: 'b' };
       const pinFace = place.ownerPhoto || ownerPhotos[place.id];
-      el.innerHTML = `${courseIdx >= 0 ? `<span class="boku-pin-num">${courseIdx + 1}</span>` : ''}<span class="boku-pin-shadow"></span><span class="boku-pin-dot${pinFace ? ' has-face' : ''}">${pinFace ? `<img class="boku-pin-face" src="${pinFace}" alt="" />` : (CATEGORY_ICONS[place.category] || FALLBACK_ICON)}</span><span class="boku-pin-label pos-${label.pos}"><span class="label-short">${label.short}</span><span class="label-full">${place.name}</span></span>`;
+      el.innerHTML = `${courseIdx >= 0 ? `<span class="boku-pin-num">${courseIdx + 1}</span>` : ''}<span class="boku-pin-shadow"></span><span class="boku-pin-dot${pinFace ? ' has-face' : ''}">${pinFace ? `<img class="boku-pin-face" src="${pinFace}" alt="" />` : (CATEGORY_ICONS[place.category] || FALLBACK_ICON)}</span><span class="boku-pin-label pos-${label.pos}"><span class="label-short">${escapeHtml(label.short)}</span><span class="label-full">${escapeHtml(place.name)}</span><span class="label-quote">「${escapeHtml(place.quote)}」</span></span>`;
       el.style.animationDelay = `${Math.min(idx, 10) * 30}ms`;
       const cv = catVars(place.category);
       el.style.setProperty('--cat-ink', cv['--cat-ink']);
@@ -1965,7 +2115,7 @@ export default function App() {
         .setLngLat([myPos.lng, myPos.lat])
         .addTo(map);
     }
-  }, [places, selectedId, myPos, course, savedMapOnly, saved, clustered, mapReady, ownerPhotos]);
+  }, [places, selectedId, myPos, course, savedMapOnly, saved, clustered, mapReady, ownerPhotos, previewDate]);
 
   // リストで一番見えているカードのピンを強調する。
   useEffect(() => {
@@ -2128,7 +2278,7 @@ animationDelay: `${pt.delay}s`,
 )}
 {!started && (() => {
 const coverMeta = coverMetaLine(now, weather);
-const picks = todayPickPlaces(now, weather);
+const picks = todayPickPlaces(previewDate, weather, passReasons, myPos || mapCenter);
 const pick = picks[Math.min(pickStep, picks.length - 1)];
 const pickDone = pickStep >= picks.length;
 const pickGoPlaces = pickGoIds.map((id) => picks.find((pl) => pl.id === id)).filter(Boolean); // GOした順
@@ -2171,7 +2321,7 @@ const answerPick = (go, e, alreadySounded = false) => {
     setPickGoIds((prev) => (prev.includes(pick.id) ? prev : [...prev, pick.id]));
     if (!savedBefore) toggleSave(pick.id, e, { silent: alreadySounded, noUndo: true });
     else { if (!alreadySounded) play('save'); buzz([9, 38, 11]); }
-  } else { if (!alreadySounded) play('pop'); buzz(8); }
+  } else { if (!alreadySounded) play('pop'); buzz(8); setLastPassId(pick.id); }
   pickDragRef.current = null;
   resetPickCard();
   setPickDrag({ x: 0, dragging: false, exiting: false });
@@ -2180,6 +2330,7 @@ const answerPick = (go, e, alreadySounded = false) => {
     setPickStep(stepBefore);
     setPickGoIds(goIdsBefore);
     if (go && !savedBefore) setSaved((prev) => prev.filter((id) => id !== pick.id));
+    if (!go) setLastPassId(null);
     resetPickCard();
     play('pop'); buzz(8);
   });
@@ -2343,6 +2494,15 @@ aria-label={`${pick.name}。カードを右へ運ぶとGO、左へ運ぶとPASS`
 <button onClick={(e) => exitPickCard(false, e)} aria-label={`${pick.name}は行きたくない、次へ`} className="boku-pick-pass inline-flex min-h-[50px] flex-1 items-center justify-center text-[15px] font-extrabold tracking-[0.18em]">PASS</button>
 <button onClick={(e) => exitPickCard(true, e)} aria-label={`${pick.name}に行きたい、保存して次へ`} className="boku-pick-go inline-flex min-h-[50px] flex-[1.35] items-center justify-center text-[15px] font-extrabold tracking-[0.18em]">GO →</button>
 </div>
+{lastPassId && pickStep > 0 && (
+<div className="boku-pass-reason" role="group" aria-label="PASSした理由を任意で選ぶ">
+<span>PASSの理由（任意）</span>
+{PASS_REASONS.map((reason) => (
+<button key={reason.id} type="button" aria-pressed={passReasons[lastPassId] === reason.id} onClick={() => { setPassReasons((prev) => ({ ...prev, [lastPassId]: reason.id })); setLastPassId(null); play('chip'); buzz(8); }}>{reason.label}</button>
+))}
+<button type="button" aria-label="PASS理由を選ばず閉じる" onClick={() => setLastPassId(null)}><X size={14} /></button>
+</div>
+)}
 <div className="boku-pick-note-row">{storageGet('boku-map-pick-note-seen') !== 'seen' && <p className="boku-pick-note">カードを運んで選ぶ　·　右 GO / 左 PASS</p>}<button onClick={(e) => { e.stopPropagation(); start(e); }} className="boku-cover-map-link">BOKU MAPを見る →</button></div>
 </>
 ) : (
@@ -2357,6 +2517,9 @@ aria-label={`${pick.name}。カードを右へ運ぶとGO、左へ運ぶとPASS`
 </ul>
 )}
 <div className="boku-result-actions mt-4 flex gap-2">
+{pickGoPlaces.length > 0 && (
+<button onClick={(e) => { e.stopPropagation(); shareTogether(pickGoIds, pickGoIds); }} className="boku-pick-pass inline-flex min-h-[50px] flex-1 items-center justify-center text-sm font-extrabold">友達と選ぶ</button>
+)}
 {pickGoPlaces.length > 0 && (
 <button onClick={(e) => { e.stopPropagation(); setStarted(true); setSavedOnly(true); setSavedMapOnly(true); play('drop'); buzz(10); }} className="boku-pick-go inline-flex min-h-[50px] flex-[1.35] items-center justify-center text-sm font-extrabold">MY LISTを見る →</button>
 )}
@@ -2501,10 +2664,10 @@ className={chip(prefecture === pref)}
 </div>
 </div>
 
-{(prefecture !== 'すべて' || category !== 'すべて' || query || nearSort) && !course && (
+{(prefecture !== 'すべて' || category !== 'すべて' || query || nearSort || timeBudget) && !course && (
 <div className="boku-condition-line" role="status">
-<span>{[prefecture !== 'すべて' ? prefecture : null, category !== 'すべて' ? category : null, query ? `「${query}」` : null, nearSort ? '近い順' : null].filter(Boolean).join('・')}・{places.length}軒</span>
-<button type="button" onClick={() => { play('chip'); buzz(8); setPrefecture('すべて'); setCategory('すべて'); setQuery(''); setSavedOnly(false); setSavedMapOnly(false); setNearSort(false); }}>条件を外す</button>
+<span>{[prefecture !== 'すべて' ? prefecture : null, category !== 'すべて' ? category : null, query ? `「${query}」` : null, nearSort ? '近い順' : null, timeBudget ? `あと${formatMinutes(timeBudget)}` : null].filter(Boolean).join('・')}・{places.length}軒</span>
+<button type="button" onClick={() => { play('chip'); buzz(8); setPrefecture('すべて'); setCategory('すべて'); setQuery(''); setSavedOnly(false); setSavedMapOnly(false); setNearSort(false); setTimeBudget(null); }}>条件を外す</button>
 </div>
 )}
 <div className={`boku-map-wrap relative shrink-0 transition-[height] duration-500 ease-[cubic-bezier(.22,1,.36,1)] ${selectedId || focusId ? 'boku-has-focus' : ''} ${mapExpanded ? 'h-[54dvh] sm:h-[58dvh]' : listCompact ? 'h-[28dvh] sm:h-[42dvh]' : 'h-[33dvh] sm:h-[42dvh]'}`}>
@@ -2520,6 +2683,16 @@ className={chip(prefecture === pref)}
 {!online && !mapFailed && <p className="boku-offline-note" role="status">オフライン中・リストは使えるよ</p>}
 <div className={`boku-map-air ${night ? 'is-night' : timeSlot(now.getHours()) === 'morning' ? 'is-morning' : 'is-day'} ${weather && ['rain', 'snow', 'thunder', 'fog'].includes(weather.kind) ? 'is-rain' : ''}`} aria-hidden="true" />
 {seasonOn && <div className={`boku-season-tint boku-tint-${season}`} aria-hidden="true" />}
+{!mapFailed && (
+<div className="boku-time-rail" aria-label="時刻を運んで開いている店を見る">
+<span>6時</span>
+<input type="range" min="6" max="24" step="1" value={mapHour} aria-label={`九州の時刻 ${mapHour}時`} onChange={(e) => { setMapHour(Number(e.target.value)); setTimePreview(true); }} />
+<button type="button" onClick={() => { setTimePreview(false); setMapHour(Math.min(24, Math.max(6, new Date().getHours()))); play('chip'); buzz(8); }} aria-pressed={!timePreview}>
+{timePreview ? `${mapHour}時・${PLACES.filter((pl) => isOpenAt(pl, previewDate)).length}軒開いてる` : `いま・${PLACES.filter((pl) => isOpenAt(pl, now)).length}軒開いてる`}
+</button>
+<span>24時</span>
+</div>
+)}
 {!mapFailed && <button type="button" onClick={() => { play('pop'); buzz(10); setMapExpanded((v) => !v); }} aria-pressed={mapExpanded} aria-label={mapExpanded ? '地図を小さくしてリストに戻す' : '地図を大きくする'} className="boku-map-toggle-float"><MapIcon size={14} strokeWidth={1.75} aria-hidden="true" />{mapExpanded ? 'リストに戻す' : '地図を大きく'}</button>}
 {selected && (
 <div
@@ -2568,6 +2741,7 @@ aria-label="詳細を閉じる"
 <span className="boku-caption inline-block max-w-[calc(100%-7rem)] truncate">
 No.{String(PLACES.findIndex((pl) => pl.id === selected.id) + 1).padStart(2, '0')} — {selected.prefecture}・{selected.city} / {selected.category}{TERRAINS[selected.id] ? `・${TERRAINS[selected.id]}` : ''}
 </span>
+{peopleLink?.to === selected.id && (() => { const from = PLACES.find((pl) => pl.id === peopleLink.from); return from ? <p className="boku-people-context">{from.person}から辿った人</p> : null; })()}
 <div className="mt-2 flex items-center gap-3" style={catVars(selected.category)}>
 <button type="button" onClick={() => { play('pop'); buzz(10); setOwnerSpotId(selected.id); }} aria-label={`${selected.person}の声を大きく見る`} className="boku-owner-voice-btn shrink-0">
 <span aria-hidden="true" className="boku-photo-frame boku-owner-frame boku-owner-frame-sm">
@@ -2589,18 +2763,6 @@ No.{String(PLACES.findIndex((pl) => pl.id === selected.id) + 1).padStart(2, '0')
 {dist != null && <span>現在地から{dist < 1 ? `${Math.round(dist * 1000)}m` : `${dist.toFixed(1)}km`}・車で約{Math.max(1, Math.round(dist * 2.2))}分</span>}
 <span className="inline-flex items-center gap-1"><MapPin size={12} className="shrink-0" aria-hidden="true" />{[selected.address, selected.hours].filter(Boolean).join('　·　')}</span>
 </p>); })()}
-{sheetExpanded && (
-<>
-<p className="mt-2.5 text-sm leading-relaxed text-neutral-600">{selected.note}</p>
-<dl className="boku-sheet-facts">
-<div><dt>店主写真</dt><dd>イメージ写真（BETA版）</dd></div>
-<div><dt>アクセス</dt><dd>{selected.access || `${selected.city}内（BETA版・詳細は公式で確認）`}</dd></div>
-<div><dt>駐車場</dt><dd>{selected.parking || '公式で確認'}</dd></div>
-<div><dt>最終確認</dt><dd>{selected.verifiedAt || 'BETA版のため未確認'}</dd></div>
-<div><dt>掲載情報</dt><dd>BETA版のため架空の店です</dd></div>
-</dl>
-</>
-)}
 <div className="boku-sheet-primary mt-2.5 flex gap-2">
 <button
 onClick={(e) => toggleSave(selected.id, e)}
@@ -2642,6 +2804,47 @@ className={`boku-action-btn inline-flex items-center gap-1 px-1 py-2 text-[11px]
 <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${selected.name} ${selected.city}`)}`} target="_blank" rel="noreferrer" aria-label={`${selected.name}をGoogleマップで開く`}>Google Maps</a>
 <button type="button" onClick={() => { play('pop'); buzz(8); addToCalendar(selected); }} aria-label={`${selected.name}へ行く予定をカレンダーに追加`}>カレンダーに追加</button>
 </div>)}
+{sheetExpanded && (
+<>
+<p className="mt-2.5 text-sm leading-relaxed text-neutral-600">{selected.note}</p>
+{(() => {
+const nextPerson = PLACES.find((pl) => pl.id === selected.recommends);
+return nextPerson ? (
+<button type="button" className="boku-people-link" onClick={() => { setPeopleLink({ from: selected.id, to: nextPerson.id }); play('drop'); buzz([10, 35, 10]); fitPlaces(mapRef.current, [selected, nextPerson], { duration: 850, maxZoom: 8.6 }); setTimeout(() => focusPlace(nextPerson, true), 520); }} aria-label={`${selected.person}が推す${nextPerson.person}へ辿る`}>
+<span aria-hidden="true" className="boku-photo-frame boku-owner-frame" style={catVars(nextPerson.category)}><OwnerAvatar place={nextPerson} photo={ownerPhotos[nextPerson.id]} /></span>
+<span><small>{selected.person}が推す人</small><strong>{nextPerson.person}</strong><em>「{selected.recommendNote}」</em></span>
+<span aria-hidden="true">→</span>
+</button>
+) : null;
+})()}
+<div className="boku-owner-day" aria-label={`${selected.person}の1日`}>
+<p><span className="boku-caption">OWNER'S DAY</span><strong>{selected.person}の1日</strong></p>
+<ol>{(selected.day || []).map((item) => <li key={`${item.time}-${item.text}`}><time>{item.time}</time><span>{item.text}</span></li>)}</ol>
+<p className="boku-owner-voice-text">「{selected.voice}」</p>
+{selected.voiceUrl ? <audio controls preload="none" src={selected.voiceUrl} aria-label={`${selected.person}の声`} /> : <small>本人の声は、実店掲載時に許可を得て置く</small>}
+</div>
+{visited.includes(selected.id) && (
+<div className="boku-visit-record">
+<label htmlFor="boku-visit-note">会えた記録 <span>{visitRecords[selected.id]?.date || new Date().toISOString().slice(0, 10)}</span></label>
+<div>
+<input id="boku-visit-note" value={visitNoteDraft} maxLength={160} onChange={(e) => setVisitNoteDraft(e.target.value)} placeholder="一言だけ残す" />
+<button type="button" onClick={() => { setVisitRecords((prev) => ({ ...prev, [selected.id]: { date: prev[selected.id]?.date || new Date().toISOString().slice(0, 10), note: visitNoteDraft.trim() } })); play('save'); buzz(9); celebrate('会えた記録を残した'); }}>残す</button>
+</div>
+</div>
+)}
+<dl className="boku-sheet-facts">
+<div><dt>掲載許可</dt><dd>{selected.permission || '未確認'}</dd></div>
+<div><dt>店主写真</dt><dd>{selected.photoCredit || 'イメージ写真（BETA版）'}／{selected.photoScope || '使用範囲未確認'}</dd></div>
+<div><dt>アクセス</dt><dd>{selected.access || `${selected.city}内（BETA版・詳細は公式で確認）`}</dd></div>
+<div><dt>駐車場</dt><dd>{selected.parking || '公式で確認'}</dd></div>
+<div><dt>Instagram</dt><dd>{selected.instagram ? `@${selected.instagram}` : 'BETA版のため未設定'}</dd></div>
+<div><dt>取材記事</dt><dd>{selected.articleUrl ? <a href={selected.articleUrl} target="_blank" rel="noreferrer">記事を見る</a> : 'BETA版のため未設定'}</dd></div>
+<div><dt>臨時休業</dt><dd>{selected.temporaryClosure || 'なし'}</dd></div>
+<div><dt>最終確認</dt><dd>{selected.verifiedAt || '未確認'}{selected.verifiedAt && (Date.now() - new Date(`${selected.verifiedAt}T00:00:00+09:00`).getTime()) > 180 * 86400000 ? '（古い情報のため公式で確認）' : ''}</dd></div>
+<div><dt>掲載情報</dt><dd>BETA版のため架空の店です</dd></div>
+</dl>
+</>
+)}
 </div>
 </div>
 </div>
@@ -2668,6 +2871,73 @@ className={`boku-action-btn inline-flex items-center gap-1 px-1 py-2 text-[11px]
 <p role="status" className="mb-2 rounded-full bg-neutral-200 px-3.5 py-1.5 text-center text-xs font-bold text-neutral-600">
 {locateMsg}
 </p>
+)}
+{togetherOpen && togetherIds.length > 0 && (() => {
+const togetherPlaces = togetherIds.map((id) => PLACES.find((pl) => pl.id === id)).filter(Boolean);
+const overlapIds = togetherHostIds.length ? togetherPicked.filter((id) => togetherHostIds.includes(id)) : togetherPicked;
+const overlapPlaces = overlapIds.map((id) => PLACES.find((pl) => pl.id === id)).filter(Boolean);
+return (
+<div className="boku-together" role="region" aria-label="友達と一緒に選ぶ">
+<div className="boku-together-head">
+<span><span className="boku-caption">TOGETHER</span><strong>友達が選んだ{togetherPlaces.length}軒。どれに行きたい？</strong></span>
+<button type="button" aria-label="一緒に選ぶ画面を閉じる" onClick={() => setTogetherOpen(false)}><X size={16} /></button>
+</div>
+<div className="boku-together-list">
+{togetherPlaces.map((pl) => {
+const picked = togetherPicked.includes(pl.id);
+return (
+<button key={pl.id} type="button" aria-pressed={picked} onClick={() => { play(picked ? 'pop' : 'save'); buzz(9); setTogetherPicked((prev) => picked ? prev.filter((id) => id !== pl.id) : [...prev, pl.id]); }} className={picked ? 'is-picked' : ''}>
+<span aria-hidden="true" className="boku-photo-frame boku-owner-frame" style={catVars(pl.category)}><OwnerAvatar place={pl} photo={ownerPhotos[pl.id]} /></span>
+<span><strong>{pl.name}</strong><small>{pl.prefecture}・{pl.city}｜{pl.person}</small></span>
+<span>{picked ? 'GO' : '選ぶ'}</span>
+</button>
+);
+})}
+</div>
+<p className="boku-together-result" role="status">{overlapPlaces.length ? `重なったのは ${overlapPlaces.map((pl) => pl.name).join('、')}` : togetherPicked.length ? 'まだ重なっていない。もう一軒選んでみて' : '行きたい店をタップしてね'}</p>
+<div className="boku-together-actions">
+<button type="button" disabled={!togetherPicked.length} onClick={() => shareTogether(togetherIds, togetherHostIds, togetherPicked)}>結果をシェア</button>
+<button type="button" disabled={!overlapPlaces.length} onClick={() => { setSaved((prev) => [...new Set([...prev, ...overlapIds])]); setSavedOnly(true); setSavedMapOnly(true); celebrate(`重なった${overlapPlaces.length}軒をMY LISTへ入れた`); }}>MY LISTへ入れる</button>
+<button type="button" disabled={!overlapPlaces.length} onClick={() => { fitPlaces(mapRef.current, overlapPlaces, { duration: 850, maxZoom: 9.2 }); if (overlapPlaces[0]) focusPlace(overlapPlaces[0]); }}>BOKU MAPを見る</button>
+</div>
+</div>
+);
+})()}
+{!course && !(savedOnly || savedMapOnly) && (() => {
+const feature = FEATURES.find((item) => item.id === featureId) || featureForDate(now);
+const featurePlaces = feature.ids.map((id) => PLACES.find((pl) => pl.id === id)).filter(Boolean);
+return (
+<div className="boku-feature" role="region" aria-label={`今週の九州 ${feature.title}`}>
+<div className="boku-feature-head">
+<span><span className="boku-caption">今週の九州</span><strong>{feature.title}</strong><small>{feature.note}</small></span>
+<button type="button" aria-expanded={featureArchiveOpen} onClick={() => { play('chip'); buzz(8); setFeatureArchiveOpen((v) => !v); }}>過去の特集</button>
+</div>
+<div className="boku-feature-people">
+{featurePlaces.map((pl) => (
+<button key={pl.id} type="button" onClick={() => focusPlace(pl)} aria-label={`${pl.person} ${pl.name}を見る`}>
+<span aria-hidden="true" className="boku-photo-frame boku-owner-frame" style={catVars(pl.category)}><OwnerAvatar place={pl} photo={ownerPhotos[pl.id]} /></span>
+<strong>{pl.person}</strong><small>{pl.prefecture}・{pl.city}</small>
+</button>
+))}
+</div>
+{featureArchiveOpen && (
+<div className="boku-feature-archive" role="group" aria-label="過去の特集">
+{FEATURES.map((item) => (
+<button key={item.id} type="button" aria-pressed={feature.id === item.id} onClick={() => { setFeatureId(item.id); play('chip'); buzz(8); }}>{item.title}</button>
+))}
+</div>
+)}
+</div>
+);
+})()}
+{!course && (
+<div className="boku-budget" role="group" aria-label="残り時間で店を探す">
+<span>あと</span>
+{[[30,'30分'],[120,'2時間'],[360,'半日']].map(([minutes,label]) => (
+<button key={minutes} type="button" aria-pressed={timeBudget === minutes} onClick={() => { play('chip'); buzz(8); const next = timeBudget === minutes ? null : minutes; setTimeBudget(next); if (next && !myPos && !nearSort) locate(); }}>{label}</button>
+))}
+<small>{timeBudget ? `${myPos ? '現在地' : '地図の中心'}からの移動＋滞在の概算` : 'で、行ける店だけ'}</small>
+</div>
 )}
 {(savedOnly || savedMapOnly) && (() => {
 const savedPlaces = PLACES.filter((pl) => saved.includes(pl.id));
@@ -2719,6 +2989,29 @@ return (
 <button key={mode} type="button" aria-pressed={planMode === mode} onClick={() => { play('chip'); buzz(8); setPlanMode(mode); if (mode === 'near' && !myPos) locate(); }} className={planMode === mode ? 'is-active' : ''}>{label}</button>
 ))}
 {savedPlaces.length >= 2 && <button type="button" onClick={() => { const pool = [...savedPlaces].filter((pl) => !visited.includes(pl.id)); const base = (pool.length >= 2 ? pool : savedPlaces); const sorted = [...base].sort((a,b) => (openStatus(b, now)?.open ? 1 : 0) - (openStatus(a, now)?.open ? 1 : 0) || (myPos ? distanceKm(myPos,a)-distanceKm(myPos,b) : 0)); const ids = sorted.slice(0,3).map((pl)=>pl.id); setCourse({ mood:'nonbiri', ids }); setSavedOnly(false); setSavedMapOnly(false); play('drop'); buzz([12,40,12]); celebrate('MY LISTから巡る順を作った'); }}>MY LISTから3軒巡る →</button>}
+</div>
+)}
+{savedPlaces.length > 0 && (
+<div className="boku-collection-actions">
+<button type="button" onClick={() => shareTogether(savedPlaces.map((pl) => pl.id), savedPlaces.map((pl) => pl.id))}>友達と選ぶリンク</button>
+<button type="button" onClick={exportVisitRecords}>記録を書き出す</button>
+<button type="button" onClick={() => importRecordsRef.current?.click()}>記録を読み込む</button>
+<input ref={importRecordsRef} type="file" accept="application/json,.json" className="boku-visually-hidden" aria-label="会えた記録のファイルを選ぶ" onChange={(e) => { importVisitRecords(e.target.files?.[0]); e.target.value = ''; }} />
+</div>
+)}
+{visited.length > 0 && (
+<div className="boku-met-album" aria-label="会えた記録">
+<p><span className="boku-caption">MET IN KYUSHU</span><strong>会えた記録 {visited.length}人</strong></p>
+<ul>
+{PLACES.filter((pl) => visited.includes(pl.id)).map((pl) => (
+<li key={pl.id}>
+<button type="button" onClick={() => focusPlace(pl)}>
+<span aria-hidden="true" className="boku-photo-frame boku-owner-frame" style={catVars(pl.category)}><OwnerAvatar place={pl} photo={ownerPhotos[pl.id]} /></span>
+<span><strong>{pl.person}</strong><small>{visitRecords[pl.id]?.date || '日付未記録'}・{pl.name}</small>{visitRecords[pl.id]?.note && <em>{visitRecords[pl.id].note}</em>}</span>
+</button>
+</li>
+))}
+</ul>
 </div>
 )}
  {(saved.length >= 2 || showRoute) && (
@@ -2788,6 +3081,7 @@ return (
 <button onClick={shareCourse} className="boku-course-share inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-extrabold">
 <Share2 size={13} /> <span className="boku-en">SHARE</span>シェア
 </button>
+<button onClick={() => shareTogether(course.ids, course.ids)} className="boku-course-quiet inline-flex items-center gap-1.5 px-2 py-2 text-xs font-extrabold">友達と選ぶ</button>
 {course.ids.every((id) => visited.includes(id)) && (
 <a href={`https://www.threads.com/intent/post?text=${encodeURIComponent(`BOKU MAPの気分コース、3軒巡りきった。\n${course.ids.map((id) => PLACES.find((pl) => pl.id === id)?.name).filter(Boolean).join(' → ')}\n@boku_magazine ※BETA版・掲載店は架空です`)}&url=${encodeURIComponent(window.location.href)}`} target="_blank" rel="noreferrer" onClick={() => play('pop')} className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-xs font-extrabold text-[#0a0a0a]">Threadsに残す</a>
 )}
@@ -2807,7 +3101,7 @@ return (
 {places.length === 0 && (savedOnly || savedMapOnly) && planMode === 'open' ? (<p className="boku-plan-empty" role="status">今開いている保存店はないみたい。全部に戻すと見られるよ</p>) : places.length === 0 && (savedOnly || savedMapOnly) ? null : places.length === 0? (
 <div className="py-6 text-center">
 <p className="text-sm font-bold text-neutral-500">
-{savedOnly ? '保存した店はまだない。気になる店を保存してみて。' : prefecture !== 'すべて' && PLACES.every((p) => p.prefecture !== prefecture) ? `${prefecture}はまだ取材前。これから増やしていく。` : '条件に合う店はまだない。これから増やしていく。'}
+{timeBudget ? `あと${formatMinutes(timeBudget)}で無理なく行ける店は、今はないみたい。` : savedOnly ? '保存した店はまだない。気になる店を保存してみて。' : prefecture !== 'すべて' && PLACES.every((p) => p.prefecture !== prefecture) ? `${prefecture}はまだ取材前。これから増やしていく。` : '条件に合う店はまだない。これから増やしていく。'}
 </p>
 <button
 onClick={() => { play('chip'); buzz(8); setPrefecture('すべて'); setCategory('すべて'); setQuery(''); setSavedOnly(false); setSavedMapOnly(false); }}
@@ -2817,7 +3111,7 @@ className="boku-chip mt-3 rounded-full border border-neutral-300 bg-white px-4 p
 </button>
 <div className="boku-empty-picks">
 <p className="boku-caption">代わりに、TODAY'S PICKS</p>
-{todayPickPlaces(now, weather).map((pl) => (
+{todayPickPlaces(previewDate, weather, passReasons, myPos || mapCenter).map((pl) => (
 <button key={pl.id} type="button" onClick={() => { setPrefecture('すべて'); setCategory('すべて'); setQuery(''); setSavedOnly(false); setSavedMapOnly(false); focusPlace(pl); }}>
 <span>{pl.name}</span><span>{pl.prefecture}・{pl.city}｜{pl.person}</span>
 </button>
@@ -2876,7 +3170,7 @@ active
 <span className="boku-card-name block">{place.name}</span>
 <span className={`boku-card-meta block ${active ? 'text-neutral-300' : 'text-neutral-500'}`}>
 {place.prefecture}・{place.city}{place.person ? `｜${place.person}` : ''}
-{place.dist != null ? `｜${place.dist < 1 ? `${Math.round(place.dist * 1000)}m` : `${place.dist.toFixed(1)}km`}` : ''}
+{place.dist != null ? `｜${place.dist < 1 ? `${Math.round(place.dist * 1000)}m` : `${place.dist.toFixed(1)}km`}` : ''}{place.total ? `｜移動＋滞在 約${formatMinutes(place.total)}` : ''}{timePreview ? `｜${mapHour}時は${isOpenAt(place, previewDate) ? '開いてる' : '閉まってる'}` : ''}
 {visited.includes(place.id) ? <span className={`boku-visited-inline ${actionPulse?.id === place.id && actionPulse.type === 'visited' ? 'is-action-pulse' : ''}`}>｜VISITED 訪れた</span> : null}
 </span>
 </span>
@@ -3054,6 +3348,11 @@ return (
 <p className="mt-1 text-xs font-bold text-neutral-400">{pl.name}｜{pl.prefecture}・{pl.city}｜{pl.category}</p>
 <p className="mt-5 max-w-[18rem] text-[22px] leading-relaxed font-extrabold tracking-tight">「{pl.quote}」</p>
 <p className="mt-4 max-w-[19rem] text-sm leading-relaxed text-neutral-400">{pl.note}</p>
+</div>
+<div className="boku-owner-day boku-owner-day-dark">
+<p><span className="boku-caption">OWNER'S DAY</span><strong>{pl.person}の1日</strong></p>
+<ol>{(pl.day || []).map((item) => <li key={`${item.time}-${item.text}`}><time>{item.time}</time><span>{item.text}</span></li>)}</ol>
+<p className="boku-owner-voice-text">「{pl.voice}」</p>
 </div>
 <div className="mt-6 flex gap-2">
 <button onClick={(e) => toggleSave(pl.id, e)} aria-pressed={isSaved} className={`boku-action-btn boku-save-primary inline-flex min-h-[48px] flex-1 items-center justify-center gap-1.5 rounded-full text-sm font-extrabold ${actionPulse?.id === pl.id && actionPulse.type === 'saved' ? 'is-action-pulse ' : ''}${isSaved ? 'is-saved' : ''}`}>

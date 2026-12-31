@@ -22,6 +22,16 @@ for (const p of PLACES) {
   req(!!p.access, 'アクセス access がない');
   req(!!p.parking, '駐車場 parking がない');
   req(!!p.permission, '掲載許可 permission がない');
+  req(!!p.photoCredit, '写真クレジット photoCredit がない');
+  req(!!p.photoScope, '写真の使用範囲 photoScope がない');
+  req(!!p.articleUrl, '取材記事 articleUrl がない');
+  if (p.articleUrl && !/^https:\/\//.test(p.articleUrl)) errors.push(`${tag}: articleUrl は https URL`);
+  if (p.voiceUrl && !/^https:\/\//.test(p.voiceUrl)) errors.push(`${tag}: voiceUrl は https URL`);
+  if (p.temporaryClosure != null && typeof p.temporaryClosure !== 'string') errors.push(`${tag}: temporaryClosure は文字列`);
+  req(PLACES.some((x) => x.id === p.recommends) && p.recommends !== p.id, '推す人 recommends が不正');
+  req(!!p.recommendNote, '推す理由 recommendNote がない');
+  req(Array.isArray(p.day) && p.day.length >= 3 && p.day.every((x) => /^\d{1,2}:\d{2}$/.test(x.time || '') && x.text), '店主の1日 day が3件以上ない');
+  req(!!p.voice, '店主の声 voice がない');
   if (p.closedDays && (!Array.isArray(p.closedDays) || p.closedDays.some(d=>![0,1,2,3,4,5,6].includes(d)))) errors.push(`${tag}: closedDays は0-6の配列`);
   if (p.openHours && !/^\d{1,2}:\d{2}$/.test(p.openHours.from||'') || p.openHours && !/^\d{1,2}:\d{2}$/.test(p.openHours.to||'')) errors.push(`${tag}: openHours.from/to は H:MM`);
   if (p.verifiedAt) { const age=(Date.now()-new Date(p.verifiedAt+'T00:00:00+09:00'))/86400000; if (age>180) req(false, `最終確認日が180日以上前 (${p.verifiedAt})`); if (age<-1) errors.push(`${tag}: verifiedAt が未来`); }

@@ -1,0 +1,77 @@
+// Static regression checks for the surfaces users actually touch.
+// Visual 390x844 checks still run in Chromium before publish; this
+// script catches missing wiring, stale wording and forbidden additions.
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { PLACES } from '../src/data.js';
+import { FEATURES } from '../src/editorial.js';
+
+const root = new URL('../', import.meta.url);
+const read = (path) => readFileSync(new URL(path, root), 'utf8');
+const app = read('src/App.jsx');
+const css = `${read('src/index.css')}\n${read('src/features.css')}`;
+const failures = [];
+const check = (condition, message) => { if (!condition) failures.push(message); };
+
+const requiredAppText = [
+  "TODAY'S PICKS",
+  'BOKU MAPを見る',
+  'MY LIST',
+  'この人、いいよって誰？',
+  '今週の九州',
+  '友達と選ぶ',
+  '会えた記録',
+  'PASSの理由（任意）',
+  'が推す人',
+  'OWNER\'S DAY',
+  'boku-time-rail',
+  'styleBokuMap',
+];
+requiredAppText.forEach((text) => check(app.includes(text), `App.jsx missing: ${text}`));
+
+const requiredCss = [
+  '.boku-time-rail',
+  '.boku-feature',
+  '.boku-together',
+  '.boku-budget',
+  '.boku-met-album',
+  '.boku-people-link',
+  '.boku-owner-day',
+  '.boku-pass-reason',
+  '.boku-zoom-close .boku-pin-label .label-quote',
+  'overflow-y: hidden !important',
+];
+requiredCss.forEach((text) => check(css.includes(text), `CSS missing: ${text}`));
+
+check(PLACES.length === 11, `beta places should stay 11, got ${PLACES.length}`);
+check(new Set(PLACES.map((place) => place.prefecture)).size === 7, 'beta places should cover 7 prefectures');
+PLACES.forEach((place) => {
+  check(PLACES.some((other) => other.id === place.recommends), `${place.id}: recommends target missing`);
+  check(Array.isArray(place.day) && place.day.length >= 3, `${place.id}: owner day missing`);
+  check(Boolean(place.voice), `${place.id}: owner voice missing`);
+  check(Boolean(place.permission && place.photoCredit && place.photoScope), `${place.id}: editorial fields missing`);
+});
+FEATURES.forEach((feature) => {
+  check(feature.ids.length === 3, `${feature.id}: feature should have 3 people`);
+  feature.ids.forEach((id) => check(PLACES.some((place) => place.id === id), `${feature.id}: unknown place ${id}`));
+});
+
+const forbidden = ['わたしの九州', 'MY KYUSHU', '地図を見る', 'KYUSHU — PEOPLE & SHOPS'];
+forbidden.forEach((text) => check(!app.includes(text), `stale wording returned: ${text}`));
+check(!/analytics|gtag\(|ranking/i.test(app), 'analytics/ranking should not be added');
+
+if (existsSync(new URL('dist/index.html', root))) {
+  const distFiles = readdirSync(new URL('dist/assets/', root));
+  const bundle = distFiles
+    .filter((file) => /^index-.*\.js$/.test(file))
+    .map((file) => read(`dist/assets/${file}`))
+    .join('\n');
+  ['今週の九州', '友達と選ぶ', '会えた記録', 'PASSの理由'].forEach((text) => {
+    check(bundle.includes(text), `dist bundle missing: ${text}`);
+  });
+}
+
+if (failures.length) {
+  failures.forEach((failure) => console.error('regression:', failure));
+  process.exit(1);
+}
+console.log('regression-check: OK');
