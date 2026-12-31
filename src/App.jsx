@@ -5,6 +5,7 @@ import { Bookmark, Check, Clock, Cloud, CloudFog, CloudLightning, CloudRain, Clo
 import { PLACES, PREFECTURES } from './data.js';
 import { FEATURES, PASS_REASONS, featureForDate, formatMinutes, isOpenAt, parseHours, travelMinutes } from './editorial.js';
 import { styleBokuMap } from './map-style.js';
+import { attachWeightedScroll, weightedScrollTo } from './weighted-scroll.js';
 
 const BOKU_INSTAGRAM_URL = 'https://www.instagram.com/boku_magazine/';
 const BOKU_THREADS_URL = 'https://www.threads.net/@boku_magazine';
@@ -1048,7 +1049,7 @@ export default function App() {
     setPanel(key);
     const pager = pagerRef.current;
     const pane = paneRefs.current[key];
-    if (pager && pane) pager.scrollTo({ left: pane.offsetLeft, behavior: behavior || (reducedMotion ? 'auto' : 'smooth') });
+    if (pager && pane) weightedScrollTo(pager, { left: pane.offsetLeft, duration: behavior === 'auto' ? 0 : undefined });
   };
   const [mapExpanded, setMapExpanded] = useState(false); // リストを畳んで地図を大きく
   const [searchOpen, setSearchOpen] = useState(false);
@@ -1068,6 +1069,7 @@ export default function App() {
   const [mapFailed, setMapFailed] = useState(false);
   const [mapRetryKey, setMapRetryKey] = useState(0);
   const [online, setOnline] = useState(() => navigator.onLine !== false);
+  useEffect(() => attachWeightedScroll(document), []);
   useEffect(() => {
     const on = () => setOnline(true); const off = () => setOnline(false);
     window.addEventListener('online', on); window.addEventListener('offline', off);
@@ -1576,7 +1578,7 @@ export default function App() {
       const active = root?.querySelector('[data-scroll-active="true"]');
       if (!root || !active) return;
       const left = root.scrollLeft + active.getBoundingClientRect().left - root.getBoundingClientRect().left - (root.clientWidth - active.offsetWidth) / 2;
-      root.scrollTo({ left: Math.max(0, left), behavior: reducedMotion ? 'auto' : 'smooth' });
+      weightedScrollTo(root, { left: Math.max(0, left) });
     };
     const t = setTimeout(() => { centerActive(chipRowRef.current); centerActive(searchWordsRef.current); }, 60);
     return () => clearTimeout(t);
@@ -1844,8 +1846,12 @@ export default function App() {
   useEffect(() => {
     if (!selectedId) return;
     setPanel('shops');
-    document.querySelector(`[data-place-card="${selectedId}"]`)
-      ?.scrollIntoView({ block: 'center', behavior: reducedMotion ? 'auto' : 'smooth' });
+    const card = document.querySelector(`[data-place-card="${selectedId}"]`);
+    const pane = paneRefs.current.shops;
+    if (card && pane) {
+      const top = pane.scrollTop + card.getBoundingClientRect().top - pane.getBoundingClientRect().top - (pane.clientHeight - card.offsetHeight) / 2;
+      weightedScrollTo(pane, { top: Math.max(0, top) });
+    }
   }, [selectedId, reducedMotion]);
 
   useEffect(() => {
@@ -1902,6 +1908,11 @@ export default function App() {
           zoom: selected ? 11 : mapViewRef.current?.zoom || 6.2,
           attributionControl: { compact: true },
         });
+        // 地図もリストと同じく、離した後の滑りを少し重くする。
+        map.dragPan.enable({ linearity: 0.22, maxSpeed: 950, deceleration: 3400 });
+        map.scrollZoom.setZoomRate(1 / 140);
+        map.scrollZoom.setWheelZoomRate(1 / 650);
+        map.touchZoomRotate.setZoomRate(0.82);
         // ズーム＋/−はピンチと重複するので置かない。地図操作は「地図を大きく」だけ。
         // 帰属は消さず、基本は小さい「i」だけに畳む（タップで展開できる）
         const collapseAttribution = () => document.querySelector('#boku-map .maplibregl-ctrl-attrib')?.classList.remove('maplibregl-compact-show');
@@ -2536,7 +2547,7 @@ aria-label={`${pick.name}。カードを右へ運ぶとGO、左へ運ぶとPASS`
 onClick={(e) => {
 play('drop'); buzz(10);
 setSelectedId(null); setShowSettings(false); setStarted(true);
-if (panel === 'shops') paneRefs.current.shops?.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
+if (panel === 'shops') weightedScrollTo(paneRefs.current.shops, { top: 0 });
 else goPanel('shops');
 e.currentTarget.classList.remove('boku-wave');
 void e.currentTarget.offsetWidth;
@@ -2854,13 +2865,13 @@ return nextPerson ? (
 <section className="boku-list relative z-10 -mt-8 flex min-h-0 flex-1 flex-col overflow-hidden rounded-t-3xl bg-neutral-100 shadow-[0_-10px_28px_rgba(10,10,10,0.18)] sm:mt-0 sm:rounded-none sm:shadow-none">
 <div className="boku-list-head sticky top-0 z-10 -mx-3 flex items-center gap-2 bg-neutral-100 px-3 py-1 sm:-mx-5 sm:px-5">
 <nav aria-label="SHOPSとThreadsとInstagramとnoteの切り替え" className="boku-panel-tabs shrink-0">
-<button type="button" aria-pressed={panel === 'shops'} onClick={() => { play('pop'); buzz(8); if (panel === 'shops') paneRefs.current.shops?.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' }); else goPanel('shops'); }} aria-label="お店リスト">SHOPS</button>
+<button type="button" aria-pressed={panel === 'shops'} onClick={() => { play('pop'); buzz(8); if (panel === 'shops') weightedScrollTo(paneRefs.current.shops, { top: 0 }); else goPanel('shops'); }} aria-label="お店リスト">SHOPS</button>
 <span aria-hidden="true" className="boku-panel-sep">|</span>
-<button type="button" aria-pressed={panel === 'threads'} onClick={() => { play('pop'); buzz(8); if (panel === 'threads') paneRefs.current.threads?.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' }); else goPanel('threads'); }}>{'Threads'}{socialDot('threads', THREADS_UPDATED) && <span className="boku-social-dot" aria-label="新着あり" />}</button>
+<button type="button" aria-pressed={panel === 'threads'} onClick={() => { play('pop'); buzz(8); if (panel === 'threads') weightedScrollTo(paneRefs.current.threads, { top: 0 }); else goPanel('threads'); }}>{'Threads'}{socialDot('threads', THREADS_UPDATED) && <span className="boku-social-dot" aria-label="新着あり" />}</button>
 <span aria-hidden="true" className="boku-panel-sep">|</span>
-<button type="button" aria-pressed={panel === 'instagram'} onClick={() => { play('pop'); buzz(8); if (panel === 'instagram') paneRefs.current.instagram?.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' }); else goPanel('instagram'); }}>{'Instagram'}{socialDot('instagram', INSTAGRAM_UPDATED) && <span className="boku-social-dot" aria-label="新着あり" />}</button>
+<button type="button" aria-pressed={panel === 'instagram'} onClick={() => { play('pop'); buzz(8); if (panel === 'instagram') weightedScrollTo(paneRefs.current.instagram, { top: 0 }); else goPanel('instagram'); }}>{'Instagram'}{socialDot('instagram', INSTAGRAM_UPDATED) && <span className="boku-social-dot" aria-label="新着あり" />}</button>
 <span aria-hidden="true" className="boku-panel-sep">|</span>
-<button type="button" aria-pressed={panel === 'note'} onClick={() => { play('pop'); buzz(8); if (panel === 'note') paneRefs.current.note?.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' }); else goPanel('note'); }}>{'note'}{socialDot('note', NOTE_UPDATED) && <span className="boku-social-dot" aria-label="新着あり" />}</button>
+<button type="button" aria-pressed={panel === 'note'} onClick={() => { play('pop'); buzz(8); if (panel === 'note') weightedScrollTo(paneRefs.current.note, { top: 0 }); else goPanel('note'); }}>{'note'}{socialDot('note', NOTE_UPDATED) && <span className="boku-social-dot" aria-label="新着あり" />}</button>
 </nav>
 <span className="hidden shrink-0 text-xs font-bold whitespace-nowrap text-neutral-400 min-[420px]:inline">{panel === 'shops' ? `${places.length} SHOPS${nearSort ? ' · NEAR' : ''}` : panel === 'note' ? 'BOKU' : '@boku_magazine'}</span>
 
@@ -3508,7 +3519,7 @@ const goTo = (i) => {
   const next = Math.max(0, Math.min(MOODS.length - 1, i));
   setIndex(next);
   const el = trackRef.current;
-  if (el) el.scrollTo({ left: next * el.clientWidth, behavior: 'smooth' });
+  if (el) weightedScrollTo(el, { left: next * el.clientWidth, duration: 620 });
 };
 const onScroll = (e) => {
   const el = e.currentTarget;

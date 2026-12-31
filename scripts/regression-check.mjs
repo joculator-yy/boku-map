@@ -9,6 +9,7 @@ const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
 const app = read('src/App.jsx');
 const css = `${read('src/index.css')}\n${read('src/features.css')}`;
+const weightedScroll = read('src/weighted-scroll.js');
 const failures = [];
 const check = (condition, message) => { if (!condition) failures.push(message); };
 
@@ -25,6 +26,8 @@ const requiredAppText = [
   'OWNER\'S DAY',
   'boku-time-rail',
   'styleBokuMap',
+  'attachWeightedScroll',
+  'weightedScrollTo',
 ];
 requiredAppText.forEach((text) => check(app.includes(text), `App.jsx missing: ${text}`));
 
@@ -39,6 +42,7 @@ const requiredCss = [
   '.boku-pass-reason',
   '.boku-zoom-close .boku-pin-label .label-quote',
   'overflow-y: hidden !important',
+  '.boku-weighted-active',
 ];
 requiredCss.forEach((text) => check(css.includes(text), `CSS missing: ${text}`));
 
@@ -58,6 +62,8 @@ FEATURES.forEach((feature) => {
 const forbidden = ['わたしの九州', 'MY KYUSHU', '地図を見る', 'KYUSHU — PEOPLE & SHOPS'];
 forbidden.forEach((text) => check(!app.includes(text), `stale wording returned: ${text}`));
 check(!/analytics|gtag\(|ranking/i.test(app), 'analytics/ranking should not be added');
+check(weightedScroll.includes('INERTIA_SCALE = 0.5'), 'weighted scroll inertia should stay damped');
+check(weightedScroll.includes('INERTIA_TAU = 230'), 'weighted scroll should settle sooner');
 
 if (existsSync(new URL('dist/index.html', root))) {
   const distFiles = readdirSync(new URL('dist/assets/', root));

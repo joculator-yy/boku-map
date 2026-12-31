@@ -282,3 +282,14 @@
   font-size: 11.5px; line-height: 1.4;
 }
 .boku-night .boku-sheet-maps { border-top-color: rgba(255,255,255,.16); }
+
+/* --- 2026-12-31 weighted scroll: finger stays direct, inertia settles sooner --- */
+.boku-pane, .boku-modal, .boku-sheet-inner, .boku-cover { touch-action: none; }
+.boku-pager, .boku-filter-bar .boku-chip-row, .boku-search-words.boku-search-words, .boku-mood-track.boku-mood-track { touch-action: none; }
+.boku-filter-bar .boku-chip-row > button, .boku-search-words > button { touch-action: none; }
+.boku-weighted-active { scroll-snap-type: none !important; scroll-behavior: auto !important; }
+@media (prefers-reduced-motion: reduce) {
+  .boku-pane, .boku-modal, .boku-sheet-inner, .boku-cover { touch-action: pan-y; }
+  .boku-pager, .boku-filter-bar .boku-chip-row, .boku-search-words.boku-search-words, .boku-mood-track.boku-mood-track,
+  .boku-filter-bar .boku-chip-row > button, .boku-search-words > button { touch-action: pan-x; }
+}
