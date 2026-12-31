@@ -8,6 +8,8 @@ import { FEATURES } from '../src/editorial.js';
 const root = new URL('../', import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), 'utf8');
 const app = read('src/App.jsx');
+const requestModal = read('src/request-modal.jsx');
+const editorial = read('src/editorial.js');
 const css = `${read('src/index.css')}\n${read('src/features.css')}`;
 const weightedScroll = read('src/weighted-scroll.js');
 const failures = [];
@@ -28,6 +30,19 @@ const requiredAppText = [
   'styleBokuMap',
   'attachWeightedScroll',
   'weightedScrollTo',
+  '行く方法を選ぶ',
+  'Google Mapsで経路を見る',
+  '人物カード',
+  'いつ行く？',
+  '空き状況の確認ではない',
+  '約束を画像でシェア',
+  '半日コース',
+  '1日コース',
+  '移動の概算',
+  'socialFreshness',
+  '写真はInstagramで',
+  '掲載状態',
+  '推す人の許可',
 ];
 requiredAppText.forEach((text) => check(app.includes(text), `App.jsx missing: ${text}`));
 
@@ -43,6 +58,13 @@ const requiredCss = [
   '.boku-zoom-close .boku-pin-label .label-quote',
   'overflow-y: hidden !important',
   '.boku-weighted-active',
+  '.boku-go-sheet',
+  '.boku-person-card',
+  '.boku-promise-slots',
+  '.boku-itinerary',
+  '.boku-rec-prep',
+  '.boku-filter-tools',
+  'padding:10px 22px 52px',
 ];
 requiredCss.forEach((text) => check(css.includes(text), `CSS missing: ${text}`));
 
@@ -52,7 +74,7 @@ PLACES.forEach((place) => {
   check(PLACES.some((other) => other.id === place.recommends), `${place.id}: recommends target missing`);
   check(Array.isArray(place.day) && place.day.length >= 3, `${place.id}: owner day missing`);
   check(Boolean(place.voice), `${place.id}: owner voice missing`);
-  check(Boolean(place.permission && place.photoCredit && place.photoScope), `${place.id}: editorial fields missing`);
+  check(Boolean(place.permission && place.photoCredit && place.photoScope && place.status && place.recommendPermission), `${place.id}: editorial fields missing`);
 });
 FEATURES.forEach((feature) => {
   check(feature.ids.length === 3, `${feature.id}: feature should have 3 people`);
@@ -64,6 +86,11 @@ forbidden.forEach((text) => check(!app.includes(text), `stale wording returned: 
 check(!/analytics|gtag\(|ranking/i.test(app), 'analytics/ranking should not be added');
 check(weightedScroll.includes('INERTIA_SCALE = 0.5'), 'weighted scroll inertia should stay damped');
 check(weightedScroll.includes('INERTIA_TAU = 230'), 'weighted scroll should settle sooner');
+['写真使用許可','店主が推す人','営業時間確認','自動送信はしない'].forEach((text) => check(requestModal.includes(text), `request modal missing: ${text}`));
+['placeStatusLabel','socialFreshness','isClosedPlace'].forEach((text) => check(editorial.includes(text), `editorial missing: ${text}`));
+check(!app.includes('boku-sheet-maps'), 'duplicate expanded map links should stay removed');
+check(app.index('boku-filter-tools') < app.index('boku-panel-tabs'), 'remaining time/hint should live on filter side');
+check(app.index('boku-people-link-compact') < app.index('boku-sheet-judge'), 'people link should sit under owner quote');
 
 if (existsSync(new URL('dist/index.html', root))) {
   const distFiles = readdirSync(new URL('dist/assets/', root));
@@ -71,7 +98,7 @@ if (existsSync(new URL('dist/index.html', root))) {
     .filter((file) => /^index-.*\.js$/.test(file))
     .map((file) => read(`dist/assets/${file}`))
     .join('\n');
-  ['今週の九州', '友達と選ぶ', '会えた記録', 'PASSの理由'].forEach((text) => {
+  ['今週の九州', '友達と選ぶ', '会えた記録', 'PASSの理由', '半日コース', 'いつ行く'].forEach((text) => {
     check(bundle.includes(text), `dist bundle missing: ${text}`);
   });
 }

@@ -28,6 +28,12 @@ for (const p of PLACES) {
   if (p.articleUrl && !/^https:\/\//.test(p.articleUrl)) errors.push(`${tag}: articleUrl は https URL`);
   if (p.voiceUrl && !/^https:\/\//.test(p.voiceUrl)) errors.push(`${tag}: voiceUrl は https URL`);
   if (p.temporaryClosure != null && typeof p.temporaryClosure !== 'string') errors.push(`${tag}: temporaryClosure は文字列`);
+  if (!['beta-fictional','open','temporary-closed','closed'].includes(p.status)) errors.push(`${tag}: status は beta-fictional/open/temporary-closed/closed`);
+  if (p.status === 'beta-fictional' && !String(p.address || '').includes('架空')) errors.push(`${tag}: 架空店の住所に「架空」表示がない`);
+  if (p.status === 'temporary-closed' && !p.temporaryClosure) errors.push(`${tag}: 臨時休業なのに temporaryClosure がない`);
+  if (p.status === 'closed' && !/^\d{4}-\d{2}-\d{2}$/.test(p.closedAt || '')) errors.push(`${tag}: 閉店店は closedAt (YYYY-MM-DD) が必要`);
+  if (p.closedAt && p.status !== 'closed') errors.push(`${tag}: closedAt があるのに status が closed でない`);
+  req(!!p.recommendPermission, '推す人の掲載許可 recommendPermission がない');
   req(PLACES.some((x) => x.id === p.recommends) && p.recommends !== p.id, '推す人 recommends が不正');
   req(!!p.recommendNote, '推す理由 recommendNote がない');
   req(Array.isArray(p.day) && p.day.length >= 3 && p.day.every((x) => /^\d{1,2}:\d{2}$/.test(x.time || '') && x.text), '店主の1日 day が3件以上ない');

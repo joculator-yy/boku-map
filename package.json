@@ -10,7 +10,8 @@
     "validate": "node scripts/validate-places.mjs",
     "generate:places": "node scripts/generate-place-pages.mjs",
     "check:bundle": "node scripts/check-bundle.mjs",
-    "check:regression": "node scripts/regression-check.mjs"
+    "check:regression": "node scripts/regression-check.mjs",
+    "social:update": "node scripts/update-social-data.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.469.0",

@@ -57,8 +57,27 @@ export function parseHours(place) {
   return { from, to };
 }
 
+export const isClosedPlace = (place) => place?.status === 'closed' || Boolean(place?.closedAt);
+
+export function placeStatusLabel(place) {
+  if (isClosedPlace(place)) return '閉店・掲載終了';
+  if (place?.temporaryClosure) return '臨時休業中';
+  if (place?.status === 'beta-fictional') return 'BETA版・架空の店';
+  return '掲載中';
+}
+
+export function socialFreshness(updated, now = new Date()) {
+  const then = new Date(`${updated}T00:00:00+09:00`).getTime();
+  const days = Number.isFinite(then) ? Math.max(0, Math.floor((now.getTime() - then) / 86400000)) : 999;
+  return {
+    days,
+    className: days > 14 ? 'is-stale' : days > 3 ? 'is-aging' : 'is-fresh',
+    label: days === 0 ? '今日更新' : days <= 14 ? `${days}日前更新` : `更新から${days}日・最新は公式で`,
+  };
+}
+
 export function isOpenAt(place, date = new Date()) {
-  if (place?.temporaryClosure) return false;
+  if (isClosedPlace(place) || place?.temporaryClosure) return false;
   if (Array.isArray(place?.closedDays) && place.closedDays.includes(date.getDay())) return false;
   const hours = parseHours(place);
   if (!hours) return false;

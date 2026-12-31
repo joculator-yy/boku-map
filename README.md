@@ -16,3 +16,13 @@ npm run dev
 ```
 
 掲載データは `src/data.js`。取材が増えたらここに1件足す。
+
+## SNS表示の更新
+
+Threads / Instagram / note の表示は `src/social-data.js` の静的データです。公式アカウントで確認した内容だけをJSONにし、次で差し替えます。未確認の新着は作りません。
+
+```sh
+npm run social:update -- social-input.json
+```
+
+入力形式は `scripts/update-social-data.mjs` の冒頭コメントを参照してください。
