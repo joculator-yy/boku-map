@@ -19,7 +19,6 @@ const requiredAppText = [
   "TODAY'S PICKS",
   'BOKU MAPを見る',
   'MY LIST',
-  'この人、いいよって誰？',
   '今週の九州',
   '友達と選ぶ',
   '会えた記録',
@@ -43,6 +42,18 @@ const requiredAppText = [
   '写真はInstagramで',
   '掲載状態',
   '推す人の許可',
+  'boku-first-hint',
+  '今日の3軒を選ぶ',
+  'is-mini',
+  'boku-quiet-actions',
+  'boku-promise-hero',
+  'boku-plan-sort',
+  'boku-course-toggle',
+  'boku-go-hero',
+  'socialRecent',
+  "import('./social-data.js')",
+  "import('./map-style.js')",
+  'boku-pane-safe-end',
 ];
 requiredAppText.forEach((text) => check(app.includes(text), `App.jsx missing: ${text}`));
 
@@ -65,6 +76,10 @@ const requiredCss = [
   '.boku-rec-prep',
   '.boku-filter-tools',
   'padding:10px 22px 52px',
+  '.boku-request-fab.is-mini',
+  '.boku-first-hint',
+  '.boku-quiet-actions',
+  '.boku-pane-safe-end',
 ];
 requiredCss.forEach((text) => check(css.includes(text), `CSS missing: ${text}`));
 
@@ -86,11 +101,17 @@ forbidden.forEach((text) => check(!app.includes(text), `stale wording returned: 
 check(!/analytics|gtag\(|ranking/i.test(app), 'analytics/ranking should not be added');
 check(weightedScroll.includes('INERTIA_SCALE = 0.5'), 'weighted scroll inertia should stay damped');
 check(weightedScroll.includes('INERTIA_TAU = 230'), 'weighted scroll should settle sooner');
-['写真使用許可','店主が推す人','営業時間確認','自動送信はしない'].forEach((text) => check(requestModal.includes(text), `request modal missing: ${text}`));
+['この人、いいよって誰？','写真使用許可','店主が推す人','営業時間確認','自動送信はしない'].forEach((text) => check(requestModal.includes(text), `request modal missing: ${text}`));
 ['placeStatusLabel','socialFreshness','isClosedPlace'].forEach((text) => check(editorial.includes(text), `editorial missing: ${text}`));
 check(!app.includes('boku-sheet-maps'), 'duplicate expanded map links should stay removed');
-check(app.index('boku-filter-tools') < app.index('boku-panel-tabs'), 'remaining time/hint should live on filter side');
-check(app.index('boku-people-link-compact') < app.index('boku-sheet-judge'), 'people link should sit under owner quote');
+check((app.match(/boku-go-hero/g) || []).length === 2, 'GO sheet should have one maps hero per preference branch');
+check(!app.includes("from './social-data.js'"), 'social data should stay lazy');
+check(!app.includes("from './map-style.js'"), 'map style should stay lazy');
+check(existsSync(new URL('docs/pilot-place.example.json', root)), 'pilot template missing');
+check(existsSync(new URL('scripts/validate-pilot.mjs', root)), 'pilot validator missing');
+check(PLACES.every((place) => !place.real), 'real pilot shop should not be published yet');
+check(app.indexOf('boku-filter-tools') < app.indexOf('boku-panel-tabs'), 'remaining time/hint should live on filter side');
+check(app.indexOf('boku-people-link-compact') < app.indexOf('boku-sheet-judge'), 'people link should sit under owner quote');
 
 if (existsSync(new URL('dist/index.html', root))) {
   const distFiles = readdirSync(new URL('dist/assets/', root));

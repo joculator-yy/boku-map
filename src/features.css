@@ -360,3 +360,33 @@
 .boku-go-sheet .boku-rec-close,.boku-person-card .boku-rec-close{width:44px;height:44px;flex:none;display:grid;place-items:center}
 .boku-fresh{max-width:48%;text-align:right;line-height:1.45}
 .boku-map-wrap:has(.boku-map-fallback) .maplibregl-marker{display:none!important}
+
+/* --- 2027-01-01 six: dock context / fewer choices / first hint --- */
+.boku-pane-safe-end{padding-bottom:calc(118px + env(safe-area-inset-bottom))!important}
+@media(min-width:640px){.boku-pane-safe-end{padding-bottom:112px!important}}
+.boku-request-fab{transition:width .35s cubic-bezier(.22,1,.36,1),padding .35s cubic-bezier(.22,1,.36,1),opacity .3s}
+.boku-request-fab.is-mini{width:44px!important;height:44px!important;min-height:44px;padding:7px!important;justify-content:center;opacity:.92}
+.boku-request-fab.is-mini{overflow:hidden}
+.boku-request-fab.boku-recommend-thin.is-mini>span.boku-dock-label{display:none!important}
+.boku-first-hint{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(66px + env(safe-area-inset-bottom));z-index:899;display:flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border:1.5px solid #111110;border-radius:999px;background:#111110;color:#fff;font-size:12.5px;font-weight:900;box-shadow:0 8px 24px rgba(17,17,16,.28);white-space:nowrap;animation:boku-first-hint-in .6s cubic-bezier(.22,1,.36,1) both}
+.boku-first-hint span{opacity:.65;font-weight:800}
+.boku-night .boku-first-hint{background:#fafafa;color:#111110;border-color:#fafafa}
+@keyframes boku-first-hint-in{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
+.boku-quiet-actions{display:flex;flex-wrap:wrap;gap:2px 16px;margin-top:10px}
+.boku-quiet-actions button,.boku-quiet-actions a{min-height:44px;padding:0 2px;font-size:12px;font-weight:900;text-decoration:underline;text-underline-offset:4px;text-align:left}
+.boku-quiet-actions button:disabled{opacity:.35}
+.boku-promise-hero{display:flex;align-items:center;justify-content:center;width:100%;min-height:50px;margin-top:12px;background:#111110;color:#fff;font-size:13.5px;font-weight:900}
+.boku-night .boku-promise-hero{background:#fafafa;color:#111110}
+.boku-go-actions .boku-go-hero{color:#fff;background:#111110;border-color:#111110}
+.boku-go-actions .boku-quiet-actions{margin-top:4px}
+.boku-plan-sort{margin-left:auto}
+.boku-plan-sort summary{display:flex;align-items:center;min-height:38px;padding:0 6px;font-size:11.5px;font-weight:900;text-decoration:underline;text-underline-offset:4px;cursor:pointer;list-style:none}
+.boku-plan-sort summary::-webkit-details-marker{display:none}
+.boku-plan-sort>div{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.boku-course-toggle{display:flex;gap:6px;margin-top:10px}
+.boku-course-toggle button{min-height:38px;padding:0 13px;border:1px solid #c9c2b2;border-radius:999px;font-size:12px;font-weight:900}
+.boku-course-toggle button.is-active{background:#111110;color:#fff;border-color:#111110}
+.boku-night .boku-course-toggle button{border-color:#4a4a44}
+.boku-night .boku-course-toggle button.is-active{background:#fafafa;color:#111110}
+.boku-social-loading{padding:14px 2px;font-size:12px;font-weight:800;color:#8a8578;list-style:none}
+@media(prefers-reduced-motion:reduce){.boku-request-fab,.boku-first-hint{transition:none;animation:none}}

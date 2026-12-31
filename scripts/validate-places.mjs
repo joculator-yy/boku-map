@@ -42,6 +42,9 @@ for (const p of PLACES) {
   if (p.openHours && !/^\d{1,2}:\d{2}$/.test(p.openHours.from||'') || p.openHours && !/^\d{1,2}:\d{2}$/.test(p.openHours.to||'')) errors.push(`${tag}: openHours.from/to は H:MM`);
   if (p.verifiedAt) { const age=(Date.now()-new Date(p.verifiedAt+'T00:00:00+09:00'))/86400000; if (age>180) req(false, `最終確認日が180日以上前 (${p.verifiedAt})`); if (age<-1) errors.push(`${tag}: verifiedAt が未来`); }
   if (p.real && !/\d/.test(p.address||'')) errors.push(`${tag}: 実店の住所に番地等がない`);
+  if (p.real && p.status === 'beta-fictional') errors.push(`${tag}: 実店なのに status が beta-fictional`);
+  if (p.real && /対象外|BETA/.test(`${p.permission} ${p.photoScope} ${p.recommendPermission}`)) errors.push(`${tag}: 実店の許可・使用範囲が未記録（BETA表記のまま）`);
+  if (p.real && p.photoCredit === 'イメージ写真') errors.push(`${tag}: 実店の写真クレジットがイメージ写真のまま`);
 }
 warnings.forEach(w => console.warn('warn:', w));
 if (errors.length) { errors.forEach(e => console.error('error:', e)); process.exit(1); }

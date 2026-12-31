@@ -5,13 +5,14 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "node scripts/validate-places.mjs && node scripts/generate-place-pages.mjs && vite build && node scripts/check-bundle.mjs && node scripts/regression-check.mjs",
+    "build": "node scripts/validate-places.mjs && node scripts/validate-pilot.mjs && node scripts/generate-place-pages.mjs && vite build && node scripts/check-bundle.mjs && node scripts/regression-check.mjs",
     "preview": "vite preview",
     "validate": "node scripts/validate-places.mjs",
     "generate:places": "node scripts/generate-place-pages.mjs",
     "check:bundle": "node scripts/check-bundle.mjs",
     "check:regression": "node scripts/regression-check.mjs",
-    "social:update": "node scripts/update-social-data.mjs"
+    "social:update": "node scripts/update-social-data.mjs",
+    "validate:pilot": "node scripts/validate-pilot.mjs"
   },
   "dependencies": {
     "lucide-react": "^0.469.0",

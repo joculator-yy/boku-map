@@ -4,14 +4,16 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { Bookmark, Check, Clock, Cloud, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Copy, Instagram, LocateFixed, MapPin, Navigation, Plus, Search, Moon, Route, Share2, Stamp, Sun, Volume2, VolumeX, X, Snowflake, Flower2, Leaf, Heart, Sparkles, RotateCcw, Award, Sunrise, MoonStar, Coffee, Crown, Compass, Route as RouteIcon, Send, Umbrella, Footprints, Map as MapIcon, Palette, ImageDown, AtSign, SlidersHorizontal } from 'lucide-react';
 import { PLACES, PREFECTURES } from './data.js';
 import { FEATURES, PASS_REASONS, featureForDate, formatMinutes, isClosedPlace, isOpenAt, parseHours, placeStatusLabel, socialFreshness, travelMinutes } from './editorial.js';
-import { styleBokuMap } from './map-style.js';
 import { attachWeightedScroll, weightedScrollTo } from './weighted-scroll.js';
 const RequestModal = lazy(() => import('./request-modal.jsx'));
 
 const BOKU_INSTAGRAM_URL = 'https://www.instagram.com/boku_magazine/';
 const BOKU_THREADS_URL = 'https://www.threads.net/@boku_magazine';
 const BOKU_NOTE_URL = 'https://note.com/boku_official';
-import { THREADS_RECENT, THREADS_UPDATED, INSTAGRAM_RECENT, INSTAGRAM_UPDATED, NOTE_RECENT, NOTE_UPDATED } from './social-data.js';
+// SNS一覧は初期表示に要らないので遅延読み込み。更新日だけ先に持ち、鮮度表示と新着印は即出す。
+const THREADS_UPDATED = '2027-01-01';
+const INSTAGRAM_UPDATED = '2027-01-01';
+const NOTE_UPDATED = '2027-01-01';
 const KYUSHU_CENTER = [130.68, 32.59]; // [lng, lat] 11軒の中心付近
 // ミニマップ用の九州本島の輪郭（簡略化した海岸線。[lng, lat]）。
 // 結果画面・地図が読めない時の代替表示・シェア画像で同じ形を使う。
@@ -985,8 +987,9 @@ function nextOpenLabel(place, date = new Date()) {
 }
 const escapeHtml = (value) => String(value || '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const freshnessClass = (updated) => socialFreshness(updated).className;
+let styleBokuMapFn = null; // map-style.js は地図初期化時に動的 import
 function quietMapLabels(map, night = false) {
-  styleBokuMap(map, night, KYUSHU_OUTLINE);
+  styleBokuMapFn?.(map, night, KYUSHU_OUTLINE);
 }
 
 export default function App() {
@@ -1098,6 +1101,21 @@ export default function App() {
   const [itineraryMode, setItineraryMode] = useState(null); // half | full
   const [ownerPhotos, setOwnerPhotos] = useState({});
   const [instagramThumbs, setInstagramThumbs] = useState({});
+  const [socialRecent, setSocialRecent] = useState({ threads: [], instagram: [], note: [] });
+  useEffect(() => { // SNS一覧は地図表示後の空き時間に読み、初期JSを軽くする
+    let live = true;
+    const load = () => import('./social-data.js').then((m) => { if (live) setSocialRecent({ threads: m.THREADS_RECENT || [], instagram: m.INSTAGRAM_RECENT || [], note: m.NOTE_RECENT || [] }); }).catch(() => {});
+    const t = setTimeout(load, panel === 'shops' ? 900 : 0);
+    return () => { live = false; clearTimeout(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [panel !== 'shops']);
+  const [dockScrolling, setDockScrolling] = useState(false);
+  const dockScrollTimerRef = useRef(null);
+  const notePaneScroll = () => { setDockScrolling(true); clearTimeout(dockScrollTimerRef.current); dockScrollTimerRef.current = setTimeout(() => setDockScrolling(false), 700); };
+  const [firstHint, setFirstHint] = useState(() => storageGet('boku-map-first-hint') !== 'seen' && !new URLSearchParams(window.location.search).get('together') && !new URLSearchParams(window.location.search).get('place'));
+  const dismissFirstHint = () => { setFirstHint((v) => { if (v) storageSet('boku-map-first-hint', 'seen'); return false; }); };
+  const [mapsPref, setMapsPref] = useState(() => storageGet('boku-map-maps-pref') || (/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent) ? 'apple' : 'google'));
+  const chooseMaps = (which) => { setMapsPref(which); storageSet('boku-map-maps-pref', which); };
   const [prefPulse, setPrefPulse] = useState(null); // 行った瞬間に県が色づく演出
   const prefPulseTimerRef = useRef(null);
   const [actionPulse, setActionPulse] = useState(null); // 保存/行ったの小さな手応え
@@ -1915,8 +1933,9 @@ export default function App() {
     let map = null;
     let resizeTimer = null;
     // MapLibre 本体と CSS はここで動的読み込みし、初回 JS から切り離す。
-    Promise.all([import('maplibre-gl'), import('maplibre-gl/dist/maplibre-gl.css')])
-      .then(([{ Map: MapLibreMap, Marker, setWorkerUrl }]) => {
+    Promise.all([import('maplibre-gl'), import('maplibre-gl/dist/maplibre-gl.css'), import('./map-style.js')])
+      .then(([{ Map: MapLibreMap, Marker, setWorkerUrl }, , mapStyle]) => {
+        styleBokuMapFn = mapStyle.styleBokuMap;
         if (cancelled || mapRef.current) return;
         setWorkerUrl(workerUrl);
         markerCtorRef.current = Marker;
@@ -2730,11 +2749,11 @@ className={chip(prefecture === pref)}
 {mapFailed && (
 <div className="boku-map-fallback" role="status">
 <KyushuMinimap />
-<p>{online ? '地図が読み込めなかった。下のリストはそのまま使えるよ' : 'オフライン中。下のリストはそのまま使えるよ'}</p>
+<p>{online ? '地図だけ読み込めなかった。下のリストはそのまま使えるよ' : 'オフライン中。地図は出ないけど、下のリストはそのまま使えるよ'}</p>
 <button type="button" onClick={() => { setMapFailed(false); setMapReady(false); Object.values(markersRef.current).forEach((m) => m.remove()); markersRef.current = {}; try { mapRef.current?.remove(); } catch {} mapRef.current = null; setMapRetryKey((v) => v + 1); }}>地図を再読み込み</button>
 </div>
 )}
-{!online && !mapFailed && <p className="boku-offline-note" role="status">オフライン中・リストは使えるよ</p>}
+{!online && !mapFailed && <p className="boku-offline-note" role="status">オフライン中・下のリストは使えるよ</p>}
 <div className={`boku-map-air ${night ? 'is-night' : timeSlot(now.getHours()) === 'morning' ? 'is-morning' : 'is-day'} ${weather && ['rain', 'snow', 'thunder', 'fog'].includes(weather.kind) ? 'is-rain' : ''}`} aria-hidden="true" />
 {seasonOn && <div className={`boku-season-tint boku-tint-${season}`} aria-hidden="true" />}
 {!mapFailed && (
@@ -2904,7 +2923,7 @@ className={`boku-action-btn inline-flex items-center gap-1 px-1 py-2 text-[11px]
 
 </div>
 <div ref={pagerRef} className="boku-pager boku-pager-peek" data-panel={panel} onScroll={(e) => { const el = e.currentTarget; const panes = [...el.children]; if (!panes.length) return; let idx = 0; let best = Infinity; panes.forEach((pane, i) => { const d = Math.abs(pane.offsetLeft - el.scrollLeft); if (d < best) { best = d; idx = i; } }); const next = PANEL_KEYS[idx] || 'shops'; setPanel((v) => (v === next ? v : next)); }}>
-<div ref={(el) => { listRef.current = el; paneRefs.current.shops = el; }} onScroll={(e) => { const y = e.currentTarget.scrollTop; setListCompact((v) => (y > 28 ? true : y < 6 ? false : v)); persistUiState(); }} className={`boku-pane boku-pane-shops ${selected ? 'pb-[408px] sm:pb-28' : 'pb-[76px] sm:pb-28'}`}>
+<div ref={(el) => { listRef.current = el; paneRefs.current.shops = el; }} onScroll={(e) => { const y = e.currentTarget.scrollTop; setListCompact((v) => (y > 28 ? true : y < 6 ? false : v)); notePaneScroll(); if (y > 24) dismissFirstHint(); persistUiState(); }} className={`boku-pane boku-pane-shops ${selected ? 'pb-[408px] sm:pb-28' : 'boku-pane-safe-end'}`}>
 {locateMsg && (
 <p role="status" className="mb-2 rounded-full bg-neutral-200 px-3.5 py-1.5 text-center text-xs font-bold text-neutral-600">
 {locateMsg}
@@ -2939,13 +2958,13 @@ return (
 <div className="boku-promise-slots" role="group" aria-label="日時候補">
 {candidateSlots.map((slot) => <button key={slot.id} type="button" aria-pressed={togetherSlot === slot.id} onClick={() => { play('chip'); buzz(8); setTogetherSlot(togetherSlot === slot.id ? '' : slot.id); }}>{slot.label}</button>)}
 </div>
-<div className="boku-together-actions">
+<button type="button" className="boku-promise-hero" onClick={() => sharePromiseImage(overlapPlaces, candidateSlots.find((x) => x.id === togetherSlot)?.label || '')}>約束を画像でシェア →</button>
+<div className="boku-quiet-actions">
 <button type="button" disabled={!togetherSlot} onClick={() => { const slot = candidateSlots.find((x) => x.id === togetherSlot); if (slot) addToCalendar(overlapPlaces[0], slot.date, overlapPlaces); }}>カレンダーに追加</button>
-<button type="button" onClick={() => sharePromiseImage(overlapPlaces, candidateSlots.find((x) => x.id === togetherSlot)?.label || '')}>約束を画像でシェア</button>
 </div>
 </div>
 )}
-<div className="boku-together-actions">
+<div className="boku-quiet-actions" aria-label="その他の操作">
 <button type="button" disabled={!togetherPicked.length} onClick={() => shareTogether(togetherIds, togetherHostIds, togetherPicked)}>結果をシェア</button>
 <button type="button" disabled={!overlapPlaces.length} onClick={() => { setSaved((prev) => [...new Set([...prev, ...overlapIds])]); setSavedOnly(true); setSavedMapOnly(true); celebrate(`重なった${overlapPlaces.length}軒をMY LISTへ入れた`); }}>MY LISTへ入れる</button>
 <button type="button" disabled={!overlapPlaces.length} onClick={() => { fitPlaces(mapRef.current, overlapPlaces, { duration: 850, maxZoom: 9.2 }); if (overlapPlaces[0]) focusPlace(overlapPlaces[0]); }}>BOKU MAPを見る</button>
@@ -3025,16 +3044,26 @@ return (
 </div>
 );
 })()}
-{savedPlaces.length > 0 && (
-<div className="boku-plan-row" role="group" aria-label="MY LISTの並べ方">
-{savedPlaces.length >= 4 && [['all','全部'],['open','今から行ける'],['closing','閉店が近い順'],['near','近い順']].map(([mode,label]) => (
-<button key={mode} type="button" aria-pressed={planMode === mode} onClick={() => { play('chip'); buzz(8); setPlanMode(mode); if (mode === 'near' && !myPos) locate(); }} className={planMode === mode ? 'is-active' : ''}>{label}</button>
+{savedPlaces.length >= 2 && (
+<div className="boku-plan-row" role="group" aria-label="MY LISTの見方">
+<button type="button" aria-pressed={!itineraryMode && planMode !== 'open'} className={!itineraryMode && planMode !== 'open' ? 'is-active' : ''} onClick={() => { play('chip'); buzz(8); setItineraryMode(null); setPlanMode('all'); }}>全部</button>
+<button type="button" aria-pressed={!itineraryMode && planMode === 'open'} className={!itineraryMode && planMode === 'open' ? 'is-active' : ''} onClick={() => { play('chip'); buzz(8); setItineraryMode(null); setPlanMode('open'); }}>今から行ける</button>
+<button type="button" aria-pressed={!!itineraryMode} className={itineraryMode ? 'is-active' : ''} onClick={() => { play('chip'); buzz(8); setItineraryMode(itineraryMode ? null : 'half'); }}>コース</button>
+<details className="boku-plan-sort">
+<summary>並び替え{planMode === 'closing' ? '・閉店が近い順' : planMode === 'near' ? '・近い順' : ''}</summary>
+<div role="group" aria-label="並び替えの詳細">
+{[['all','いつもの順'],['closing','閉店が近い順'],['near','近い順']].map(([mode,label]) => (
+<button key={mode} type="button" aria-pressed={planMode === mode} className={planMode === mode ? 'is-active' : ''} onClick={() => { play('chip'); buzz(8); setItineraryMode(null); setPlanMode(mode); if (mode === 'near' && !myPos) locate(); }}>{label}</button>
 ))}
-{savedPlaces.length >= 2 && [['half','半日コース'],['full','1日コース']].map(([mode,label]) => <button key={mode} type="button" aria-pressed={itineraryMode === mode} className={itineraryMode === mode ? 'is-active' : ''} onClick={() => { play('chip'); buzz(8); setItineraryMode(itineraryMode === mode ? null : mode); }}>{label}</button>)}
+</div>
+</details>
 </div>
 )}
 {itinerary && (
 <div className="boku-itinerary" aria-label={`${itineraryMode === 'half' ? '半日' : '1日'}コース`}>
+<div className="boku-course-toggle" role="group" aria-label="コースの長さ">
+{[['half','半日コース'],['full','1日コース']].map(([mode,label]) => <button key={mode} type="button" aria-pressed={itineraryMode === mode} className={itineraryMode === mode ? 'is-active' : ''} onClick={() => { play('chip'); buzz(8); setItineraryMode(mode); }}>{label}</button>)}
+</div>
 {itinerary.route.length >= 2 ? (<>
 <p><strong>{itineraryMode === 'half' ? '半日' : '1日'}で{itinerary.route.length}軒</strong><span>移動 約{formatMinutes(itinerary.travel)}＋滞在 約{formatMinutes(itinerary.stayTotal)}＝約{formatMinutes(itinerary.total)}（概算）</span></p>
 <ol>
@@ -3247,17 +3276,17 @@ className={`boku-card-save ${saved.includes(place.id) ? 'is-saved' : ''} ${activ
 <button type="button" onClick={() => { play('pop'); buzz(10); setShowRequest(true); }} aria-label="BOKUへオススメを紹介する">＋ BOKUへオススメを紹介する →</button>
 </div>
 <p className="pt-4 pb-4 text-center text-[10px] leading-relaxed tracking-[0.14em] text-neutral-400 uppercase">
-BETA版 — 掲載店・店主・住所はすべて架空です
+{PLACES.some((pl) => pl.real) ? `実店${PLACES.filter((pl) => pl.real).length}軒・ほかはBETA版の架空店です（詳細の掲載状態で確認）` : 'BETA版 — 掲載店・店主・住所はすべて架空です'}
 </p>
 </div>
-<div ref={(el) => { paneRefs.current.threads = el; }} onScroll={(e) => { const y = e.currentTarget.scrollTop; setListCompact((v) => (y > 28 ? true : y < 6 ? false : v)); persistUiState(); }} className={`boku-pane boku-pane-threads ${selected ? 'pb-[408px] sm:pb-28' : 'pb-[76px] sm:pb-28'}`}>
+<div ref={(el) => { paneRefs.current.threads = el; }} onScroll={(e) => { const y = e.currentTarget.scrollTop; setListCompact((v) => (y > 28 ? true : y < 6 ? false : v)); notePaneScroll(); if (y > 24) dismissFirstHint(); persistUiState(); }} className={`boku-pane boku-pane-threads ${selected ? 'pb-[408px] sm:pb-28' : 'boku-pane-safe-end'}`}>
 <div className={`boku-social-foot ${freshnessClass(THREADS_UPDATED)}`}>
 <div className="flex items-baseline justify-between gap-3">
 <p className="boku-caption">THREADS — @boku_magazine</p>
 <p className={`boku-caption boku-fresh ${freshnessClass(THREADS_UPDATED)}`}>{THREADS_UPDATED.slice(5).replace('-','/')}・{socialFreshness(THREADS_UPDATED, now).label}</p>
 </div>
-<ul className="boku-threads-list">
-{THREADS_RECENT.slice(0, 3).map((post) => (
+<ul className="boku-threads-list">{!socialRecent.threads.length && <li className="boku-social-loading">読み込み中…</li>}
+{socialRecent.threads.slice(0, 3).map((post) => (
 <li key={post.url}>
 <a href={post.url} target="_blank" rel="noreferrer" aria-label={`Threads投稿 ${post.title}（${post.date}）を開く`}>
 <span className="boku-threads-date">{post.date.slice(5).replace('-', '/')}</span>
@@ -3271,14 +3300,14 @@ BETA版 — 掲載店・店主・住所はすべて架空です
 <a href={BOKU_THREADS_URL} target="_blank" rel="noreferrer" className="boku-social-more">もっと見る →</a>
 </div>
 </div>
-<div ref={(el) => { paneRefs.current.instagram = el; }} onScroll={(e) => { const y = e.currentTarget.scrollTop; setListCompact((v) => (y > 28 ? true : y < 6 ? false : v)); persistUiState(); }} className={`boku-pane boku-pane-instagram ${selected ? 'pb-[408px] sm:pb-28' : 'pb-[76px] sm:pb-28'}`}>
+<div ref={(el) => { paneRefs.current.instagram = el; }} onScroll={(e) => { const y = e.currentTarget.scrollTop; setListCompact((v) => (y > 28 ? true : y < 6 ? false : v)); notePaneScroll(); if (y > 24) dismissFirstHint(); persistUiState(); }} className={`boku-pane boku-pane-instagram ${selected ? 'pb-[408px] sm:pb-28' : 'boku-pane-safe-end'}`}>
 <div className={`boku-social-foot ${freshnessClass(INSTAGRAM_UPDATED)}`}>
 <div className="flex items-baseline justify-between gap-3">
 <p className="boku-caption">INSTAGRAM — @boku_magazine</p>
 <p className={`boku-caption boku-fresh ${freshnessClass(INSTAGRAM_UPDATED)}`}>{INSTAGRAM_UPDATED.slice(5).replace('-','/')}・{socialFreshness(INSTAGRAM_UPDATED, now).label}</p>
 </div>
-<ul className="boku-ig-grid">
-{INSTAGRAM_RECENT.slice(0, 3).map((post) => (
+<ul className="boku-ig-grid">{!socialRecent.instagram.length && <li className="boku-social-loading">読み込み中…</li>}
+{socialRecent.instagram.slice(0, 3).map((post) => (
 <li key={post.url}>
 <a href={post.url} target="_blank" rel="noreferrer" aria-label={`Instagram投稿 ${post.title}（${post.date}）を開く`}>
 <span className={`boku-ig-thumb${instagramThumbs[post.url] && !brokenThumbs[post.url] ? '' : ' is-fallback'}`}>{instagramThumbs[post.url] && !brokenThumbs[post.url] ? <img src={instagramThumbs[post.url]} alt="" loading="lazy" onError={() => setBrokenThumbs((v) => ({ ...v, [post.url]: true }))} /> : <><Instagram size={22} aria-hidden="true" /><small>写真はInstagramで</small></>}</span>
@@ -3291,14 +3320,14 @@ BETA版 — 掲載店・店主・住所はすべて架空です
 <a href={BOKU_INSTAGRAM_URL} target="_blank" rel="noreferrer" className="boku-social-more">もっと見る →</a>
 </div>
 </div>
-<div ref={(el) => { paneRefs.current.note = el; }} onScroll={(e) => { const y = e.currentTarget.scrollTop; setListCompact((v) => (y > 28 ? true : y < 6 ? false : v)); persistUiState(); }} className={`boku-pane boku-pane-note ${selected ? 'pb-[408px] sm:pb-28' : 'pb-[76px] sm:pb-28'}`}>
+<div ref={(el) => { paneRefs.current.note = el; }} onScroll={(e) => { const y = e.currentTarget.scrollTop; setListCompact((v) => (y > 28 ? true : y < 6 ? false : v)); notePaneScroll(); if (y > 24) dismissFirstHint(); persistUiState(); }} className={`boku-pane boku-pane-note ${selected ? 'pb-[408px] sm:pb-28' : 'boku-pane-safe-end'}`}>
 <div className={`boku-social-foot ${freshnessClass(NOTE_UPDATED)}`}>
 <div className="flex items-baseline justify-between gap-3">
 <p className="boku-caption">NOTE — BOKU</p>
 <p className={`boku-caption boku-fresh ${freshnessClass(NOTE_UPDATED)}`}>{NOTE_UPDATED.slice(5).replace('-','/')}・{socialFreshness(NOTE_UPDATED, now).label}</p>
 </div>
-<ul className="boku-threads-list">
-{NOTE_RECENT.slice(0, 3).map((post) => (
+<ul className="boku-threads-list">{!socialRecent.note.length && <li className="boku-social-loading">読み込み中…</li>}
+{socialRecent.note.slice(0, 3).map((post) => (
 <li key={post.url}>
 <a href={post.url} target="_blank" rel="noreferrer" aria-label={`note記事 ${post.title}（${post.date}）を開く`}>
 <span className="boku-threads-date">{post.date.replaceAll('-', '/')}</span>
@@ -3347,16 +3376,21 @@ BETA版 — 掲載店・店主・住所はすべて架空です
 </div>
 )}
 
-{!course && !showRequest && !showBadges && !ownerSpotId && !selected && !recommendEndVisible && !undoAction && !celebration && !prefPulse && !showInstallHint && (
+{firstHint && started && panel === 'shops' && !selected && !course && !togetherOpen && !(savedOnly || savedMapOnly) && !modalOpen && !showInstallHint && (
+<button type="button" className="boku-first-hint" onClick={() => { dismissFirstHint(); play('drop'); buzz(10); setNow(new Date()); setPickStep(0); setPickGoIds([]); setPickDrag({ x: 0, dragging: false, exiting: false }); setSelectedId(null); setShowSettings(false); setStarted(false); }}>
+<span>はじめて？</span><strong>今日の3軒を選ぶ →</strong>
+</button>
+)}
+{!course && !modalOpen && !showSettings && !selected && !recommendEndVisible && !undoAction && !celebration && !prefPulse && !showInstallHint && (
 <button
-onClick={() => { play('pop'); buzz(10); setShowRequest(true); }}
+onClick={() => { play('pop'); buzz(10); dismissFirstHint(); setShowRequest(true); }}
 aria-label="BOKUへオススメを紹介する"
-className={`boku-request-fab boku-recommend-thin is-dock-secondary fixed z-[900] flex items-center gap-2 rounded-full py-2 pr-3.5 pl-2 text-left`}
+className={`boku-request-fab boku-recommend-thin is-dock-secondary fixed z-[900] flex items-center gap-2 rounded-full py-2 pr-3.5 pl-2 text-left${(savedOnly || savedMapOnly || togetherOpen || dockScrolling || panel !== 'shops') ? ' is-mini' : ''}`}
 >
 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0a0a0a] text-white">
 <Plus size={15} strokeWidth={2.75} />
 </span>
-<span className="whitespace-nowrap text-[12px] font-extrabold tracking-tight">BOKUへオススメを紹介する</span>
+<span className="boku-dock-label whitespace-nowrap text-[12px] font-extrabold tracking-tight">BOKUへオススメを紹介する</span>
 </button>
 )}
 
@@ -3393,11 +3427,21 @@ return (
 <button autoFocus type="button" onClick={() => setGoPlaceId(null)} className="boku-rec-close" aria-label="閉じる"><X size={22} /></button>
 </div>
 <div className="boku-go-actions">
-<a href={`https://www.google.com/maps/dir/?api=1&destination=${pl.lat},${pl.lng}`} target="_blank" rel="noreferrer"><Navigation size={16} /> Google Mapsで経路を見る</a>
-<a href={`https://maps.apple.com/?daddr=${pl.lat},${pl.lng}`} target="_blank" rel="noreferrer"><MapPin size={16} /> Apple Mapsで経路を見る</a>
-<button type="button" onClick={() => { play('pop'); buzz(8); addToCalendar(pl); }}><Clock size={16} /> カレンダーに追加</button>
-<button type="button" onClick={() => { setGoPlaceId(null); shareTogether([pl.id], [pl.id]); }}><Share2 size={16} /> 友達と選ぶリンクを作る</button>
-<button type="button" onClick={() => share(pl)}><Copy size={16} /> この店をシェア／リンクをコピー</button>
+{mapsPref === 'apple' ? (
+<a className="boku-go-hero" href={`https://maps.apple.com/?daddr=${pl.lat},${pl.lng}`} target="_blank" rel="noreferrer" onClick={() => chooseMaps('apple')}><Navigation size={16} /> Apple Mapsで経路を見る</a>
+) : (
+<a className="boku-go-hero" href={`https://www.google.com/maps/dir/?api=1&destination=${pl.lat},${pl.lng}`} target="_blank" rel="noreferrer" onClick={() => chooseMaps('google')}><Navigation size={16} /> Google Mapsで経路を見る</a>
+)}
+<div className="boku-quiet-actions" aria-label="その他の行き方">
+{mapsPref === 'apple' ? (
+<a href={`https://www.google.com/maps/dir/?api=1&destination=${pl.lat},${pl.lng}`} target="_blank" rel="noreferrer" onClick={() => chooseMaps('google')}>Google Mapsで経路を見る</a>
+) : (
+<a href={`https://maps.apple.com/?daddr=${pl.lat},${pl.lng}`} target="_blank" rel="noreferrer" onClick={() => chooseMaps('apple')}>Apple Mapsで経路を見る</a>
+)}
+<button type="button" onClick={() => { play('pop'); buzz(8); addToCalendar(pl); }}>カレンダーに追加</button>
+<button type="button" onClick={() => { setGoPlaceId(null); shareTogether([pl.id], [pl.id]); }}>友達と選ぶリンクを作る</button>
+<button type="button" onClick={() => share(pl)}>この店をシェア／リンクをコピー</button>
+</div>
 </div>
 <p className="boku-go-note">{placeStatusLabel(pl)}。営業時間は公式で確認してね。</p>
 </div></div>); })()}
