@@ -1,7 +1,7 @@
 import { Fragment, Suspense, lazy, useEffect, useId, useMemo, useRef, useState } from 'react';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 // MapLibre 本体は初回表示を軽くするため動的 import（下の地図初期化 effect）。
-import { Bookmark, Check, Clock, Cloud, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Copy, Instagram, LocateFixed, MapPin, Navigation, Plus, Search, Moon, Route, Share2, Stamp, Sun, Volume2, VolumeX, X, Snowflake, Flower2, Leaf, Heart, Sparkles, RotateCcw, Award, Sunrise, MoonStar, Coffee, Crown, Compass, Route as RouteIcon, Send, Umbrella, Footprints, Map as MapIcon, Palette, ImageDown, AtSign, SlidersHorizontal } from 'lucide-react';
+import { Bookmark, Check, Clock, Cloud, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Copy, Instagram, LocateFixed, MapPin, Navigation, Plus, Search, Moon, Route, Share2, Stamp, Sun, Volume2, VolumeX, X, Snowflake, Flower2, Leaf, Heart, Sparkles, RotateCcw, Award, Sunrise, MoonStar, Coffee, Crown, Compass, Route as RouteIcon, Send, Umbrella, Footprints, Map as MapIcon, Palette, ImageDown, AtSign, SlidersHorizontal, Download, Upload } from 'lucide-react';
 import { PLACES, PREFECTURES } from './data.js';
 import { FEATURES, PASS_REASONS, featureForDate, formatMinutes, isClosedPlace, isOpenAt, parseHours, placeStatusLabel, socialFreshness, travelMinutes } from './editorial.js';
 import { attachWeightedScroll, weightedScrollTo } from './weighted-scroll.js';
@@ -1112,8 +1112,8 @@ export default function App() {
   const [dockScrolling, setDockScrolling] = useState(false);
   const dockScrollTimerRef = useRef(null);
   const notePaneScroll = () => { setDockScrolling(true); clearTimeout(dockScrollTimerRef.current); dockScrollTimerRef.current = setTimeout(() => setDockScrolling(false), 700); };
-  const [firstHint, setFirstHint] = useState(() => storageGet('boku-map-first-hint') !== 'seen' && !new URLSearchParams(window.location.search).get('together') && !new URLSearchParams(window.location.search).get('place'));
-  const dismissFirstHint = () => { setFirstHint((v) => { if (v) storageSet('boku-map-first-hint', 'seen'); return false; }); };
+  const [isFirstVisit] = useState(() => storageGet('boku-map-first-hint') !== 'seen' && sessionGet('boku-map-first-hint') !== 'seen');
+  useEffect(() => { storageSet('boku-map-first-hint', 'seen'); sessionSet('boku-map-first-hint', 'seen'); }, []);
   const [mapsPref, setMapsPref] = useState(() => storageGet('boku-map-maps-pref') || (/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent) ? 'apple' : 'google'));
   const chooseMaps = (which) => { setMapsPref(which); storageSet('boku-map-maps-pref', which); };
   const [prefPulse, setPrefPulse] = useState(null); // 行った瞬間に県が色づく演出
@@ -2327,6 +2327,34 @@ active
 : 'boku-chip border border-neutral-300 bg-white text-neutral-500'
 }`;
 
+const renderWeeklyFeature = () => {
+if (course || savedOnly || savedMapOnly) return null;
+const feature = FEATURES.find((item) => item.id === featureId) || featureForDate(now);
+const featurePlaces = feature.ids.map((id) => PLACES.find((pl) => pl.id === id)).filter(Boolean);
+return (
+<div className={`boku-feature ${isFirstVisit ? 'is-first-visit' : 'is-returning'}`} role="region" aria-label={`今週の九州 ${feature.title}`}>
+<div className="boku-feature-head">
+<span><span className="boku-caption">今週の九州</span><strong>{feature.title}</strong><small>{feature.note}</small></span>
+<button type="button" aria-expanded={featureArchiveOpen} onClick={() => { play('chip'); buzz(8); setFeatureArchiveOpen((v) => !v); }}>過去の特集</button>
+</div>
+<div className="boku-feature-people">
+{featurePlaces.map((pl) => (
+<button key={pl.id} type="button" onClick={() => focusPlace(pl)} aria-label={`${pl.person} ${pl.name}を見る`}>
+<span aria-hidden="true" className="boku-photo-frame boku-owner-frame" style={catVars(pl.category)}><OwnerAvatar place={pl} photo={ownerPhotos[pl.id]} /></span>
+<strong>{pl.person}</strong><small>{pl.prefecture}・{pl.city}</small>
+</button>
+))}
+</div>
+{featureArchiveOpen && (
+<div className="boku-feature-archive" role="group" aria-label="過去の特集">
+{FEATURES.map((item) => (
+<button key={item.id} type="button" aria-pressed={feature.id === item.id} onClick={() => { setFeatureId(item.id); play('chip'); buzz(8); }}>{item.title}</button>
+))}
+</div>
+)}
+</div>
+);
+};
 return (
 <div className={`relative flex h-full flex-col text-[#0a0a0a] season-${season} ${night ? 'boku-night bg-neutral-950 text-neutral-100' : 'bg-[#fafafa]'}`}>
 {seasonOn && !reducedMotion && (
@@ -2625,7 +2653,7 @@ aria-label="BOKU MAPの店リスト先頭へ戻る"
 <span className="boku-settings-wrap">
 <button
 onClick={() => { play('chip'); buzz(8); setShowSettings((v) => !v); }}
-aria-label="設定を開く（夜の地図・音・称号）"
+aria-label="設定を開く（夜の地図・音・称号・記録）"
 aria-expanded={showSettings}
 aria-haspopup="true"
 className="inline-flex items-center rounded-full border border-white/40 p-2"
@@ -2648,6 +2676,15 @@ className="inline-flex items-center rounded-full border border-white/40 p-2"
 <span className="inline-flex items-center gap-2"><Award size={15} /> 称号</span>
 <span className="boku-settings-state">{unlockedBadges.length}/{BADGE_DEFS.length}</span>
 </button>
+<button type="button" role="menuitem" onClick={() => { setShowSettings(false); play('pop'); buzz(8); exportVisitRecords(); }} className="boku-settings-row">
+<span className="inline-flex items-center gap-2"><Download size={15} /> 記録を書き出す</span>
+<span className="boku-settings-state">JSON</span>
+</button>
+<button type="button" role="menuitem" onClick={() => { play('pop'); buzz(8); importRecordsRef.current?.click(); }} className="boku-settings-row">
+<span className="inline-flex items-center gap-2"><Upload size={15} /> 記録を読み込む</span>
+<span className="boku-settings-state">JSON</span>
+</button>
+<input ref={importRecordsRef} type="file" accept="application/json,.json" className="boku-visually-hidden" aria-label="会えた記録のファイルを選ぶ" onChange={(e) => { importVisitRecords(e.target.files?.[0]); e.target.value = ''; setShowSettings(false); }} />
 </span>
 </>
 )}
@@ -2674,7 +2711,7 @@ className="boku-chip inline-flex w-11 shrink-0 items-center justify-center round
 >
 <Search size={17} />
 </button>
-<button onClick={() => { play('drop'); buzz(10); setNow(new Date()); setPickStep(0); setPickGoIds([]); setPickDrag({ x: 0, dragging: false, exiting: false }); setSelectedId(null); setShowSettings(false); setStarted(false); }} aria-label="TODAY'S PICKS、今日の3軒を選ぶ" className="boku-shuffle boku-picks-btn boku-chip-active inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#0a0a0a] px-3 text-sm font-extrabold text-white transition-all duration-300 py-1.5">
+<button onClick={() => { play('drop'); buzz(10); setNow(new Date()); setPickStep(0); setPickGoIds([]); setPickDrag({ x: 0, dragging: false, exiting: false }); setSelectedId(null); setShowSettings(false); setStarted(false); }} aria-label="TODAY'S PICKS、今日の3軒を選ぶ" className={`boku-shuffle boku-picks-btn boku-chip-active${isFirstVisit ? ' is-first-visit' : ''}  inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#0a0a0a] px-3 text-sm font-extrabold text-white transition-all duration-300 py-1.5`}>
 <Sparkles size={15} strokeWidth={1.75} aria-hidden="true" /> <span className="boku-en boku-en-onink">TODAY'S PICKS</span>今日の3軒
 </button>
 </>
@@ -2933,17 +2970,13 @@ className={`boku-action-btn inline-flex items-center gap-1 px-1 py-2 text-[11px]
 
 </div>
 <div ref={pagerRef} className="boku-pager boku-pager-peek" data-panel={panel} onScroll={(e) => { const el = e.currentTarget; const panes = [...el.children]; if (!panes.length) return; let idx = 0; let best = Infinity; panes.forEach((pane, i) => { const d = Math.abs(pane.offsetLeft - el.scrollLeft); if (d < best) { best = d; idx = i; } }); const next = PANEL_KEYS[idx] || 'shops'; setPanel((v) => (v === next ? v : next)); }}>
-<div ref={(el) => { listRef.current = el; paneRefs.current.shops = el; }} onScroll={(e) => { const y = e.currentTarget.scrollTop; setListCompact((v) => (y > 28 ? true : y < 6 ? false : v)); notePaneScroll(); if (y > 24) dismissFirstHint(); persistUiState(); }} className={`boku-pane boku-pane-shops ${selected ? 'pb-[408px] sm:pb-28' : 'boku-pane-safe-end'}`}>
+<div ref={(el) => { listRef.current = el; paneRefs.current.shops = el; }} onScroll={(e) => { const y = e.currentTarget.scrollTop; setListCompact((v) => (y > 28 ? true : y < 6 ? false : v)); notePaneScroll(); persistUiState(); }} className={`boku-pane boku-pane-shops ${selected ? 'pb-[408px] sm:pb-28' : 'boku-pane-safe-end'}`}>
 {locateMsg && (
 <p role="status" className="mb-2 rounded-full bg-neutral-200 px-3.5 py-1.5 text-center text-xs font-bold text-neutral-600">
 {locateMsg}
 </p>
 )}
-{firstHint && started && !selected && !course && !togetherOpen && !(savedOnly || savedMapOnly) && !modalOpen && !showInstallHint && (
-<button type="button" className="boku-first-hint" onClick={() => { dismissFirstHint(); play('drop'); buzz(10); setNow(new Date()); setPickStep(0); setPickGoIds([]); setPickDrag({ x: 0, dragging: false, exiting: false }); setSelectedId(null); setShowSettings(false); setStarted(false); }}>
-<span>はじめて？</span><strong>今日の3軒を選ぶ →</strong>
-</button>
-)}
+{isFirstVisit && renderWeeklyFeature()}
 {togetherOpen && togetherIds.length > 0 && (() => {
 const togetherPlaces = togetherIds.map((id) => PLACES.find((pl) => pl.id === id)).filter(Boolean);
 const overlapIds = togetherHostIds.length ? togetherPicked.filter((id) => togetherHostIds.includes(id)) : togetherPicked;
@@ -2987,33 +3020,6 @@ return (
 </div>
 );
 })()}
-{!course && !(savedOnly || savedMapOnly) && (() => {
-const feature = FEATURES.find((item) => item.id === featureId) || featureForDate(now);
-const featurePlaces = feature.ids.map((id) => PLACES.find((pl) => pl.id === id)).filter(Boolean);
-return (
-<div className="boku-feature" role="region" aria-label={`今週の九州 ${feature.title}`}>
-<div className="boku-feature-head">
-<span><span className="boku-caption">今週の九州</span><strong>{feature.title}</strong><small>{feature.note}</small></span>
-<button type="button" aria-expanded={featureArchiveOpen} onClick={() => { play('chip'); buzz(8); setFeatureArchiveOpen((v) => !v); }}>過去の特集</button>
-</div>
-<div className="boku-feature-people">
-{featurePlaces.map((pl) => (
-<button key={pl.id} type="button" onClick={() => focusPlace(pl)} aria-label={`${pl.person} ${pl.name}を見る`}>
-<span aria-hidden="true" className="boku-photo-frame boku-owner-frame" style={catVars(pl.category)}><OwnerAvatar place={pl} photo={ownerPhotos[pl.id]} /></span>
-<strong>{pl.person}</strong><small>{pl.prefecture}・{pl.city}</small>
-</button>
-))}
-</div>
-{featureArchiveOpen && (
-<div className="boku-feature-archive" role="group" aria-label="過去の特集">
-{FEATURES.map((item) => (
-<button key={item.id} type="button" aria-pressed={feature.id === item.id} onClick={() => { setFeatureId(item.id); play('chip'); buzz(8); }}>{item.title}</button>
-))}
-</div>
-)}
-</div>
-);
-})()}
 {(savedOnly || savedMapOnly) && (() => {
 const savedPlaces = PLACES.filter((pl) => saved.includes(pl.id));
 const savedPrefs = new Set(savedPlaces.map((pl) => pl.prefecture)).size;
@@ -3030,7 +3036,7 @@ return (
 ))}
 </span>
 <span className="min-w-0 flex-1">
-{savedPlaces.length > 0 ? <span className="block text-[15px] leading-snug font-extrabold tracking-tight">{savedPrefs}県・{savedPlaces.map((pl) => pl.person).filter(Boolean).slice(0, 3).join('、')}{savedPlaces.length > 3 ? ' ほか' : ''}に会いに行く</span> : <span className="block text-[15px] font-extrabold tracking-tight">気になる店を保存すると、ここに集まる</span>}
+{savedPlaces.length > 0 ? <span className="block text-[15px] leading-snug font-extrabold tracking-tight">{savedPrefs}県の{savedPlaces.length}人に会いに行く</span> : <span className="block text-[15px] font-extrabold tracking-tight">気になる店を保存すると、ここに集まる</span>}
 </span>
 {savedPlaces.length > 0 && <button onClick={shareSavedImage} className="boku-collection-share inline-flex shrink-0 items-center gap-1 px-2 py-2 text-[11px] font-extrabold whitespace-nowrap"><ImageDown size={13} strokeWidth={1.75} /> 画像でシェア</button>}
 </div>
@@ -3094,10 +3100,7 @@ return (
 )}
 {savedPlaces.length > 0 && (
 <div className="boku-collection-actions">
-<button type="button" onClick={() => shareTogether(savedPlaces.map((pl) => pl.id), savedPlaces.map((pl) => pl.id))}>友達と選ぶリンク</button>
-<button type="button" onClick={exportVisitRecords}>記録を書き出す</button>
-<button type="button" onClick={() => importRecordsRef.current?.click()}>記録を読み込む</button>
-<input ref={importRecordsRef} type="file" accept="application/json,.json" className="boku-visually-hidden" aria-label="会えた記録のファイルを選ぶ" onChange={(e) => { importVisitRecords(e.target.files?.[0]); e.target.value = ''; }} />
+<button type="button" className="boku-collection-hero" onClick={() => shareTogether(savedPlaces.map((pl) => pl.id), savedPlaces.map((pl) => pl.id))}>友達と選ぶリンク →</button>
 </div>
 )}
 {visited.length > 0 && (
@@ -3286,6 +3289,7 @@ className={`boku-card-save ${saved.includes(place.id) ? 'is-saved' : ''} ${activ
 })}
 </ul>
 )}
+{!isFirstVisit && renderWeeklyFeature()}
 <div ref={recommendEndRef} className="boku-recommend-end">
 <button type="button" onClick={() => { play('pop'); buzz(10); setShowRequest(true); }} aria-label="BOKUへオススメを紹介する">＋ BOKUへオススメを紹介する →</button>
 </div>
@@ -3293,7 +3297,7 @@ className={`boku-card-save ${saved.includes(place.id) ? 'is-saved' : ''} ${activ
 {PLACES.some((pl) => pl.real) ? `実店${PLACES.filter((pl) => pl.real).length}軒・ほかはBETA版の架空店です（詳細の掲載状態で確認）` : 'BETA版 — 掲載店・店主・住所はすべて架空です'}
 </p>
 </div>
-<div ref={(el) => { paneRefs.current.threads = el; }} onScroll={(e) => { const y = e.currentTarget.scrollTop; setListCompact((v) => (y > 28 ? true : y < 6 ? false : v)); notePaneScroll(); if (y > 24) dismissFirstHint(); persistUiState(); }} className={`boku-pane boku-pane-threads ${selected ? 'pb-[408px] sm:pb-28' : 'boku-pane-safe-end'}`}>
+<div ref={(el) => { paneRefs.current.threads = el; }} onScroll={(e) => { const y = e.currentTarget.scrollTop; setListCompact((v) => (y > 28 ? true : y < 6 ? false : v)); notePaneScroll(); persistUiState(); }} className={`boku-pane boku-pane-threads ${selected ? 'pb-[408px] sm:pb-28' : 'boku-pane-safe-end'}`}>
 <div className={`boku-social-foot ${freshnessClass(THREADS_UPDATED)}`}>
 <div className="flex items-baseline justify-between gap-3">
 <p className="boku-caption">THREADS — @boku_magazine</p>
@@ -3314,7 +3318,7 @@ className={`boku-card-save ${saved.includes(place.id) ? 'is-saved' : ''} ${activ
 <a href={BOKU_THREADS_URL} target="_blank" rel="noreferrer" className="boku-social-more">もっと見る →</a>
 </div>
 </div>
-<div ref={(el) => { paneRefs.current.instagram = el; }} onScroll={(e) => { const y = e.currentTarget.scrollTop; setListCompact((v) => (y > 28 ? true : y < 6 ? false : v)); notePaneScroll(); if (y > 24) dismissFirstHint(); persistUiState(); }} className={`boku-pane boku-pane-instagram ${selected ? 'pb-[408px] sm:pb-28' : 'boku-pane-safe-end'}`}>
+<div ref={(el) => { paneRefs.current.instagram = el; }} onScroll={(e) => { const y = e.currentTarget.scrollTop; setListCompact((v) => (y > 28 ? true : y < 6 ? false : v)); notePaneScroll(); persistUiState(); }} className={`boku-pane boku-pane-instagram ${selected ? 'pb-[408px] sm:pb-28' : 'boku-pane-safe-end'}`}>
 <div className={`boku-social-foot ${freshnessClass(INSTAGRAM_UPDATED)}`}>
 <div className="flex items-baseline justify-between gap-3">
 <p className="boku-caption">INSTAGRAM — @boku_magazine</p>
@@ -3334,7 +3338,7 @@ className={`boku-card-save ${saved.includes(place.id) ? 'is-saved' : ''} ${activ
 <a href={BOKU_INSTAGRAM_URL} target="_blank" rel="noreferrer" className="boku-social-more">もっと見る →</a>
 </div>
 </div>
-<div ref={(el) => { paneRefs.current.note = el; }} onScroll={(e) => { const y = e.currentTarget.scrollTop; setListCompact((v) => (y > 28 ? true : y < 6 ? false : v)); notePaneScroll(); if (y > 24) dismissFirstHint(); persistUiState(); }} className={`boku-pane boku-pane-note ${selected ? 'pb-[408px] sm:pb-28' : 'boku-pane-safe-end'}`}>
+<div ref={(el) => { paneRefs.current.note = el; }} onScroll={(e) => { const y = e.currentTarget.scrollTop; setListCompact((v) => (y > 28 ? true : y < 6 ? false : v)); notePaneScroll(); persistUiState(); }} className={`boku-pane boku-pane-note ${selected ? 'pb-[408px] sm:pb-28' : 'boku-pane-safe-end'}`}>
 <div className={`boku-social-foot ${freshnessClass(NOTE_UPDATED)}`}>
 <div className="flex items-baseline justify-between gap-3">
 <p className="boku-caption">NOTE — BOKU</p>
@@ -3392,7 +3396,7 @@ className={`boku-card-save ${saved.includes(place.id) ? 'is-saved' : ''} ${activ
 
 {!course && !modalOpen && !showSettings && !selected && !recommendEndVisible && !undoAction && !celebration && !prefPulse && !showInstallHint && (
 <button
-onClick={() => { play('pop'); buzz(10); dismissFirstHint(); setShowRequest(true); }}
+onClick={() => { play('pop'); buzz(10); setShowRequest(true); }}
 aria-label="BOKUへオススメを紹介する"
 className={`boku-request-fab boku-recommend-thin is-dock-secondary fixed z-[900] flex items-center gap-2 rounded-full py-2 pr-3.5 pl-2 text-left${(savedOnly || savedMapOnly || togetherOpen || dockScrolling || panel !== 'shops') ? ' is-mini' : ''}`}
 >

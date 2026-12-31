@@ -368,10 +368,6 @@
 .boku-request-fab.is-mini{width:44px!important;height:44px!important;min-height:44px;padding:7px!important;justify-content:center;opacity:.92}
 .boku-request-fab.is-mini{overflow:hidden}
 .boku-request-fab.boku-recommend-thin.is-mini>span.boku-dock-label{display:none!important}
-.boku-first-hint{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(66px + env(safe-area-inset-bottom));z-index:899;display:flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border:1.5px solid #111110;border-radius:999px;background:#111110;color:#fff;font-size:12.5px;font-weight:900;box-shadow:0 8px 24px rgba(17,17,16,.28);white-space:nowrap;animation:boku-first-hint-in .6s cubic-bezier(.22,1,.36,1) both}
-.boku-first-hint span{opacity:.65;font-weight:800}
-.boku-night .boku-first-hint{background:#fafafa;color:#111110;border-color:#fafafa}
-@keyframes boku-first-hint-in{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
 .boku-quiet-actions{display:flex;flex-wrap:wrap;gap:2px 16px;margin-top:10px}
 .boku-quiet-actions button,.boku-quiet-actions a{min-height:44px;padding:0 2px;font-size:12px;font-weight:900;text-decoration:underline;text-underline-offset:4px;text-align:left}
 .boku-quiet-actions button:disabled{opacity:.35}
@@ -389,7 +385,7 @@
 .boku-night .boku-course-toggle button{border-color:#4a4a44}
 .boku-night .boku-course-toggle button.is-active{background:#fafafa;color:#111110}
 .boku-social-loading{padding:14px 2px;font-size:12px;font-weight:800;color:#8a8578;list-style:none}
-@media(prefers-reduced-motion:reduce){.boku-request-fab,.boku-first-hint{transition:none;animation:none}}
+@media(prefers-reduced-motion:reduce){.boku-request-fab{transition:none;animation:none}}
 
 /* --- 2027-01-01 P0: night contrast / dedupe / weekend slots --- */
 /* 夜の面を少し上げ、真っ黒に沈まない墨色へ。昼はそのまま。 */
@@ -414,16 +410,11 @@
 .boku-night .boku-pref-progress .text-neutral-500{color:#a8a29e}
 /* 初回ヒントは浮かせない。リスト先頭の一列として置き、カードにも
    ドックにも重ならない。 */
-.boku-first-hint{position:static;transform:none;left:auto;bottom:auto;width:100%;justify-content:center;margin:0 0 10px;box-shadow:none;animation:boku-first-hint-fade .5s cubic-bezier(.22,1,.36,1) both}
-@keyframes boku-first-hint-fade{from{opacity:0}to{opacity:1}}
-@media(prefers-reduced-motion:reduce){.boku-first-hint{animation:none}}
 .boku-collection-paper .boku-course-quote{color:inherit}
 .boku-pref-progress{flex-wrap:nowrap}
 .boku-pref-progress .boku-pref-seg{flex:1 1 0;min-width:0}
 .boku-pref-progress>span{white-space:nowrap}
 .boku-night .boku-quiet-actions button,.boku-night .boku-quiet-actions a{background:transparent;color:#fafafa}
-.boku-first-hint{background:transparent;color:#111110;border-color:rgba(17,17,16,.45)}
-.boku-night .boku-first-hint{background:transparent;color:#fafafa;border-color:rgba(250,250,250,.5)}
 .boku-pref-progress{display:flex!important;flex-wrap:nowrap!important;align-items:center}
 .boku-pref-progress .boku-pref-seg{flex:1 1 0%!important;min-width:0!important;width:auto!important}
 .boku-pref-progress .boku-pref-seg{position:relative;height:44px;border-top:0;background:transparent}
@@ -431,3 +422,19 @@
 .boku-pref-progress .boku-pref-seg.is-visited::after{background:#111110}
 .boku-night .boku-pref-progress .boku-pref-seg::after{background:#45453f}
 .boku-night .boku-pref-progress .boku-pref-seg.is-visited::after{background:#fafafa}
+
+/* --- 2027-01-01 P0 1-2: one entrance / MY LIST hero --- */
+/* 初回だけPICKS自体を静かに目立たせる。別ヒント行は置かない。 */
+.boku-picks-btn.is-first-visit{box-shadow:0 0 0 2px #fafafa,0 0 0 4px #111110;animation:boku-first-picks 1.8s ease-in-out 2}
+.boku-night .boku-picks-btn.is-first-visit{box-shadow:0 0 0 2px #151513,0 0 0 4px #fafafa}
+@keyframes boku-first-picks{0%,100%{box-shadow:0 0 0 2px #fafafa,0 0 0 3px rgba(17,17,16,.45)}50%{box-shadow:0 0 0 2px #fafafa,0 0 0 5px #111110}}
+.boku-night .boku-picks-btn.is-first-visit{animation-name:boku-first-picks-night}
+@keyframes boku-first-picks-night{0%,100%{box-shadow:0 0 0 2px #151513,0 0 0 3px rgba(250,250,250,.5)}50%{box-shadow:0 0 0 2px #151513,0 0 0 5px #fafafa}}
+@media(prefers-reduced-motion:reduce){.boku-picks-btn.is-first-visit{animation:none}}
+/* 再訪では店リストの後ろ。余白だけ整え、特集自体は残す。 */
+.boku-feature.is-returning{margin-top:14px}
+/* MY LISTの主役は友達リンクだけ。記録の書き出し/読み込みは設定へ。 */
+.boku-collection-actions .boku-collection-hero{display:flex;align-items:center;justify-content:center;width:calc(100% - 56px);min-height:48px;border-radius:999px;border-color:#111110;background:#111110;color:#fff;font-size:13px}
+.boku-night .boku-collection-actions .boku-collection-hero{border-color:#fafafa;background:#fafafa;color:#111110}
+.boku-settings-pop{width:224px;max-width:calc(100vw - 24px)}
+.boku-settings-row>span:first-child{white-space:nowrap}

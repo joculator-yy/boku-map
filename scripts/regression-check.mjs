@@ -42,7 +42,9 @@ const requiredAppText = [
   '写真はInstagramで',
   '掲載状態',
   '推す人の許可',
-  'boku-first-hint',
+  'isFirstVisit',
+  'renderWeeklyFeature',
+  'boku-collection-hero',
   '今日の3軒を選ぶ',
   'is-mini',
   'boku-quiet-actions',
@@ -77,7 +79,9 @@ const requiredCss = [
   '.boku-filter-tools',
   'padding:10px 22px 52px',
   '.boku-request-fab.is-mini',
-  '.boku-first-hint',
+  '.boku-picks-btn.is-first-visit',
+  '.boku-feature.is-returning',
+  '.boku-collection-hero',
   '.boku-quiet-actions',
   '.boku-pane-safe-end',
 ];
@@ -115,7 +119,16 @@ check(app.indexOf('boku-people-link-compact') < app.indexOf('boku-sheet-judge'),
 // 2027-01-01 P0: night contrast / dedupe / weekend slots / inline hint
 check(css.includes('.boku-night .boku-go-actions .boku-go-hero{color:#111110;background:#fafafa'), 'night GO hero should stay high contrast');
 check(css.includes('.boku-card-save{background:transparent!important'), 'card save should not render as a dark disc');
-check(css.includes('.boku-first-hint{position:static'), 'first hint should sit in flow, not float over cards/dock');
+check(!app.includes('boku-first-hint') && !css.includes('.boku-first-hint') && !app.includes('はじめて？'), 'duplicate first hint row should stay removed');
+check(app.includes('{isFirstVisit && renderWeeklyFeature()}'), 'weekly feature should sit at top on first visit');
+check(app.includes('{!isFirstVisit && renderWeeklyFeature()}'), 'weekly feature should move behind shop list on return visits');
+check(app.indexOf('{!isFirstVisit && renderWeeklyFeature()}') > app.indexOf('data-place-card'), 'returning weekly feature should render after shop cards');
+check(css.includes('@media(prefers-reduced-motion:reduce){.boku-picks-btn.is-first-visit{animation:none}}'), 'first-visit PICKS emphasis should respect reduced motion');
+check(app.includes('{savedPrefs}県の{savedPlaces.length}人に会いに行く'), 'MY LIST heading should be the short people count');
+check(!app.includes("savedPlaces.map((pl) => pl.person).filter(Boolean).slice(0, 3)"), 'MY LIST heading should not list owner names');
+check((app.match(/記録を書き出す/g) || []).length === 1 && app.indexOf('記録を書き出す') < app.indexOf('boku-controls'), 'record export should live only in settings');
+check((app.match(/記録を読み込む/g) || []).length === 1 && app.indexOf('記録を読み込む') < app.indexOf('boku-controls'), 'record import should live only in settings');
+check(app.includes('className="boku-collection-hero"'), 'MY LIST friend link should be the single hero action');
 check(!app.includes('MY LIST {savedPlaces.length}軒'), 'MY LIST heading should not duplicate the top chip');
 check(app.includes('訪れた県 {visitedPrefs.size}/7'), 'prefecture progress should be one quiet line');
 check(app.includes('直近の週末から選んでね'), 'promise slots should be the coming weekend');
