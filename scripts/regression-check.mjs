@@ -134,6 +134,15 @@ check(app.includes('訪れた県 {visitedPrefs.size}/7'), 'prefecture progress s
 check(app.includes('直近の週末から選んでね'), 'promise slots should be the coming weekend');
 check(!app.includes('[1, 3].flatMap'), 'promise slots should not skip a day');
 
+// 2027-01-01 site three: card status / quiet top / dock idle
+check(app.includes('boku-card-status') && css.includes('.boku-card-status'), 'card status line missing');
+check(app.includes('cardStatus(place, previewDate, timePreview, mapHour)'), 'card status should follow time rail preview');
+check(app.includes("myPos && place.dist != null ? `車で約"), 'card travel estimate should need location permission');
+check(app.indexOf('boku-filter-near-row') < app.indexOf('boku-chip-row'), 'near sort should live on search/filter side');
+check((app.match(/近い順 ✓/g) || []).length === 1, 'near sort button should appear once');
+check(app.includes('useState(true)') && app.includes('ref.accum >= 24') && app.includes('}, 900)'), 'dock should start mini, shrink after real scroll, expand after idle');
+check(css.includes('.boku-chip-row{gap:14px}'), 'prefecture tabs should show more at 390px');
+
 if (existsSync(new URL('dist/index.html', root))) {
   const distFiles = readdirSync(new URL('dist/assets/', root));
   const bundle = distFiles

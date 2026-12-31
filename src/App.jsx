@@ -985,6 +985,11 @@ function nextOpenLabel(place, date = new Date()) {
   }
   return '';
 }
+function cardStatus(place, date, preview, hour) {
+  const st = openStatus(place, date); if (!st) return null;
+  const label = st.open || isClosedPlace(place) || place.temporaryClosure ? st.label : nextOpenLabel(place, date) || st.label;
+  return { label: preview ? `${hour}時・${label}` : label, open: st.open };
+}
 const escapeHtml = (value) => String(value || '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const freshnessClass = (updated) => socialFreshness(updated).className;
 let styleBokuMapFn = null; // map-style.js は地図初期化時に動的 import
@@ -1109,9 +1114,18 @@ export default function App() {
     return () => { live = false; clearTimeout(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [panel !== 'shops']);
-  const [dockScrolling, setDockScrolling] = useState(false);
+  const [dockScrolling, setDockScrolling] = useState(true);
   const dockScrollTimerRef = useRef(null);
-  const notePaneScroll = () => { setDockScrolling(true); clearTimeout(dockScrollTimerRef.current); dockScrollTimerRef.current = setTimeout(() => setDockScrolling(false), 700); };
+  const dockScrollRef = useRef({ y: 0, accum: 0 });
+  const notePaneScroll = (y = null) => {
+    const ref = dockScrollRef.current;
+    if (y != null) ref.accum += Math.abs(y - ref.y);
+    if (y != null) ref.y = y;
+    if (ref.accum >= 24) setDockScrolling(true);
+    clearTimeout(dockScrollTimerRef.current);
+    dockScrollTimerRef.current = setTimeout(() => { ref.accum = 0; setDockScrolling(false); }, 900);
+  };
+  useEffect(() => { notePaneScroll(); return () => clearTimeout(dockScrollTimerRef.current); }, []);
   const [isFirstVisit] = useState(() => storageGet('boku-map-first-hint') !== 'seen' && sessionGet('boku-map-first-hint') !== 'seen');
   useEffect(() => { storageSet('boku-map-first-hint', 'seen'); sessionSet('boku-map-first-hint', 'seen'); }, []);
   const [mapsPref, setMapsPref] = useState(() => storageGet('boku-map-maps-pref') || (/iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent) ? 'apple' : 'google'));
@@ -2706,10 +2720,11 @@ className="inline-flex items-center rounded-full border border-white/40 p-2"
 <>
 <button
 onClick={() => { play('chip'); buzz(8); setSearchOpen(true); }}
-aria-label="店名・朝・夜・うつわ・気分で探す"
-className="boku-chip inline-flex w-11 shrink-0 items-center justify-center rounded-full border border-neutral-300 bg-white text-neutral-600"
+aria-label={nearSort ? '店名・朝・夜・うつわ・気分で探す（近い順中）' : '店名・朝・夜・うつわ・気分で探す'}
+className={`boku-chip relative inline-flex w-11 shrink-0 items-center justify-center rounded-full border border-neutral-300 bg-white text-neutral-600${nearSort ? ' is-near-active' : ''}`}
 >
 <Search size={17} />
+{nearSort && <span className="boku-near-dot" aria-hidden="true" />}
 </button>
 <button onClick={() => { play('drop'); buzz(10); setNow(new Date()); setPickStep(0); setPickGoIds([]); setPickDrag({ x: 0, dragging: false, exiting: false }); setSelectedId(null); setShowSettings(false); setStarted(false); }} aria-label="TODAY'S PICKS、今日の3軒を選ぶ" className={`boku-shuffle boku-picks-btn boku-chip-active${isFirstVisit ? ' is-first-visit' : ''}  inline-flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[#0a0a0a] px-3 text-sm font-extrabold text-white transition-all duration-300 py-1.5`}>
 <Sparkles size={15} strokeWidth={1.75} aria-hidden="true" /> <span className="boku-en boku-en-onink">TODAY'S PICKS</span>今日の3軒
@@ -2728,7 +2743,12 @@ className="boku-chip inline-flex w-11 shrink-0 items-center justify-center round
 ))}
 </div>
 <div className="boku-filter-tools">
+<div className="boku-filter-near-row">
+<button onClick={locate} aria-pressed={nearSort} disabled={locating} title={nearSort ? '通常順に戻す' : '現在地から近い順に並べる'} className={`${chip(nearSort)} boku-near-sort`} aria-label={nearSort ? '近い順を解除して通常順に戻す' : '現在地から近い順に並べる'}>
+<LocateFixed size={13} strokeWidth={1.75} className={locating ? 'animate-pulse' : ''} /> {locating ? '取得中…' : nearSort ? '近い順 ✓' : '近い順'}
+</button>
 <button type="button" onClick={() => { play('drop'); buzz(10); setShowMoods(true); }} aria-label="気分で3軒巡るコースを作る" className="boku-filter-mood">気分で3軒巡る →</button>
+</div>
 {!course && (
 <div className="boku-budget" role="group" aria-label="残り時間で店を探す">
 <span>あと</span>
@@ -2746,7 +2766,7 @@ className="boku-chip inline-flex w-11 shrink-0 items-center justify-center round
 )}
 </div>
 </>)}
-{/* 2行目: MY LISTは固定、近い順を先頭に県が横に流れる。選択中は中央へ寄せる */}
+{/* 2行目: MY LISTは固定、県だけが横に流れる。近い順は検索側。 */}
 <div className={`boku-filter-bar flex items-center transition-all duration-300 ${controlsCompact ? 'mt-0 max-h-0 opacity-0 pointer-events-none' : 'mt-1 max-h-9 opacity-100'}`} aria-hidden={controlsCompact}>
 <button onClick={() => {
 play('chip'); buzz(8);
@@ -2758,9 +2778,6 @@ if (!next || saved.length) fitPlaces(mapRef.current, next ? PLACES.filter((pl) =
 </button>
 <span aria-hidden="true" className="boku-filter-divider" />
 <div ref={chipRowRef} className="boku-chip-row boku-scroll-fade flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto">
-<button onClick={locate} data-scroll-active={nearSort} aria-pressed={nearSort} disabled={locating} title={nearSort ? '通常順に戻す' : '現在地から近い順に並べる'} className={`${chip(nearSort)} boku-near-sort`} aria-label={nearSort ? '近い順を解除して通常順に戻す' : '現在地から近い順に並べる'}>
-<LocateFixed size={13} strokeWidth={1.75} className={locating ? 'animate-pulse' : ''} /> {locating ? '取得中…' : nearSort ? '近い順 ✓' : '近い順'}
-</button>
 {PREFECTURES.map((pref) => (
 <button
 key={pref}
@@ -2970,7 +2987,7 @@ className={`boku-action-btn inline-flex items-center gap-1 px-1 py-2 text-[11px]
 
 </div>
 <div ref={pagerRef} className="boku-pager boku-pager-peek" data-panel={panel} onScroll={(e) => { const el = e.currentTarget; const panes = [...el.children]; if (!panes.length) return; let idx = 0; let best = Infinity; panes.forEach((pane, i) => { const d = Math.abs(pane.offsetLeft - el.scrollLeft); if (d < best) { best = d; idx = i; } }); const next = PANEL_KEYS[idx] || 'shops'; setPanel((v) => (v === next ? v : next)); }}>
-<div ref={(el) => { listRef.current = el; paneRefs.current.shops = el; }} onScroll={(e) => { const y = e.currentTarget.scrollTop; setListCompact((v) => (y > 28 ? true : y < 6 ? false : v)); notePaneScroll(); persistUiState(); }} className={`boku-pane boku-pane-shops ${selected ? 'pb-[408px] sm:pb-28' : 'boku-pane-safe-end'}`}>
+<div ref={(el) => { listRef.current = el; paneRefs.current.shops = el; }} onScroll={(e) => { const y = e.currentTarget.scrollTop; setListCompact((v) => (y > 28 ? true : y < 6 ? false : v)); notePaneScroll(y); persistUiState(); }} className={`boku-pane boku-pane-shops ${selected ? 'pb-[408px] sm:pb-28' : 'boku-pane-safe-end'}`}>
 {locateMsg && (
 <p role="status" className="mb-2 rounded-full bg-neutral-200 px-3.5 py-1.5 text-center text-xs font-bold text-neutral-600">
 {locateMsg}
@@ -3220,6 +3237,8 @@ className="boku-chip mt-3 rounded-full border border-neutral-300 bg-white px-4 p
 <ul key={`${prefecture}-${category}-${savedOnly}-${query}-${nearSort}`} className="flex flex-col gap-1.5 sm:grid sm:grid-cols-2 sm:gap-3 lg:grid-cols-3">
 {places.map((place, idx) => {
 const active = place.id === selectedId;
+const cardSt = cardStatus(place, previewDate, timePreview, mapHour);
+const cardTravel = myPos && place.dist != null ? `車で約${formatMinutes(travelMinutes(place.dist))}` : '';
 return (
 <li key={place.id} className="boku-row boku-card-wrap" style={{ animationDelay: `${Math.min(idx, 12) * 26}ms` }}>
 <button
@@ -3241,7 +3260,7 @@ onClick={(e) => {
 }}
 onContextMenu={(e) => e.preventDefault()}
 aria-pressed={active}
-aria-label={`${place.name}の詳細を開く。2回タップで店主の声${saved.includes(place.id) ? '。保存済み' : ''}${visited.includes(place.id) ? '。訪れた' : ''}`}
+aria-label={`${place.name}の詳細を開く。${cardSt ? `${cardSt.label}。` : ''}2回タップで店主の声${saved.includes(place.id) ? '。保存済み' : ''}${visited.includes(place.id) ? '。訪れた' : ''}`}
 style={catVars(place.category)}
 className={`boku-place-card relative flex min-h-[76px] w-full items-center gap-3 rounded-2xl border p-2.5 text-left shadow-sm transition sm:min-h-[96px] sm:p-4 ${place.id === focusId && !active ? 'boku-card-focus ' : ''}${
 active
@@ -3268,9 +3287,15 @@ active
 <span className="boku-card-name block">{place.name}</span>
 <span className={`boku-card-meta block ${active ? 'text-neutral-300' : 'text-neutral-500'}`}>
 {place.prefecture}・{place.city}{place.person ? `｜${place.person}` : ''}
-{place.dist != null ? `｜${place.dist < 1 ? `${Math.round(place.dist * 1000)}m` : `${place.dist.toFixed(1)}km`}` : ''}{place.total ? `｜移動＋滞在 約${formatMinutes(place.total)}` : ''}{timePreview ? `｜${mapHour}時は${isOpenAt(place, previewDate) ? '開いてる' : '閉まってる'}` : ''}
+{place.total ? `｜移動＋滞在 約${formatMinutes(place.total)}` : ''}
 {visited.includes(place.id) ? <span className={`boku-visited-inline ${actionPulse?.id === place.id && actionPulse.type === 'visited' ? 'is-action-pulse' : ''}`}>｜VISITED 訪れた</span> : null}
 </span>
+{cardSt && (
+<span className={`boku-card-status${cardSt.open ? ' is-open' : ''}`}>
+<span className="boku-card-status-dot" aria-hidden="true" />
+<span>{cardSt.label}{cardTravel ? `・${cardTravel}` : ''}</span>
+</span>
+)}
 </span>
 </button>
 <button
@@ -3297,7 +3322,7 @@ className={`boku-card-save ${saved.includes(place.id) ? 'is-saved' : ''} ${activ
 {PLACES.some((pl) => pl.real) ? `実店${PLACES.filter((pl) => pl.real).length}軒・ほかはBETA版の架空店です（詳細の掲載状態で確認）` : 'BETA版 — 掲載店・店主・住所はすべて架空です'}
 </p>
 </div>
-<div ref={(el) => { paneRefs.current.threads = el; }} onScroll={(e) => { const y = e.currentTarget.scrollTop; setListCompact((v) => (y > 28 ? true : y < 6 ? false : v)); notePaneScroll(); persistUiState(); }} className={`boku-pane boku-pane-threads ${selected ? 'pb-[408px] sm:pb-28' : 'boku-pane-safe-end'}`}>
+<div ref={(el) => { paneRefs.current.threads = el; }} onScroll={(e) => { const y = e.currentTarget.scrollTop; setListCompact((v) => (y > 28 ? true : y < 6 ? false : v)); notePaneScroll(y); persistUiState(); }} className={`boku-pane boku-pane-threads ${selected ? 'pb-[408px] sm:pb-28' : 'boku-pane-safe-end'}`}>
 <div className={`boku-social-foot ${freshnessClass(THREADS_UPDATED)}`}>
 <div className="flex items-baseline justify-between gap-3">
 <p className="boku-caption">THREADS — @boku_magazine</p>
@@ -3318,7 +3343,7 @@ className={`boku-card-save ${saved.includes(place.id) ? 'is-saved' : ''} ${activ
 <a href={BOKU_THREADS_URL} target="_blank" rel="noreferrer" className="boku-social-more">もっと見る →</a>
 </div>
 </div>
-<div ref={(el) => { paneRefs.current.instagram = el; }} onScroll={(e) => { const y = e.currentTarget.scrollTop; setListCompact((v) => (y > 28 ? true : y < 6 ? false : v)); notePaneScroll(); persistUiState(); }} className={`boku-pane boku-pane-instagram ${selected ? 'pb-[408px] sm:pb-28' : 'boku-pane-safe-end'}`}>
+<div ref={(el) => { paneRefs.current.instagram = el; }} onScroll={(e) => { const y = e.currentTarget.scrollTop; setListCompact((v) => (y > 28 ? true : y < 6 ? false : v)); notePaneScroll(y); persistUiState(); }} className={`boku-pane boku-pane-instagram ${selected ? 'pb-[408px] sm:pb-28' : 'boku-pane-safe-end'}`}>
 <div className={`boku-social-foot ${freshnessClass(INSTAGRAM_UPDATED)}`}>
 <div className="flex items-baseline justify-between gap-3">
 <p className="boku-caption">INSTAGRAM — @boku_magazine</p>
@@ -3338,7 +3363,7 @@ className={`boku-card-save ${saved.includes(place.id) ? 'is-saved' : ''} ${activ
 <a href={BOKU_INSTAGRAM_URL} target="_blank" rel="noreferrer" className="boku-social-more">もっと見る →</a>
 </div>
 </div>
-<div ref={(el) => { paneRefs.current.note = el; }} onScroll={(e) => { const y = e.currentTarget.scrollTop; setListCompact((v) => (y > 28 ? true : y < 6 ? false : v)); notePaneScroll(); persistUiState(); }} className={`boku-pane boku-pane-note ${selected ? 'pb-[408px] sm:pb-28' : 'boku-pane-safe-end'}`}>
+<div ref={(el) => { paneRefs.current.note = el; }} onScroll={(e) => { const y = e.currentTarget.scrollTop; setListCompact((v) => (y > 28 ? true : y < 6 ? false : v)); notePaneScroll(y); persistUiState(); }} className={`boku-pane boku-pane-note ${selected ? 'pb-[408px] sm:pb-28' : 'boku-pane-safe-end'}`}>
 <div className={`boku-social-foot ${freshnessClass(NOTE_UPDATED)}`}>
 <div className="flex items-baseline justify-between gap-3">
 <p className="boku-caption">NOTE — BOKU</p>

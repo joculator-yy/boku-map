@@ -438,3 +438,14 @@
 .boku-night .boku-collection-actions .boku-collection-hero{border-color:#fafafa;background:#fafafa;color:#111110}
 .boku-settings-pop{width:224px;max-width:calc(100vw - 24px)}
 .boku-settings-row>span:first-child{white-space:nowrap}
+
+.boku-card-status{display:flex;align-items:center;gap:6px;margin-top:4px;padding-right:40px;font-size:11px;line-height:1.35;font-weight:900;color:#57534a;overflow-wrap:break-word}
+.boku-card-status-dot{flex:none;width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.45}
+.boku-card-status.is-open{color:#111110}
+.boku-card-status.is-open .boku-card-status-dot{opacity:1}
+.boku-night .boku-card-status{color:#b5b0a4}.boku-night .boku-card-status.is-open{color:#fafafa}
+.boku-filter-near-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.boku-filter-near-row .boku-near-sort{display:inline-flex;align-items:center;gap:5px}
+.boku-near-dot{position:absolute;top:7px;right:7px;width:6px;height:6px;border-radius:999px;background:#111110}
+.boku-night .boku-near-dot{background:#fafafa}
+.boku-chip-row{gap:14px}
+@media(prefers-reduced-motion:reduce){.boku-request-fab{transition:none;animation:none}}
