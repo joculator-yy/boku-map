@@ -390,3 +390,44 @@
 .boku-night .boku-course-toggle button.is-active{background:#fafafa;color:#111110}
 .boku-social-loading{padding:14px 2px;font-size:12px;font-weight:800;color:#8a8578;list-style:none}
 @media(prefers-reduced-motion:reduce){.boku-request-fab,.boku-first-hint{transition:none;animation:none}}
+
+/* --- 2027-01-01 P0: night contrast / dedupe / weekend slots --- */
+/* 夜の面を少し上げ、真っ黒に沈まない墨色へ。昼はそのまま。 */
+.boku-night{background:#151513}
+.boku-night .boku-controls{background:#151513}
+.boku-night .boku-list,.boku-night .boku-list-head{background:#1a1a18}
+.boku-night .boku-list>div:first-child{background:rgba(26,26,24,.96)}
+.boku-night .boku-modal,.boku-night .boku-sheet-inner{background:#262622}
+.boku-night .boku-feature,.boku-night .boku-together,.boku-night .boku-collection-paper{background:#22221f}
+.boku-night .boku-map-fallback{background:#22221f}
+.boku-night .boku-chip,.boku-night .boku-search{background:#262622;border-color:#45453f}
+/* GOシート主役は夜でもはっきり（白面に墨文字）。暖色は使わない。 */
+.boku-night .boku-go-actions .boku-go-hero{color:#111110;background:#fafafa;border-color:#fafafa}
+.boku-night .boku-go-note{color:#b5b0a4}
+/* 保存ボタン: 44pxの当たり判定は保ち、見た目は静かなアイコンだけ。
+   li>button の面色が黒丸に見えていたので透明に戻す。 */
+.boku-card-save{background:transparent!important;border:none!important;box-shadow:none!important}
+.boku-night .boku-card-save{color:#a8a29e}
+.boku-night .boku-card-save.is-saved{color:#ffb15e}
+/* 県進捗は名前を並べず、細いセグメント＋一列の数字だけ。 */
+.boku-pref-progress .boku-pref-seg{height:26px;border-top-width:3px}
+.boku-night .boku-pref-progress .text-neutral-500{color:#a8a29e}
+/* 初回ヒントは浮かせない。リスト先頭の一列として置き、カードにも
+   ドックにも重ならない。 */
+.boku-first-hint{position:static;transform:none;left:auto;bottom:auto;width:100%;justify-content:center;margin:0 0 10px;box-shadow:none;animation:boku-first-hint-fade .5s cubic-bezier(.22,1,.36,1) both}
+@keyframes boku-first-hint-fade{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.boku-first-hint{animation:none}}
+.boku-collection-paper .boku-course-quote{color:inherit}
+.boku-pref-progress{flex-wrap:nowrap}
+.boku-pref-progress .boku-pref-seg{flex:1 1 0;min-width:0}
+.boku-pref-progress>span{white-space:nowrap}
+.boku-night .boku-quiet-actions button,.boku-night .boku-quiet-actions a{background:transparent;color:#fafafa}
+.boku-first-hint{background:transparent;color:#111110;border-color:rgba(17,17,16,.45)}
+.boku-night .boku-first-hint{background:transparent;color:#fafafa;border-color:rgba(250,250,250,.5)}
+.boku-pref-progress{display:flex!important;flex-wrap:nowrap!important;align-items:center}
+.boku-pref-progress .boku-pref-seg{flex:1 1 0%!important;min-width:0!important;width:auto!important}
+.boku-pref-progress .boku-pref-seg{position:relative;height:44px;border-top:0;background:transparent}
+.boku-pref-progress .boku-pref-seg::after{content:"";position:absolute;left:0;right:0;top:50%;height:3px;margin-top:-1.5px;background:#d8d2c4}
+.boku-pref-progress .boku-pref-seg.is-visited::after{background:#111110}
+.boku-night .boku-pref-progress .boku-pref-seg::after{background:#45453f}
+.boku-night .boku-pref-progress .boku-pref-seg.is-visited::after{background:#fafafa}

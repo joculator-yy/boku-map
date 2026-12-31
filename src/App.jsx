@@ -1450,11 +1450,21 @@ export default function App() {
     }
   };
 
-  const candidateSlots = [1, 3].flatMap((add) => [10, 14].map((hour) => {
-    const d = new Date(now); d.setDate(d.getDate() + add); d.setHours(hour, 0, 0, 0);
-    const label = `${d.getMonth() + 1}/${d.getDate()}（${'日月火水木金土'[d.getDay()]}）${hour === 10 ? '午前' : '午後'}`;
-    return { id: d.toISOString(), date: d, label };
-  }));
+  // 日時候補は直近の週末2日分だけ。過ぎた時間帯は出さない
+  // （例: 金曜なら土・日、土曜の午後なら日・翌土）。
+  const candidateSlots = (() => {
+    const days = [];
+    for (let add = 0; add < 14 && days.length < 2; add += 1) {
+      const d = new Date(now); d.setDate(d.getDate() + add);
+      if (![0, 6].includes(d.getDay())) continue;
+      const slots = [10, 14].map((hour) => {
+        const s = new Date(d); s.setHours(hour, 0, 0, 0);
+        return { id: s.toISOString(), date: s, label: `${s.getMonth() + 1}/${s.getDate()}（${'日月火水木金土'[s.getDay()]}）${hour === 10 ? '午前' : '午後'}` };
+      }).filter((s) => s.date.getTime() > now.getTime() + 30 * 60000);
+      if (slots.length) days.push(slots);
+    }
+    return days.flat();
+  })();
   const sharePromiseImage = async (places, slotLabel) => {
     const blob = await makeShareImage({ title: '約束した店', subtitle: slotLabel || '日時はこれから決める', places });
     const result = await shareImageFile(blob, 'boku-map-promise.png', `BOKU MAPで約束した店${slotLabel ? `｜${slotLabel}` : ''} @boku_magazine`);
@@ -2929,6 +2939,11 @@ className={`boku-action-btn inline-flex items-center gap-1 px-1 py-2 text-[11px]
 {locateMsg}
 </p>
 )}
+{firstHint && started && !selected && !course && !togetherOpen && !(savedOnly || savedMapOnly) && !modalOpen && !showInstallHint && (
+<button type="button" className="boku-first-hint" onClick={() => { dismissFirstHint(); play('drop'); buzz(10); setNow(new Date()); setPickStep(0); setPickGoIds([]); setPickDrag({ x: 0, dragging: false, exiting: false }); setSelectedId(null); setShowSettings(false); setStarted(false); }}>
+<span>はじめて？</span><strong>今日の3軒を選ぶ →</strong>
+</button>
+)}
 {togetherOpen && togetherIds.length > 0 && (() => {
 const togetherPlaces = togetherIds.map((id) => PLACES.find((pl) => pl.id === id)).filter(Boolean);
 const overlapIds = togetherHostIds.length ? togetherPicked.filter((id) => togetherHostIds.includes(id)) : togetherPicked;
@@ -2954,7 +2969,7 @@ return (
 <p className="boku-together-result" role="status">{overlapPlaces.length ? `重なったのは ${overlapPlaces.map((pl) => pl.name).join('、')}` : togetherPicked.length ? 'まだ重なっていない。もう一軒選んでみて' : '行きたい店をタップしてね'}</p>
 {overlapPlaces.length > 0 && (
 <div className="boku-promise" aria-label="約束する日時候補">
-<p><strong>いつ行く？</strong><span>候補を選んでね。空き状況の確認ではないよ</span></p>
+<p><strong>いつ行く？</strong><span>直近の週末から選んでね。空き状況の確認ではないよ</span></p>
 <div className="boku-promise-slots" role="group" aria-label="日時候補">
 {candidateSlots.map((slot) => <button key={slot.id} type="button" aria-pressed={togetherSlot === slot.id} onClick={() => { play('chip'); buzz(8); setTogetherSlot(togetherSlot === slot.id ? '' : slot.id); }}>{slot.label}</button>)}
 </div>
@@ -3015,8 +3030,7 @@ return (
 ))}
 </span>
 <span className="min-w-0 flex-1">
-<span className="block truncate text-[15px] font-extrabold tracking-tight">MY LIST {savedPlaces.length}軒</span>
-{savedPlaces.length > 0 ? <span className="boku-course-quote block text-[11px] font-bold">{savedPrefs}県・{savedPlaces.map((pl) => pl.person).filter(Boolean).slice(0, 3).join('、')}{savedPlaces.length > 3 ? ' ほか' : ''}に会いに行く</span> : <span className="block text-[11px] font-bold text-neutral-500">気になる店を保存すると、ここに集まる</span>}
+{savedPlaces.length > 0 ? <span className="block text-[15px] leading-snug font-extrabold tracking-tight">{savedPrefs}県・{savedPlaces.map((pl) => pl.person).filter(Boolean).slice(0, 3).join('、')}{savedPlaces.length > 3 ? ' ほか' : ''}に会いに行く</span> : <span className="block text-[15px] font-extrabold tracking-tight">気になる店を保存すると、ここに集まる</span>}
 </span>
 {savedPlaces.length > 0 && <button onClick={shareSavedImage} className="boku-collection-share inline-flex shrink-0 items-center gap-1 px-2 py-2 text-[11px] font-extrabold whitespace-nowrap"><ImageDown size={13} strokeWidth={1.75} /> 画像でシェア</button>}
 </div>
@@ -3025,11 +3039,11 @@ return (
 <span>まず1軒、GOしてみて</span><span aria-hidden="true">→</span>
 </button>
 )}
-<div className="mt-2.5 flex items-center gap-1" aria-label={`訪れた県 ${visitedPrefs.size}/7${visitedPrefs.size >= 7 ? '、九州一周' : `、あと${7 - visitedPrefs.size}県`}`}>
+<div className="boku-pref-progress mt-2.5 flex items-center gap-1" aria-label={`訪れた県 ${visitedPrefs.size}/7${visitedPrefs.size >= 7 ? '、九州一周' : `、あと${7 - visitedPrefs.size}県`}`}>
 {PREFECTURES.filter((pf) => pf !== 'すべて').map((pf) => (
-<button key={pf} onClick={() => { if (visitedPrefs.has(pf)) return; play('pop'); buzz(8); setSavedOnly(false); setSavedMapOnly(false); setPrefecture(pf); }} aria-label={visitedPrefs.has(pf) ? `${pf}は訪れた` : `次は${pf}の店を見る`} className={`boku-pref-seg ${visitedPrefs.has(pf) ? 'is-visited' : ''}`}>{pf}</button>
+<button key={pf} onClick={() => { if (visitedPrefs.has(pf)) return; play('pop'); buzz(8); setSavedOnly(false); setSavedMapOnly(false); setPrefecture(pf); }} aria-label={visitedPrefs.has(pf) ? `${pf}は訪れた` : `次は${pf}の店を見る`} title={pf} className={`boku-pref-seg ${visitedPrefs.has(pf) ? 'is-visited' : ''}`} />
 ))}
-<span className="shrink-0 pl-1 text-[10px] font-extrabold text-neutral-500">{visitedPrefs.size >= 7 ? '九州一周' : `あと${7 - visitedPrefs.size}県`}</span>
+<span className="shrink-0 pl-1.5 text-[10.5px] font-extrabold text-neutral-500">訪れた県 {visitedPrefs.size}/7{visitedPrefs.size >= 7 ? '・九州一周' : `・あと${7 - visitedPrefs.size}県`}</span>
 </div>
 {(() => {
 const loopPlaces = PLACES.filter((pl) => saved.includes(pl.id) || visited.includes(pl.id));
@@ -3040,7 +3054,7 @@ if (loopIds.length >= 3) loopIds.push(loopIds[0]); // 一周ラインとして�
 return (
 <div className="boku-my-kyushu" role="img" aria-label={`九州7県のうち${visitedPrefs.size}県を訪れた。保存・訪問した店を線で結んだ小さな地図`}>
 <KyushuMinimap visitedPrefs={visitedPrefs} lineIds={loopIds} />
-<p className="boku-my-kyushu-cap"><span>訪れた県が色づく {visitedPrefs.size}/7</span>{loopPlaces.length >= 2 && <span>保存・訪問を結ぶ線</span>}</p>
+{loopPlaces.length >= 2 && <p className="boku-my-kyushu-cap"><span>保存・訪問を結ぶ線</span></p>}
 </div>
 );
 })()}
@@ -3265,7 +3279,7 @@ aria-label={saved.includes(place.id) ? `${place.name}の保存を外す` : `${pl
 title={saved.includes(place.id) ? '保存済み' : '保存する'}
 className={`boku-card-save ${saved.includes(place.id) ? 'is-saved' : ''} ${active ? 'is-on-active' : ''} ${actionPulse?.id === place.id && actionPulse.type === 'saved' ? 'is-action-pulse' : ''}`}
 >
-<Bookmark size={19} strokeWidth={1.9} aria-hidden="true" className={saved.includes(place.id) ? 'fill-current' : ''} />
+<Bookmark size={17} strokeWidth={1.75} aria-hidden="true" className={saved.includes(place.id) ? 'fill-current' : ''} />
 </button>
 </li>
 );
@@ -3376,11 +3390,6 @@ className={`boku-card-save ${saved.includes(place.id) ? 'is-saved' : ''} ${activ
 </div>
 )}
 
-{firstHint && started && panel === 'shops' && !selected && !course && !togetherOpen && !(savedOnly || savedMapOnly) && !modalOpen && !showInstallHint && (
-<button type="button" className="boku-first-hint" onClick={() => { dismissFirstHint(); play('drop'); buzz(10); setNow(new Date()); setPickStep(0); setPickGoIds([]); setPickDrag({ x: 0, dragging: false, exiting: false }); setSelectedId(null); setShowSettings(false); setStarted(false); }}>
-<span>はじめて？</span><strong>今日の3軒を選ぶ →</strong>
-</button>
-)}
 {!course && !modalOpen && !showSettings && !selected && !recommendEndVisible && !undoAction && !celebration && !prefPulse && !showInstallHint && (
 <button
 onClick={() => { play('pop'); buzz(10); dismissFirstHint(); setShowRequest(true); }}

@@ -112,6 +112,14 @@ check(existsSync(new URL('scripts/validate-pilot.mjs', root)), 'pilot validator 
 check(PLACES.every((place) => !place.real), 'real pilot shop should not be published yet');
 check(app.indexOf('boku-filter-tools') < app.indexOf('boku-panel-tabs'), 'remaining time/hint should live on filter side');
 check(app.indexOf('boku-people-link-compact') < app.indexOf('boku-sheet-judge'), 'people link should sit under owner quote');
+// 2027-01-01 P0: night contrast / dedupe / weekend slots / inline hint
+check(css.includes('.boku-night .boku-go-actions .boku-go-hero{color:#111110;background:#fafafa'), 'night GO hero should stay high contrast');
+check(css.includes('.boku-card-save{background:transparent!important'), 'card save should not render as a dark disc');
+check(css.includes('.boku-first-hint{position:static'), 'first hint should sit in flow, not float over cards/dock');
+check(!app.includes('MY LIST {savedPlaces.length}軒'), 'MY LIST heading should not duplicate the top chip');
+check(app.includes('訪れた県 {visitedPrefs.size}/7'), 'prefecture progress should be one quiet line');
+check(app.includes('直近の週末から選んでね'), 'promise slots should be the coming weekend');
+check(!app.includes('[1, 3].flatMap'), 'promise slots should not skip a day');
 
 if (existsSync(new URL('dist/index.html', root))) {
   const distFiles = readdirSync(new URL('dist/assets/', root));
