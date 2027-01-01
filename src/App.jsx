@@ -780,154 +780,15 @@ function matchesQuery(place, query) {
 // シェア画像: コース／保存マップをCanvasで描いて画像として共有・保存する。
 // 外部送信なし（端末内生成）。1080x1920（Stories縦型 9:16）。
 // 黒い帯に歩く人のBOKUロゴ、余白を広く取り、店名と店主のひとことを主役に。
-function truncateToWidth(ctx, text, maxWidth) {
-  let t = String(text || '');
-  if (ctx.measureText(t).width <= maxWidth) return t;
-  while (t.length > 1 && ctx.measureText(`${t}…`).width > maxWidth) t = t.slice(0, -1);
-  return `${t}…`;
-}
-async function makeShareImage({ title, subtitle, places, numbered = true, progress = null }) {
-  if (!places?.length) return null;
-  try { await document.fonts.ready; } catch {}
-  const W = 1080; const H = 1920; const M = 72;
-  const canvas = document.createElement('canvas');
-  canvas.width = W; canvas.height = H;
-  const ctx = canvas.getContext('2d');
-  const font = (w, size) => `${w} ${size}px "Jost", "Noto Sans JP", sans-serif`;
-  const rr = (x, y, w, h, r) => { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); };
-  // 背景とヘッダー（ロゴ＋BOKU MAP＋今日の九州）
-  ctx.fillStyle = '#fafafa'; ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = '#0a0a0a'; ctx.fillRect(0, 0, W, 232);
-  let textX = M;
-  try {
-    const logo = await new Promise(async (resolve, reject) => {
-      const img = new Image();
-      img.onload = () => resolve(img);
-      img.onerror = reject;
-      img.src = (await import('./boku-logo-data.js')).BOKU_LOGO;
-    });
-    ctx.save(); rr(M, 46, 140, 140, 32); ctx.clip();
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(M, 46, 140, 140);
-    ctx.drawImage(logo, M, 46, 140, 140);
-    ctx.restore();
-    textX = M + 176;
-  } catch { /* ロゴが読めなければ文字だけ */ }
-  ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
-  ctx.fillStyle = '#ffffff'; ctx.font = font(800, 64);
-  ctx.fillText('BOKU MAP', textX, 92);
-  ctx.fillStyle = '#d4d4d4';
-  let subSize = 31; ctx.font = font(700, subSize);
-  while (subSize > 23 && ctx.measureText(subtitle).width > W - textX - M) { subSize -= 1; ctx.font = font(700, subSize); }
-  ctx.fillText(truncateToWidth(ctx, subtitle, W - textX - M), textX, 156);
-  ctx.textAlign = 'right'; ctx.fillStyle = '#ffffff'; ctx.font = font(800, 36);
-  ctx.fillText('@boku_magazine', W - M, 92);
-  ctx.textAlign = 'left';
-  // タイトル
-  ctx.fillStyle = '#0a0a0a'; ctx.font = font(800, 58);
-  ctx.fillText(truncateToWidth(ctx, title, W - M * 2), M, 322);
-  if (progress?.segments?.length) {
-    const gap = 10; const segW = (W - M * 2 - gap * (progress.segments.length - 1)) / progress.segments.length;
-    progress.segments.forEach((seg, i) => {
-      const x = M + i * (segW + gap);
-      ctx.fillStyle = seg.done ? '#0a0a0a' : '#e5e5e5'; rr(x, 356, segW, 46, 23); ctx.fill();
-      ctx.fillStyle = seg.done ? '#ffffff' : '#a3a3a3'; ctx.font = font(800, 25); ctx.textAlign = 'center';
-      ctx.fillText(seg.label, x + segW / 2, 380); ctx.textAlign = 'left';
-    });
-    if (progress.label) { ctx.fillStyle = '#737373'; ctx.font = font(800, 28); ctx.textAlign = 'right'; ctx.fillText(progress.label, W - M, 322); ctx.textAlign = 'left'; }
-  }
-  // ミニマップ（対象店の範囲に寄せ、全店を薄く文脈表示）
-  const mapX = M; const mapY = progress?.segments?.length ? 430 : 392; const mapW = W - M * 2; const mapH = progress?.segments?.length ? 562 : 600;
-  ctx.fillStyle = '#eef1ee'; rr(mapX, mapY, mapW, mapH, 36); ctx.fill();
-  const lngs = places.map((pl) => pl.lng); const lats = places.map((pl) => pl.lat);
-  const padLng = Math.max(0.22, (Math.max(...lngs) - Math.min(...lngs)) * 0.28);
-  const padLat = Math.max(0.18, (Math.max(...lats) - Math.min(...lats)) * 0.28);
-  const minLng = Math.min(...lngs) - padLng; const maxLng = Math.max(...lngs) + padLng;
-  const minLat = Math.min(...lats) - padLat; const maxLat = Math.max(...lats) + padLat;
-  const proj = (pl) => [
-    mapX + ((pl.lng - minLng) / (maxLng - minLng)) * mapW,
-    mapY + (1 - (pl.lat - minLat) / (maxLat - minLat)) * mapH,
-  ];
-  ctx.save(); rr(mapX, mapY, mapW, mapH, 36); ctx.clip();
-  ctx.beginPath();
-  KYUSHU_OUTLINE.forEach(([lng, lat], i) => {
-    const [x, y] = proj({ lng, lat });
-    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-  });
-  ctx.closePath();
-  ctx.fillStyle = 'rgba(255,255,255,.62)'; ctx.fill();
-  if (progress?.visitedPrefs) {
-    // 訪れた県だけ暖色に色づく（輪郭でクリップ済みの範囲内）
-    Object.entries(PREF_POLYGONS).forEach(([pref, poly]) => {
-      ctx.beginPath();
-      poly.forEach(([lng, lat], i) => { const [x, y] = proj({ lng, lat }); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
-      ctx.closePath();
-      if (progress.visitedPrefs.has(pref)) { ctx.fillStyle = 'rgba(194,94,30,.34)'; ctx.fill(); }
-      ctx.strokeStyle = 'rgba(140,132,116,.55)'; ctx.lineWidth = 2; ctx.stroke();
-    });
-  }
-  ctx.beginPath();
-  KYUSHU_OUTLINE.forEach(([lng, lat], i) => {
-    const [x, y] = proj({ lng, lat });
-    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-  });
-  ctx.closePath();
-  ctx.strokeStyle = '#b7beb7'; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.stroke();
-  PLACES.forEach((pl) => {
-    if (places.includes(pl)) return;
-    const [x, y] = proj(pl);
-    ctx.fillStyle = '#c9cdc9';
-    ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI * 2); ctx.fill();
-  });
-  if (places.length >= 2) {
-    ctx.strokeStyle = '#0a0a0a'; ctx.lineWidth = 5; ctx.setLineDash([2, 16]);
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    places.forEach((pl, i) => { const [x, y] = proj(pl); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
-    ctx.stroke(); ctx.setLineDash([]);
-  }
-  places.forEach((pl, i) => {
-    const [x, y] = proj(pl);
-    ctx.fillStyle = '#0a0a0a';
-    ctx.beginPath(); ctx.arc(x, y, 30, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 5; ctx.stroke();
-    ctx.fillStyle = '#ffffff'; ctx.font = font(800, 34); ctx.textAlign = 'center';
-    ctx.fillText(numbered ? String(i + 1) : '★', x, y + 1);
-    ctx.textAlign = 'left';
-  });
-  ctx.restore();
-  // 店リスト（店名・場所と店主・ひとこと）
-  const listTop = mapY + mapH + 56;
-  const footerY = H - 84;
-  const avail = footerY - 56 - listTop;
-  const rowH = Math.min(236, avail / Math.max(places.length, 1));
-  const showQuote = rowH >= 118;
-  places.forEach((pl, i) => {
-    const y = listTop + i * rowH;
-    const cy = y + rowH / 2;
-    ctx.fillStyle = '#0a0a0a';
-    ctx.beginPath(); ctx.arc(M + 28, cy - (showQuote ? rowH * 0.14 : 0), 28, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#ffffff'; ctx.font = font(800, 32); ctx.textAlign = 'center';
-    ctx.fillText(numbered ? String(i + 1) : '★', M + 28, cy - (showQuote ? rowH * 0.14 - 1 : -1));
-    ctx.textAlign = 'left';
-    const tx = M + 84; const tw = W - tx - M;
-    ctx.fillStyle = '#0a0a0a'; ctx.font = font(800, showQuote ? 46 : 38);
-    ctx.fillText(truncateToWidth(ctx, pl.name, tw), tx, y + (showQuote ? rowH * 0.24 : rowH / 2 - 20));
-    ctx.fillStyle = '#737373'; ctx.font = font(700, 29);
-    const meta = `${pl.prefecture}・${pl.city}｜${pl.category}${pl.person ? `｜${pl.person}` : ''}`;
-    ctx.fillText(truncateToWidth(ctx, meta, tw), tx, y + (showQuote ? rowH * 0.52 : rowH / 2 + 24));
-    if (showQuote && pl.quote) {
-      ctx.fillStyle = '#404040'; ctx.font = font(700, 30);
-      ctx.fillText(truncateToWidth(ctx, `「${pl.quote}」`, tw), tx, y + rowH * 0.8);
-    }
-  });
-  // フッター
-  ctx.fillStyle = '#a3a3a3'; ctx.font = font(700, 27);
-  ctx.fillText('BETA版 — 掲載店は架空です', M, footerY);
-  ctx.textAlign = 'right';
-  ctx.fillText('joculator-yy.github.io/boku-map', W - M, footerY);
-  ctx.textAlign = 'left';
-  return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
-}
+// シェア画像生成は遅延チャンク。初期表示を軽く保つ。
+const makeShareImage = async (opts) => (await import('./share-image.js')).makeShareImage({ ...opts, outline: KYUSHU_OUTLINE, polygons: PREF_POLYGONS });
+// 共有文は一つの軸に: 今日、誰に会いに行く？
+const meetShareText = (places, extra = '') => [
+  '今日、誰に会いに行く？',
+  ...places.slice(0, 6).map((pl) => `${pl.person || pl.name}（${pl.prefecture}・${pl.city}）${pl.person ? `｜${pl.name}` : ''}`),
+  extra || null,
+  'あなたは誰に会いに行く？ @boku_magazine',
+].filter(Boolean).join('\n');
 async function shareImageFile(blob, filename, text) {
   if (!blob) return 'failed';
   let file = null;
@@ -1433,11 +1294,8 @@ export default function App() {
     if (!course) return;
     play('pop');
     const mood = MOODS.find((m) => m.id === course.mood);
-    const lines = course.ids.map((id, i) => {
-      const pl = PLACES.find((x) => x.id === id);
-      return pl ? `${i + 1}. ${pl.name}（${pl.prefecture}・${pl.city}）` : null;
-    }).filter(Boolean);
-    const text = `BOKU MAP｜気分コース「${mood?.label || ''}」\n${lines.join('\n')}`;
+    const pts = course.ids.map((id) => PLACES.find((x) => x.id === id)).filter(Boolean);
+    const text = meetShareText(pts, `気分コース「${mood?.label || ''}」で巡る`);
     const url = `${window.location.origin}${window.location.pathname}?course=${course.mood}:${course.ids.join(',')}`;
     if (navigator.share) {
       try { await navigator.share({ title: 'BOKU MAP 気分コース', text, url }); } catch { /* cancelled */ }
@@ -1455,8 +1313,8 @@ export default function App() {
     url.searchParams.set('together', cleanIds.join(','));
     if (hostIds?.length) url.searchParams.set('host', [...new Set(hostIds)].join(','));
     if (guestIds?.length) url.searchParams.set('guest', [...new Set(guestIds)].join(','));
-    const names = cleanIds.map((id) => PLACES.find((pl) => pl.id === id)?.name).filter(Boolean);
-    const text = `BOKU MAPで一緒に選ぼう。\n${names.join(' / ')}\nどれに行きたい？`;
+    const pts = cleanIds.map((id) => PLACES.find((pl) => pl.id === id)).filter(Boolean);
+    const text = meetShareText(pts, '一緒に選ぼう。どれに行きたい？');
     if (navigator.share) {
       try { await navigator.share({ title: 'BOKU MAP 一緒に選ぶ', text, url: url.toString() }); } catch {}
     } else if (await copyText(`${text}\n${url.toString()}`)) {
@@ -1480,8 +1338,8 @@ export default function App() {
     return days.flat();
   })();
   const sharePromiseImage = async (places, slotLabel) => {
-    const blob = await makeShareImage({ title: '約束した店', subtitle: slotLabel || '日時はこれから決める', places });
-    const result = await shareImageFile(blob, 'boku-map-promise.png', `BOKU MAPで約束した店${slotLabel ? `｜${slotLabel}` : ''} @boku_magazine`);
+    const blob = await makeShareImage({ title: '今日、誰に会いに行く？', subtitle: slotLabel ? `約束した日｜${slotLabel}` : '約束した店｜日時はこれから決める', places });
+    const result = await shareImageFile(blob, 'boku-map-promise.png', meetShareText(places, slotLabel ? `約束した日｜${slotLabel}` : '約束した店'));
     if (result === 'downloaded') celebrate('約束の画像を保存したよ');
   };
   const buildItinerary = (savedPlaces, mode) => {
@@ -1518,11 +1376,11 @@ export default function App() {
     const mood = MOODS.find((m) => m.id === course.mood);
     const pts = course.ids.map((id) => PLACES.find((pl) => pl.id === id)).filter(Boolean);
     const blob = await makeShareImage({
-      title: `気分コース「${mood?.label || ''}」`,
-      subtitle: todayKyushuLine(now, weather).full,
+      title: '今日、誰に会いに行く？',
+      subtitle: `気分コース「${mood?.label || ''}」｜${[...new Set(pts.map((pl) => pl.prefecture))].join('・')}`,
       places: pts,
     });
-    const result = await shareImageFile(blob, 'boku-map-course.png', `BOKU MAP｜気分コース「${mood?.label || ''}」 @boku_magazine`);
+    const result = await shareImageFile(blob, 'boku-map-course.png', meetShareText(pts, `気分コース「${mood?.label || ''}」で巡る`));
     if (result === 'downloaded') celebrate('コース画像を保存したよ');
     else if (result === 'failed') celebrate('画像を作れなかった。もう一度試して');
   };
@@ -1546,14 +1404,26 @@ export default function App() {
     const savedPrefs = new Set(pts.map((pl) => pl.prefecture)).size;
     const progress = prefProgress();
     const blob = await makeShareImage({
-      title: `MY LIST ${pts.length}軒`,
-      subtitle: `保存${pts.length}軒・${savedPrefs}県｜訪れた${progress.visitedPrefs.size}/7県`,
+      title: '今日、誰に会いに行く？',
+      subtitle: `MY LIST ${pts.length}軒・${savedPrefs}県｜${[...new Set(pts.map((pl) => pl.prefecture))].join('・')}`,
       places: pts,
       numbered: false,
       progress,
     });
-    const result = await shareImageFile(blob, 'boku-map-saved.png', `MY LISTは${pts.length}軒・${savedPrefs}県。あなたはどこ保存した？ @boku_magazine`);
+    const result = await shareImageFile(blob, 'boku-map-saved.png', meetShareText(pts, `MY LISTは${pts.length}軒・${savedPrefs}県`));
     if (result === 'downloaded') celebrate('MY LISTの画像を保存したよ');
+    else if (result === 'failed') celebrate('画像を作れなかった。もう一度試して');
+  };
+  const sharePicksImage = async (places) => {
+    if (!places?.length) return;
+    play('pop'); buzz(10);
+    const blob = await makeShareImage({
+      title: '今日、誰に会いに行く？',
+      subtitle: `TODAY'S PICKS｜${[...new Set(places.map((pl) => pl.prefecture))].join('・')}`,
+      places,
+    });
+    const result = await shareImageFile(blob, 'boku-map-picks.png', meetShareText(places));
+    if (result === 'downloaded') celebrate('今日の3軒の画像を保存したよ');
     else if (result === 'failed') celebrate('画像を作れなかった。もう一度試して');
   };
   const sharePrefectureImage = async () => {
@@ -1572,7 +1442,7 @@ export default function App() {
       numbered: false,
       progress,
     });
-    const result = await shareImageFile(blob, 'boku-map-kyushu.png', `九州${progress.visitedPrefs.size}/7県。あなたはあと何県？ @boku_magazine`);
+    const result = await shareImageFile(blob, 'boku-map-kyushu.png', meetShareText(pts, `九州${progress.visitedPrefs.size}/7県。あと${7 - progress.visitedPrefs.size}県`));
     if (result === 'downloaded') celebrate('県制覇の画像を保存したよ');
     else if (result === 'failed') celebrate('画像を作れなかった。もう一度試して');
   };
@@ -2348,7 +2218,7 @@ const featurePlaces = feature.ids.map((id) => PLACES.find((pl) => pl.id === id))
 return (
 <div className={`boku-feature ${isFirstVisit ? 'is-first-visit' : 'is-returning'}`} role="region" aria-label={`今週の九州 ${feature.title}`}>
 <div className="boku-feature-head">
-<span><span className="boku-caption">今週の九州</span><strong>{feature.title}</strong><small>{feature.note}</small></span>
+<span><span className="boku-caption">今週の九州{feature.pr ? <em className="boku-feature-pr">PR</em> : null}</span><strong>{feature.title}</strong><small>{feature.note}</small>{feature.sponsor ? <small className="boku-feature-sponsor">Supported by {feature.sponsor}</small> : null}</span>
 <button type="button" aria-expanded={featureArchiveOpen} onClick={() => { play('chip'); buzz(8); setFeatureArchiveOpen((v) => !v); }}>過去の特集</button>
 </div>
 <div className="boku-feature-people">
@@ -2621,7 +2491,8 @@ aria-label={`${pick.name}。カードを右へ運ぶとGO、左へ運ぶとPASS`
 </>
 ) : (
 <div className="boku-pick-face">
-<p className="mt-3 text-[19px] leading-snug font-extrabold tracking-tight">{pickGoPlaces.length ? `GO ${pickGoPlaces.length}軒。` : '今日は、PASSで。'}</p>
+<p className="mt-3 text-[19px] leading-snug font-extrabold tracking-tight">{pickGoPlaces.length ? '今日、誰に会いに行く？' : '今日は、PASSで。'}</p>
+{pickGoPlaces.length > 0 && <p className="boku-pick-result-sub">GO {pickGoPlaces.length}軒｜{pickGoPlaces.map((pl) => pl.person).join('・')}</p>}
 <div className="boku-pick-minimap" role="img" aria-label={pickGoPlaces.length ? `GOした${pickGoPlaces.length}軒の場所を示す九州の小さな地図` : '九州の店の場所を示す小さな地図'}>
 <KyushuMinimap goIds={pickGoIds} />
 </div>
@@ -2639,6 +2510,12 @@ aria-label={`${pick.name}。カードを右へ運ぶとGO、左へ運ぶとPASS`
 )}
 <button onClick={(e) => { e.stopPropagation(); start(e); }} className="boku-pick-pass inline-flex min-h-[50px] flex-1 items-center justify-center text-sm font-extrabold">BOKU MAPを見る</button>
 </div>
+{pickGoPlaces.length > 0 && (
+<div className="boku-pick-share-row">
+<button type="button" onClick={(e) => { e.stopPropagation(); sharePicksImage(pickGoPlaces); }}>画像でシェア</button>
+<a href={`https://www.threads.com/intent/post?text=${encodeURIComponent(meetShareText(pickGoPlaces))}`} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>Threadsで聞く →</a>
+</div>
+)}
 </div>
 )}
 </div>
@@ -2899,6 +2776,7 @@ No.{String(PLACES.findIndex((pl) => pl.id === selected.id) + 1).padStart(2, '0')
 <span><small>{selected.person}が推す人</small><strong>{nextPerson.person}</strong><em>「{selected.recommendNote}」</em></span>
 <span aria-hidden="true">→</span>
 </button>) : null; })()}
+<p className="boku-people-credit">撮影：{selected.photoCredit || 'イメージ写真（BETA版）'}{selected.recommender ? `　・　${selected.recommender}さんの推薦` : ''}</p>
 <h2 className="mt-2 pr-10 text-[15px] leading-tight font-extrabold tracking-tight text-neutral-700">{selected.name}</h2>
 {(() => { const st = openStatus(selected, now); const dist = myPos ? distanceKm(myPos, selected) : null; const nextOpen = st && !st.open ? nextOpenLabel(selected, now) : ''; return (
 <p className="boku-sheet-meta boku-sheet-judge mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] font-bold text-neutral-500">
@@ -2955,7 +2833,8 @@ className={`boku-action-btn inline-flex items-center gap-1 px-1 py-2 text-[11px]
 <div><dt>掲載状態</dt><dd>{placeStatusLabel(selected)}{selected.closedAt ? `（${selected.closedAt}）` : ''}</dd></div>
 <div><dt>掲載許可</dt><dd>{selected.permission || '未確認'}</dd></div>
 <div><dt>推す人の許可</dt><dd>{selected.recommendPermission || '未確認'}</dd></div>
-<div><dt>店主写真</dt><dd>{selected.photoCredit || 'イメージ写真（BETA版）'}／{selected.photoScope || '使用範囲未確認'}</dd></div>
+<div><dt>撮影</dt><dd>{selected.photoCredit || 'イメージ写真（BETA版）'}／{selected.photoScope || '使用範囲未確認'}</dd></div>
+{selected.recommender && <div><dt>推薦者</dt><dd>{selected.recommender}さんの推薦</dd></div>}
 <div><dt>アクセス</dt><dd>{selected.access || `${selected.city}内（BETA版・詳細は公式で確認）`}</dd></div>
 <div><dt>駐車場</dt><dd>{selected.parking || '公式で確認'}</dd></div>
 <div><dt>Instagram</dt><dd>{selected.instagram ? `@${selected.instagram}` : 'BETA版のため未設定'}</dd></div>
@@ -3361,6 +3240,7 @@ className={`boku-card-save ${saved.includes(place.id) ? 'is-saved' : ''} ${activ
 ))}
 </ul>
 <a href={BOKU_INSTAGRAM_URL} target="_blank" rel="noreferrer" className="boku-social-more">もっと見る →</a>
+<a href={BOKU_INSTAGRAM_URL} target="_blank" rel="noreferrer" className="boku-support-link"><span>BOKUを支える →</span><small>九州の作り手とつながる場所を、一緒に育てる。@boku_magazine</small></a>
 </div>
 </div>
 <div ref={(el) => { paneRefs.current.note = el; }} onScroll={(e) => { const y = e.currentTarget.scrollTop; setListCompact((v) => (y > 28 ? true : y < 6 ? false : v)); notePaneScroll(y); persistUiState(); }} className={`boku-pane boku-pane-note ${selected ? 'pb-[408px] sm:pb-28' : 'boku-pane-safe-end'}`}>

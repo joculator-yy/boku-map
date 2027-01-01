@@ -12,6 +12,7 @@ const requestModal = read('src/request-modal.jsx');
 const editorial = read('src/editorial.js');
 const css = `${read('src/index.css')}\n${read('src/features.css')}`;
 const weightedScroll = read('src/weighted-scroll.js');
+const shareImage = read('src/share-image.js');
 const failures = [];
 const check = (condition, message) => { if (!condition) failures.push(message); };
 
@@ -142,6 +143,17 @@ check(app.indexOf('boku-filter-near-row') < app.indexOf('boku-chip-row'), 'near 
 check((app.match(/近い順 ✓/g) || []).length === 1, 'near sort button should appear once');
 check(app.includes('useState(true)') && app.includes('ref.accum >= 24') && app.includes('}, 900)'), 'dock should start mini, shrink after real scroll, expand after idle');
 check(css.includes('.boku-chip-row{gap:14px}'), 'prefecture tabs should show more at 390px');
+
+// platform blueprint: connect / work / support receivers, no fabricated sponsor
+check(app.includes('今日、誰に会いに行く？') && app.includes('meetShareText'), 'share text should use the meet axis');
+check(app.includes("import('./share-image.js')") && shareImage.includes('faceImgs') && shareImage.includes('写真：'), 'share image should stay lazy with faces and credit');
+check(app.includes('boku-people-credit') && app.includes('さんの推薦') && app.includes('撮影：'), 'detail should show photo credit and recommender when present');
+check(PLACES.every((place) => place.recommender === ''), 'beta places must not fabricate recommenders');
+check(FEATURES.every((f) => f.sponsor === null && f.pr === false), 'beta feature must not fabricate sponsor/PR');
+check(app.includes('Supported by') && app.includes('boku-feature-pr'), 'sponsor/PR receiver missing');
+check(app.includes('BOKUを支える') && !app.includes('サブスクリプション開始'), 'support link should not claim subscription started');
+['人を紹介する','クリエイターとして参加する','撮影・制作を頼む','推薦者：','自動送信はしない'].forEach((text) => check(requestModal.includes(text), `request modal platform missing: ${text}`));
+check(css.includes('.boku-rec-mode') && css.includes('.boku-support-link') && css.includes('.boku-people-credit'), 'platform CSS missing');
 
 if (existsSync(new URL('dist/index.html', root))) {
   const distFiles = readdirSync(new URL('dist/assets/', root));

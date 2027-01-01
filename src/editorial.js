@@ -1,6 +1,8 @@
 // BOKU MAP editorial layer: weekly features and small shared rules.
 // Keeping this out of App.jsx makes the feature rotation easy to update
 // without touching map/list behaviour.
+// sponsor/pr: 支える枠の受け皿。データがある時だけ静かに表示し、
+// 特集の選定・表示順には影響させない（順位は売らない）。ベータでは空。
 
 export const FEATURES = [
   {
@@ -8,24 +10,32 @@ export const FEATURES = [
     title: '朝に会いたい3人',
     note: '九州の朝は、人から始まる。',
     ids: ['hikari-no', 'asa-kuma', 'kago-asa'],
+    sponsor: null,
+    pr: false,
   },
   {
     id: 'slope-sea',
     title: '坂と海の3人',
     note: '登った先と、波の音の近くで。',
     ids: ['umi-to-cha', 'saka-no-ie', 'miyazaki-record'],
+    sponsor: null,
+    pr: false,
   },
   {
     id: 'hands',
     title: '手を動かす3人',
     note: '器、古着、甘いもの。作る人の時間。',
     ids: ['tsuchi-no-wa', 'beppu-furugi', 'kirishima-kashi'],
+    sponsor: null,
+    pr: false,
   },
   {
     id: 'rain-night',
     title: '雨の日に似合う3人',
     note: '屋内で、音と本と珈琲に沈む。',
     ids: ['yoru-no-oto', 'yoru-kuma', 'saka-no-ie'],
+    sponsor: null,
+    pr: false,
   },
 ];
 

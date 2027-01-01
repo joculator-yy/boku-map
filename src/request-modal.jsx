@@ -10,13 +10,25 @@ const loadDraft = () => {
   try { return JSON.parse(localStorage.getItem(DRAFT_KEY) || '{}') || {}; } catch { return {}; }
 };
 const [draft] = useState(loadDraft);
+const MODES = [
+  { id: 'person', label: '人を紹介する' },
+  { id: 'creator', label: 'クリエイターとして参加する' },
+  { id: 'hire', label: '撮影・制作を頼む' },
+];
+const [mode, setMode] = useState(MODES.some((m) => m.id === draft.mode) ? draft.mode : 'person');
 const [name, setName] = useState(draft.name || '');
 const [prefecture, setPrefecture] = useState(draft.prefecture || '');
-const REASON_CHIPS = ['人柄がいい', '仕事が丁寧', '会いに行きたくなる', '街に欠かせない', '自薦です'];
-const [selectedReasons, setSelectedReasons] = useState(() => Array.isArray(draft.selectedReasons) ? draft.selectedReasons.filter((x) => REASON_CHIPS.includes(x)) : String(draft.reason || '').split('。').map((x) => x.trim()).filter((x) => REASON_CHIPS.includes(x)));
-const [reason, setReason] = useState(() => String(draft.reason || '').split('。').map((x) => x.trim()).filter((x) => x && !REASON_CHIPS.includes(x)).join('。'));
+const CHIPS_BY_MODE = {
+  person: ['人柄がいい', '仕事が丁寧', '会いに行きたくなる', '街に欠かせない', '自薦です'],
+  creator: ['写真', 'デザイン', '文章', '映像', 'その他'],
+  hire: ['撮影', 'デザイン', '文章', 'イベント', 'その他'],
+};
+const REASON_CHIPS = CHIPS_BY_MODE[mode];
+const ALL_CHIPS = [...new Set(Object.values(CHIPS_BY_MODE).flat())];
+const [selectedReasons, setSelectedReasons] = useState(() => Array.isArray(draft.selectedReasons) ? draft.selectedReasons.filter((x) => ALL_CHIPS.includes(x)) : String(draft.reason || '').split('。').map((x) => x.trim()).filter((x) => ALL_CHIPS.includes(x)));
+const [reason, setReason] = useState(() => String(draft.reason || '').split('。').map((x) => x.trim()).filter((x) => x && !ALL_CHIPS.includes(x)).join('。'));
 const [from, setFrom] = useState(draft.from || '');
-const [moreOpen, setMoreOpen] = useState(Boolean(draft.prefecture || draft.from));
+const [moreOpen, setMoreOpen] = useState(Boolean(draft.prefecture || draft.from || (draft.mode && draft.mode !== 'person')));
 const [copied, setCopied] = useState(false);
 const [prepCopied, setPrepCopied] = useState('');
 const [copyFailed, setCopyFailed] = useState(false);
@@ -33,27 +45,67 @@ const igAccount = (() => {
 })();
 const displayName = igAccount || name.trim();
 const cleanName = displayName;
-const reasonText = [...selectedReasons, reason.trim().replace(/。+$/, '')].filter(Boolean).join('。');
-const text = [
+const modeChips = selectedReasons.filter((x) => REASON_CHIPS.includes(x));
+const reasonText = [...modeChips, reason.trim().replace(/。+$/, '')].filter(Boolean).join('。');
+const COPY = {
+  person: {
+    title: 'この人、いいよって誰？', lead: <>名前だけでもOK。<br />店でも、人でも。自薦も歓迎。</>,
+    nameLabel: '人・店の名前', placeholder: '○○珈琲 / △△さん', chipsLabel: '推し理由',
+    oneLabel: '一言', onePlaceholder: 'どんな人か、一言で',
+    fromLabel: 'あなたの名前（推薦者として載せてOKなら）', fromPlaceholder: '表示名 / @your_account',
+    hero: 'Threadsで紹介する →', empty: '名前を入れると紹介できる',
+  },
+  creator: {
+    title: 'クリエイター参加する？', lead: <>写真・デザイン・文章・映像。<br />九州で作る人を、BOKUがつなぐ。</>,
+    nameLabel: 'あなたの名前・屋号', placeholder: '△△ / ○○写真室', chipsLabel: 'できること',
+    oneLabel: 'できること・実績', onePlaceholder: '撮れるもの、作れるもの、実績リンク',
+    fromLabel: 'Instagram・連絡先', fromPlaceholder: '@your_account',
+    hero: 'Threadsで参加を伝える →', empty: '名前を入れると参加を伝えられる',
+  },
+  hire: {
+    title: '撮影・制作を頼む？', lead: <>店やブランドの撮影・制作を、<br />BOKU経由でクリエイターへ。</>,
+    nameLabel: '店・ブランド名', placeholder: '○○珈琲 / △△ブランド', chipsLabel: '頼みたいこと',
+    oneLabel: '頼みたいこと・時期', onePlaceholder: '何を、いつ頃までに',
+    fromLabel: '連絡先', fromPlaceholder: '@your_account / メール',
+    hero: 'Threadsで相談する →', empty: '名前を入れると相談できる',
+  },
+}[mode];
+const text = (mode === 'person' ? [
 'BOKU MAPに載せてほしい人・店',
 `名前：${cleanName || '（未入力）'}`,
 prefecture ? `県：${prefecture}` : null,
 reasonText ? `推し理由：${reasonText}` : null,
-from.trim() ? `from：${from.trim()}` : null,
+from.trim() ? `推薦者：${from.trim()}（掲載時は「${from.trim()}さんの推薦」と小さく載せてOK）` : null,
 '@boku_magazine',
-].filter(Boolean).join('\n');
+] : mode === 'creator' ? [
+'BOKUのクリエイターとして参加したいです',
+`名前：${cleanName || '（未入力）'}`,
+prefecture ? `拠点：${prefecture}` : null,
+reasonText ? `できること：${reasonText}` : null,
+from.trim() ? `連絡先：${from.trim()}` : null,
+'九州の店や人の撮影・制作で、声をかけてもらえたら嬉しいです。',
+'@boku_magazine',
+] : [
+'BOKU経由で撮影・制作を相談したいです',
+`店・ブランド：${cleanName || '（未入力）'}`,
+prefecture ? `県：${prefecture}` : null,
+reasonText ? `頼みたいこと：${reasonText}` : null,
+from.trim() ? `連絡先：${from.trim()}` : null,
+'九州のクリエイターにつないでもらえたら嬉しいです。',
+'@boku_magazine',
+]).filter(Boolean).join('\n');
 
 // 入力途中でも失われない：自動保存（送信後は消す）
 useEffect(() => {
   if (sentRef.current) return;
   try {
-    if (name || prefecture || reason || from || selectedReasons.length) {
-      localStorage.setItem(DRAFT_KEY, JSON.stringify({ name, prefecture, reason, selectedReasons, from }));
+    if (name || prefecture || reason || from || selectedReasons.length || mode !== 'person') {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({ mode, name, prefecture, reason, selectedReasons, from }));
     } else {
       localStorage.removeItem(DRAFT_KEY);
     }
   } catch { /* private mode etc. */ }
-}, [name, prefecture, reason, selectedReasons, from]);
+}, [mode, name, prefecture, reason, selectedReasons, from]);
 
 // 開いた瞬間に名前へフォーカス
 useEffect(() => {
@@ -119,11 +171,16 @@ if (thanks) {
 }
 return (
 <div className="boku-backdrop fixed inset-0 z-[1000] flex items-end justify-center bg-black/50 sm:items-center" onClick={onClose}>
-<div className="boku-modal boku-request-modal max-h-[92%] w-full max-w-md overflow-y-auto bg-[#f6f3ec] px-6 pt-5 pb-7" role="dialog" aria-modal="true" aria-label="この人、いいよって誰？" onClick={(e) => e.stopPropagation()}>
+<div className="boku-modal boku-request-modal max-h-[92%] w-full max-w-md overflow-y-auto bg-[#f6f3ec] px-6 pt-5 pb-7" role="dialog" aria-modal="true" aria-label={COPY.title} onClick={(e) => e.stopPropagation()}>
+<div className="boku-rec-modes" role="group" aria-label="入口を選ぶ">
+{MODES.map((m) => (
+<button key={m.id} type="button" aria-pressed={mode === m.id} onClick={() => { onTap?.(); setMode(m.id); setCopied(false); setNameError(false); if (m.id !== 'person') setMoreOpen(true); }} className={`boku-rec-mode ${mode === m.id ? 'is-active' : ''}`}>{m.label}</button>
+))}
+</div>
 <div className="flex items-start justify-between gap-4">
 <div className="pt-3">
-<h2 className="text-[26px] leading-snug font-extrabold tracking-tight">この人、いいよって誰？</h2>
-<p className="mt-2.5 text-sm leading-relaxed font-bold text-neutral-500">名前だけでもOK。<br />店でも、人でも。自薦も歓迎。</p>
+<h2 className="text-[26px] leading-snug font-extrabold tracking-tight">{COPY.title}</h2>
+<p className="mt-2.5 text-sm leading-relaxed font-bold text-neutral-500">{COPY.lead}</p>
 </div>
 <button onClick={onClose} className="boku-rec-close" aria-label="閉じる"><X size={22} /></button>
 </div>
@@ -136,8 +193,8 @@ return (
   value={name}
   onChange={(e) => { const v = e.target.value; const m = v.trim().match(/instagram\.com\/([A-Za-z0-9_.]{2,30})\/?(?:\?.*)?$/); setName(m ? `@${m[1].replace(/\.$/, '')}` : v); setNameError(false); setCopied(false); }}
   onKeyDown={onNameKey}
-  placeholder="○○珈琲 / △△さん"
-  aria-label="人・店の名前"
+  placeholder={COPY.placeholder}
+  aria-label={COPY.nameLabel}
   aria-invalid={nameError}
   autoComplete="off"
 />
@@ -145,9 +202,9 @@ return (
 {igAccount && name.trim() !== igAccount && <span className="mt-2 block text-xs font-bold text-neutral-500">{igAccount} として紹介するね</span>}
 </div>
 
-<div className="mt-6 flex flex-wrap gap-2" aria-label="推し理由">
+<div className="mt-6 flex flex-wrap gap-2" aria-label={COPY.chipsLabel}>
 {REASON_CHIPS.map((chipText) => {
-const active = selectedReasons.includes(chipText);
+const active = modeChips.includes(chipText);
 return (
 <button key={chipText} type="button" aria-pressed={active} onClick={() => { onTap?.(); setSelectedReasons((r) => (r.includes(chipText) ? r.filter((x) => x !== chipText) : [...r, chipText])); }} className={`boku-rec-chip ${active ? 'is-active' : ''}`}>{chipText}</button>
 );
@@ -156,7 +213,7 @@ return (
 
 <div className="mt-5">
 <button type="button" aria-expanded={moreOpen} onClick={() => { onTap?.(); setMoreOpen((v) => !v); }} className="boku-rec-more-toggle">
-{moreOpen ? '−' : '＋'} 県・一言・あなたの名前
+{moreOpen ? '−' : '＋'} 県・一言・{mode === 'person' ? 'あなたの名前' : '連絡先'}
 </button>
 {moreOpen && (
 <div className="mt-4 space-y-5">
@@ -168,20 +225,21 @@ return (
 </select>
 </label>
 <label className="block">
-<span className="boku-rec-label">一言</span>
-<textarea className={`${lineInput} boku-rec-sub resize-none`} rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="どんな人か、一言で" aria-label="一言" />
+<span className="boku-rec-label">{COPY.oneLabel}</span>
+<textarea className={`${lineInput} boku-rec-sub resize-none`} rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={COPY.onePlaceholder} aria-label={COPY.oneLabel} />
 </label>
 <label className="block">
-<span className="boku-rec-label">あなたの名前・Instagram</span>
-<input className={`${lineInput} boku-rec-sub`} value={from} onChange={(e) => setFrom(e.target.value)} placeholder="@your_account" aria-label="あなたの名前・Instagram" autoComplete="off" />
+<span className="boku-rec-label">{COPY.fromLabel}</span>
+<input className={`${lineInput} boku-rec-sub`} value={from} onChange={(e) => setFrom(e.target.value)} placeholder={COPY.fromPlaceholder} aria-label={COPY.fromLabel} autoComplete="off" />
 </label>
-{cleanName && (
+{mode === 'person' && cleanName && (
 <p className="boku-rec-sentence">「{cleanName}{reasonText ? `、${reasonText}` : ''}。」</p>
 )}
 </div>
 )}
 </div>
 
+{mode === 'person' && (
 <details className="boku-rec-prep">
 <summary>掲載準備のDM文面をコピー</summary>
 <p>自動送信はしないよ。コピーして、自分で送るための文面。</p>
@@ -192,13 +250,14 @@ return (
 </div>
 {prepCopied === 'failed' && <p role="status">コピーできなかった。もう一度試してね。</p>}
 </details>
+)}
 <div className="boku-rec-actions mt-8">
 {cleanName ? (
 <button type="button" onClick={openThreads} disabled={sentRef.current} className="boku-rec-hero">
-<AtSign size={16} /> Threadsで紹介する →
+<AtSign size={16} /> {COPY.hero}
 </button>
 ) : (
-<p className="boku-rec-hero is-empty" aria-live="polite">名前を入れると紹介できる</p>
+<p className="boku-rec-hero is-empty" aria-live="polite">{COPY.empty}</p>
 )}
 <div className="mt-3 flex items-center justify-center gap-7">
 <button type="button" onClick={copy} className="boku-rec-quiet">
