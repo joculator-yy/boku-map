@@ -351,7 +351,7 @@
 .boku-rec-prep summary{min-height:44px;font-size:13px;font-weight:900;cursor:pointer}
 .boku-rec-prep p{font-size:11px;line-height:1.55;font-weight:800;color:#6b665b}
 .boku-rec-prep div{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}
-.boku-rec-prep button{min-height:42px;padding:0 12px;border:1px solid rgba(17,17,16,.32);border-radius:999px;font-size:11.5px;font-weight:900}
+.boku-rec-prep button{min-height:44px;padding:0 12px;border:1px solid rgba(17,17,16,.32);border-radius:999px;font-size:11.5px;font-weight:900}
 .boku-ig-thumb.is-fallback{display:grid;place-items:center;align-content:center;gap:5px;color:#57534a;background:#ece7db}
 .boku-ig-thumb.is-fallback small{font-size:9.5px;font-weight:900}
 .boku-night .boku-ig-thumb.is-fallback{color:#d8d2c4;background:#262622}
@@ -454,17 +454,22 @@
 .boku-people-credit{margin-top:7px;font-size:10.5px;font-weight:800;color:#73706a;overflow-wrap:anywhere}
 .boku-night .boku-people-credit{color:#b5b5b5}
 .boku-feature-pr{margin-left:7px;padding:1px 6px;border:1px solid currentColor;border-radius:999px;font-style:normal;font-size:9px;letter-spacing:.12em;vertical-align:2px}
-.boku-feature-sponsor{letter-spacing:.04em}
-.boku-support-link{display:grid;gap:2px;margin-top:14px;padding:12px 2px;border-top:1px solid rgba(17,17,16,.16);font-size:13px;font-weight:900}
-.boku-support-link small{font-size:11px;font-weight:700;color:#73706a}
-.boku-night .boku-support-link{border-top-color:rgba(255,255,255,.2)}
-.boku-night .boku-support-link small{color:#b5b5b5}
+.boku-support-link{display:block;padding:11px 0;font-size:13px;border-top:1px solid #1113}
+.boku-support-link small{font-size:11px;color:#777}
+.boku-night .boku-support-link{border-top-color:#fff3}
+.boku-night .boku-support-link small{color:#bbb}
 .boku-pick-result-sub{margin-top:4px;font-size:11.5px;font-weight:800;color:#73706a;overflow-wrap:anywhere}
 .boku-pick-share-row{display:flex;justify-content:center;gap:28px;margin-top:4px}
 .boku-pick-share-row button,.boku-pick-share-row a{min-height:44px;display:inline-flex;align-items:center;font-size:12.5px;font-weight:900;text-decoration:underline;text-underline-offset:4px;background:none;border:none;color:inherit}
-.boku-rec-modes{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
-.boku-rec-mode{min-height:38px;padding:0 12px;border-radius:999px;border:1px solid rgba(17,17,16,.28);background:transparent;font-size:12px;font-weight:900;color:#57534a}
+.boku-rec-modes{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:2px}
+.boku-rec-mode{height:44px;min-height:44px!important;padding:0 11px;border-radius:999px;border:1px solid rgba(17,17,16,.28);background:transparent;font-size:12px;font-weight:900;color:#57534a}
 .boku-rec-mode.is-active{background:var(--boku-ink);border-color:var(--boku-ink);color:#fff}
 .boku-night .boku-rec-mode{border-color:rgba(255,255,255,.32);color:#d4d4d4}
 .boku-night .boku-rec-mode.is-active{background:#fafafa;border-color:#fafafa;color:#111110}
 .boku-request-modal h2{font-size:23px!important;letter-spacing:-.02em}
+
+.boku-card-status>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.boku-shopinfo{font-size:12.5px;font-weight:700;color:#454}
+.boku-night .boku-card-status,.boku-night .boku-shopinfo{color:#ddc}
+.boku-search-words .boku-chip-active{background:transparent!important;color:inherit!important}
+.boku-night .boku-rec-prep button{color:#fafafa}

@@ -4,6 +4,8 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { Bookmark, Check, Clock, Cloud, CloudFog, CloudLightning, CloudRain, CloudSnow, CloudSun, Copy, Instagram, LocateFixed, MapPin, Navigation, Plus, Search, Moon, Route, Share2, Stamp, Sun, Volume2, VolumeX, X, Snowflake, Flower2, Leaf, Heart, Sparkles, RotateCcw, Award, Sunrise, MoonStar, Coffee, Crown, Compass, Route as RouteIcon, Send, Umbrella, Footprints, Map as MapIcon, Palette, ImageDown, AtSign, SlidersHorizontal, Download, Upload } from 'lucide-react';
 import { PLACES, PREFECTURES } from './data.js';
 import { FEATURES, PASS_REASONS, featureForDate, formatMinutes, isClosedPlace, isOpenAt, parseHours, placeStatusLabel, socialFreshness, travelMinutes } from './editorial.js';
+import { openSocialLink } from './deep-link.js';
+const social = (url) => (e) => openSocialLink(e, url);
 import { attachWeightedScroll, weightedScrollTo } from './weighted-scroll.js';
 const RequestModal = lazy(() => import('./request-modal.jsx'));
 
@@ -761,7 +763,7 @@ function placeSearchText(place) {
     .flatMap(([, tags]) => tags.map((t) => MOOD_WORDS[t] || ''));
   return normalizeSearch([
     place.name, place.person, place.city, place.prefecture, place.category,
-    place.note, place.quote, place.address, place.hours,
+    place.note, place.quote, place.address, place.hours, place.shopInfo, place.shopInfo?.atmosphere, place.shopInfo?.menu,
     ...(place.slots || []).map((sl) => SLOT_WORDS[sl] || ''),
     CATEGORY_WORDS[place.category] || '',
     TERRAINS[place.id] || '', TERRAIN_WORDS[TERRAINS[place.id]] || '',
@@ -770,11 +772,11 @@ function placeSearchText(place) {
   ].join(' '));
 }
 const SEARCH_TEXT = new Map(PLACES.map((pl) => [pl.id, placeSearchText(pl)]));
-function matchesQuery(place, query) {
+function matchesQuery(place, query, date = new Date()) {
   const tokens = query.trim().split(/[\s　、,]+/).filter(Boolean).map(normalizeSearch);
   if (!tokens.length) return true;
   const hay = SEARCH_TEXT.get(place.id) || placeSearchText(place);
-  return tokens.every((t) => hay.includes(t));
+  return tokens.every((t) => (t === '営業中' || t === '開いてる' || t === 'いま開いてる') ? isOpenAt(place, date) : hay.includes(t));
 }
 
 // シェア画像: コース／保存マップをCanvasで描いて画像として共有・保存する。
@@ -1154,7 +1156,7 @@ export default function App() {
         (prefecture === 'すべて' || p.prefecture === prefecture) &&
         (category === 'すべて' || p.category === category) &&
         (!savedOnly || saved.includes(p.id)) &&
-        matchesQuery(p, query)
+        matchesQuery(p, query, previewDate)
     );
     if (myPos) list = list.map((p) => ({ ...p, dist: distanceKm(myPos, p) }));
     if (savedOnly && planMode === 'open') list = list.filter((p) => openStatus(p, previewDate)?.open);
@@ -2590,14 +2592,14 @@ className="inline-flex items-center rounded-full border border-white/40 p-2"
 {(searchOpen || query) ? (
 <label className="boku-search flex min-w-0 flex-1 items-center gap-2 rounded-full border border-neutral-300 bg-white px-4 py-1.5">
 <Search size={16} className="shrink-0 text-neutral-400" />
-<input autoFocus={searchOpen && !query} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="店名・朝・夜・うつわ・気分で探す" aria-label="店名・朝・夜・うつわ・気分で探す" enterKeyHint="search" onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { setQuery(''); setSearchOpen(false); } }} className="w-full min-w-0 bg-transparent outline-none" />
+<input autoFocus={searchOpen && !query} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="店名・エリア・営業中・メニューで探す" aria-label="お店の情報から探す" enterKeyHint="search" onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { setQuery(''); setSearchOpen(false); } }} className="w-full min-w-0 bg-transparent outline-none" />
 <button onClick={() => { setQuery(''); setSearchOpen(false); }} aria-label="検索を閉じる" className="shrink-0 rounded-full p-1"><X size={16} className="text-neutral-400" /></button>
 </label>
 ) : (
 <>
 <button
 onClick={() => { play('chip'); buzz(8); setSearchOpen(true); }}
-aria-label={nearSort ? '店名・朝・夜・うつわ・気分で探す（近い順中）' : '店名・朝・夜・うつわ・気分で探す'}
+aria-label={nearSort ? 'お店の情報から探す（近い順中）' : 'お店の情報から探す'}
 className={`boku-chip relative inline-flex w-11 shrink-0 items-center justify-center rounded-full border border-neutral-300 bg-white text-neutral-600${nearSort ? ' is-near-active' : ''}`}
 >
 <Search size={17} />
@@ -2610,8 +2612,8 @@ className={`boku-chip relative inline-flex w-11 shrink-0 items-center justify-ce
 )}
 </div>
 {(searchOpen || query) && (<>
-<div ref={searchWordsRef} className="boku-search-words boku-scroll-fade mt-2 flex gap-1.5 overflow-x-auto" aria-label="気分ワードで探す">
-{['朝', '夜', 'うつわ', 'おしゃれ', 'のんびり', '雨の日', '海', '山', '森', '坂', '湯', '街'].map((w) => (
+<div ref={searchWordsRef} className="boku-search-words boku-scroll-fade mt-2 flex gap-1.5 overflow-x-auto" aria-label="お店情報と気分ワードで探す">
+{['営業中', '朝', '夜', 'うつわ', 'おしゃれ', 'のんびり', '雨の日', '海', '山', '森', '坂', '湯', '街'].map((w) => (
 <button key={w} onClick={() => { play('chip'); buzz(8); setQuery(query === w ? '' : w); }} aria-pressed={query === w} data-scroll-active={query === w} className={chip(query === w)}>{w}</button>
 ))}
 <span aria-hidden="true" className="mx-0.5 h-5 w-px shrink-0 self-center bg-neutral-300" />
@@ -2782,8 +2784,10 @@ No.{String(PLACES.findIndex((pl) => pl.id === selected.id) + 1).padStart(2, '0')
 <p className="boku-sheet-meta boku-sheet-judge mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] font-bold text-neutral-500">
 {st && <span className={st.open ? 'boku-open-now' : ''}>{st.label}{nextOpen && !st.label.includes('から') ? `・次は${nextOpen}` : ''}</span>}
 {dist != null && <span>現在地から約{formatMinutes(travelMinutes(dist))}（移動の概算）</span>}
+<span>{selected.hours}</span>
 <span className="inline-flex items-center gap-1"><MapPin size={12} className="shrink-0" aria-hidden="true" />{selected.address}</span>
 </p>); })()}
+<p className="boku-shopinfo">{selected.category}{typeof selected.shopInfo === 'string' && selected.shopInfo ? `｜${selected.shopInfo}` : ''}{selected.shopInfo?.atmosphere ? `｜${selected.shopInfo.atmosphere}` : ''}{selected.shopInfo?.menu ? `・${selected.shopInfo.menu}` : ''}</p>
 <div className="boku-sheet-primary mt-2.5 flex gap-2">
 <button
 onClick={(e) => toggleSave(selected.id, e)}
@@ -2804,10 +2808,10 @@ className={`boku-action-btn inline-flex items-center gap-1 px-1 py-2 text-[11px]
 >
 <Stamp size={13} strokeWidth={1.75} /> {visited.includes(selected.id) ? 'VISITED 訪れた' : '訪れたら押す'}
 </button>
-<a href={selected.instagram ? `https://www.instagram.com/${selected.instagram}/` : BOKU_INSTAGRAM_URL} target="_blank" rel="noreferrer" aria-label="Instagramで見る（@boku_magazine）" className="inline-flex items-center gap-1 px-1 py-2 text-[11px] font-extrabold whitespace-nowrap">
+<a href={selected.instagram ? `https://www.instagram.com/${selected.instagram}/` : BOKU_INSTAGRAM_URL} target="_blank" rel="noreferrer" onClick={social(selected.instagram ? `https://www.instagram.com/${selected.instagram}/` : BOKU_INSTAGRAM_URL)} aria-label="Instagramで見る（@boku_magazine）" className="inline-flex items-center gap-1 px-1 py-2 text-[11px] font-extrabold whitespace-nowrap">
 <Instagram size={13} strokeWidth={1.75} /> Instagram
 </a>
-<a href={BOKU_THREADS_URL} target="_blank" rel="noreferrer" aria-label="Threadsで話す（@boku_magazine）" className="inline-flex items-center gap-1 px-1 py-2 text-[11px] font-extrabold whitespace-nowrap">
+<a href={BOKU_THREADS_URL} target="_blank" rel="noreferrer" onClick={social(BOKU_THREADS_URL)} aria-label="Threadsで話す（@boku_magazine）" className="inline-flex items-center gap-1 px-1 py-2 text-[11px] font-extrabold whitespace-nowrap">
 <AtSign size={13} /> Threads
 </a>
 </div>
@@ -3169,11 +3173,13 @@ active
 {place.total ? `｜移動＋滞在 約${formatMinutes(place.total)}` : ''}
 {visited.includes(place.id) ? <span className={`boku-visited-inline ${actionPulse?.id === place.id && actionPulse.type === 'visited' ? 'is-action-pulse' : ''}`}>｜VISITED 訪れた</span> : null}
 </span>
-{cardSt && (
+{cardSt ? (
 <span className={`boku-card-status${cardSt.open ? ' is-open' : ''}`}>
 <span className="boku-card-status-dot" aria-hidden="true" />
-<span>{cardSt.label}{cardTravel ? `・${cardTravel}` : ''}</span>
+<span>{cardSt.label}{cardTravel ? `・${cardTravel}` : ''}｜{typeof place.shopInfo === 'string' && place.shopInfo ? place.shopInfo : place.category}{place.shopInfo?.atmosphere ? `・${place.shopInfo.atmosphere}` : ''}{place.shopInfo?.menu ? `・${place.shopInfo.menu}` : ''}</span>
 </span>
+) : (
+<span>{place.category}{typeof place.shopInfo === 'string' && place.shopInfo ? `・${place.shopInfo}` : ''}</span>
 )}
 </span>
 </button>
@@ -3210,7 +3216,7 @@ className={`boku-card-save ${saved.includes(place.id) ? 'is-saved' : ''} ${activ
 <ul className="boku-threads-list">{!socialRecent.threads.length && <li className="boku-social-loading">読み込み中…</li>}
 {socialRecent.threads.slice(0, 3).map((post) => (
 <li key={post.url}>
-<a href={post.url} target="_blank" rel="noreferrer" aria-label={`Threads投稿 ${post.title}（${post.date}）を開く`}>
+<a href={post.url} target="_blank" rel="noreferrer" onClick={social(post.url)} aria-label={`Threads投稿 ${post.title}（${post.date}）を開く`}>
 <span className="boku-threads-date">{post.date.slice(5).replace('-', '/')}</span>
 <span className="boku-social-title min-w-0 flex-1">{post.title}</span>
 <span className="boku-threads-likes">♥ {post.likes}</span>
@@ -3219,7 +3225,7 @@ className={`boku-card-save ${saved.includes(place.id) ? 'is-saved' : ''} ${activ
 </li>
 ))}
 </ul>
-<a href={BOKU_THREADS_URL} target="_blank" rel="noreferrer" className="boku-social-more">もっと見る →</a>
+<a href={BOKU_THREADS_URL} target="_blank" rel="noreferrer" onClick={social(BOKU_THREADS_URL)} className="boku-social-more">もっと見る →</a>
 </div>
 </div>
 <div ref={(el) => { paneRefs.current.instagram = el; }} onScroll={(e) => { const y = e.currentTarget.scrollTop; setListCompact((v) => (y > 28 ? true : y < 6 ? false : v)); notePaneScroll(y); persistUiState(); }} className={`boku-pane boku-pane-instagram ${selected ? 'pb-[408px] sm:pb-28' : 'boku-pane-safe-end'}`}>
@@ -3231,7 +3237,7 @@ className={`boku-card-save ${saved.includes(place.id) ? 'is-saved' : ''} ${activ
 <ul className="boku-ig-grid">{!socialRecent.instagram.length && <li className="boku-social-loading">読み込み中…</li>}
 {socialRecent.instagram.slice(0, 3).map((post) => (
 <li key={post.url}>
-<a href={post.url} target="_blank" rel="noreferrer" aria-label={`Instagram投稿 ${post.title}（${post.date}）を開く`}>
+<a href={post.url} target="_blank" rel="noreferrer" onClick={social(post.url)} aria-label={`Instagram投稿 ${post.title}（${post.date}）を開く`}>
 <span className={`boku-ig-thumb${instagramThumbs[post.url] && !brokenThumbs[post.url] ? '' : ' is-fallback'}`}>{instagramThumbs[post.url] && !brokenThumbs[post.url] ? <img src={instagramThumbs[post.url]} alt="" loading="lazy" onError={() => setBrokenThumbs((v) => ({ ...v, [post.url]: true }))} /> : <><Instagram size={22} aria-hidden="true" /><small>写真はInstagramで</small></>}</span>
 <span className="boku-ig-meta"><span>{post.date.slice(5).replace('-', '/')}</span><span>♥ {post.likes}</span></span>
 <span className="boku-ig-title">{post.title}</span>
@@ -3239,8 +3245,9 @@ className={`boku-card-save ${saved.includes(place.id) ? 'is-saved' : ''} ${activ
 </li>
 ))}
 </ul>
-<a href={BOKU_INSTAGRAM_URL} target="_blank" rel="noreferrer" className="boku-social-more">もっと見る →</a>
-<a href={BOKU_INSTAGRAM_URL} target="_blank" rel="noreferrer" className="boku-support-link"><span>BOKUを支える →</span><small>九州の作り手とつながる場所を、一緒に育てる。@boku_magazine</small></a>
+<a href={BOKU_INSTAGRAM_URL} target="_blank" rel="noreferrer" onClick={social(BOKU_INSTAGRAM_URL)} className="boku-social-more">もっと見る →</a>
+<a href={BOKU_INSTAGRAM_URL} target="_blank" rel="noreferrer" onClick={social(BOKU_INSTAGRAM_URL)} className="boku-support-link"><span>BOKUを支える →</span><br /><small>作り手とつながる場所を育てる。@boku_magazine</small></a>
+<a href="https://www.tiktok.com/@boku_magazine" target="_blank" rel="noreferrer" onClick={social("https://www.tiktok.com/@boku_magazine")} className="boku-support-link"><span>TikTokで見る →</span></a>
 </div>
 </div>
 <div ref={(el) => { paneRefs.current.note = el; }} onScroll={(e) => { const y = e.currentTarget.scrollTop; setListCompact((v) => (y > 28 ? true : y < 6 ? false : v)); notePaneScroll(y); persistUiState(); }} className={`boku-pane boku-pane-note ${selected ? 'pb-[408px] sm:pb-28' : 'boku-pane-safe-end'}`}>
@@ -3418,7 +3425,7 @@ return (
 この店を見る →
 </button>
 </div>
-<a href={BOKU_THREADS_URL} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1.5 text-xs font-extrabold text-neutral-300 underline decoration-neutral-600 underline-offset-4"><AtSign size={13} /> Threadsで話す</a>
+<a href={BOKU_THREADS_URL} target="_blank" rel="noreferrer" onClick={social(BOKU_THREADS_URL)} className="mt-3 inline-flex items-center gap-1.5 text-xs font-extrabold text-neutral-300 underline decoration-neutral-600 underline-offset-4"><AtSign size={13} /> Threadsで話す</a>
 </div>
 </div>
 );

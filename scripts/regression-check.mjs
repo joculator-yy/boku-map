@@ -13,6 +13,7 @@ const editorial = read('src/editorial.js');
 const css = `${read('src/index.css')}\n${read('src/features.css')}`;
 const weightedScroll = read('src/weighted-scroll.js');
 const shareImage = read('src/share-image.js');
+const deepLink = read('src/deep-link.js');
 const failures = [];
 const check = (condition, message) => { if (!condition) failures.push(message); };
 
@@ -152,8 +153,17 @@ check(PLACES.every((place) => place.recommender === ''), 'beta places must not f
 check(FEATURES.every((f) => f.sponsor === null && f.pr === false), 'beta feature must not fabricate sponsor/PR');
 check(app.includes('Supported by') && app.includes('boku-feature-pr'), 'sponsor/PR receiver missing');
 check(app.includes('BOKUを支える') && !app.includes('サブスクリプション開始'), 'support link should not claim subscription started');
-['人を紹介する','クリエイターとして参加する','撮影・制作を頼む','推薦者：','自動送信はしない'].forEach((text) => check(requestModal.includes(text), `request modal platform missing: ${text}`));
+['お店を紹介する','人を紹介する','クリエイターとして参加する','撮影・制作を頼む','推薦者：','自動送信はしない'].forEach((text) => check(requestModal.includes(text), `request modal platform missing: ${text}`));
+check(requestModal.indexOf("'お店を紹介する'") < requestModal.indexOf("'人を紹介する'"), 'shop recommend should be first entry');
+check(requestModal.includes("draft.mode : 'shop'"), 'recommend should open on shop by default');
+['おすすめのお店、教えて？','店名だけでもOK','雰囲気やメニューで推せる店を','BOKU MAPに載せてほしいお店','県・エリア：','お店のInstagram','また行きたい'].forEach((text) => check(requestModal.includes(text), `shop recommend missing: ${text}`));
+check(requestModal.includes('area, instagram') && requestModal.includes('draft.area') && requestModal.includes('draft.instagram'), 'shop draft should keep area and instagram');
 check(css.includes('.boku-rec-mode') && css.includes('.boku-support-link') && css.includes('.boku-people-credit'), 'platform CSS missing');
+// shop-info entry beside people entry
+check(app.includes('店名・エリア・営業中・メニューで探す') && app.includes("'営業中', '朝'"), 'shop-info search entry missing');
+check(app.includes('boku-shopinfo') && css.includes('.boku-card-status>span:last-child'), 'shop info should show on card and detail');
+check(PLACES.every((place) => typeof place.shopInfo === 'string' && place.shopInfo.length > 0), 'beta shopInfo should stay within existing notes');
+check(app.includes('matchesQuery(p, query, previewDate)') && app.includes('isOpenAt(place, date)'), 'open-now search should follow preview time');
 
 if (existsSync(new URL('dist/index.html', root))) {
   const distFiles = readdirSync(new URL('dist/assets/', root));
@@ -165,6 +175,13 @@ if (existsSync(new URL('dist/index.html', root))) {
     check(bundle.includes(text), `dist bundle missing: ${text}`);
   });
 }
+
+// social deep links: app first on mobile, web fallback, no invented schemes
+check(deepLink.includes('instagram://user?username=') && deepLink.includes('instagram://media?id='), 'instagram app links missing');
+check(deepLink.includes('visibilitychange') && deepLink.includes('pagehide') && deepLink.includes('1400'), 'deep link fallback guard missing');
+check(!/threads:\/\/|snssdk/.test(deepLink), 'unverified Threads/TikTok scheme should not be invented');
+check(app.includes('https://www.tiktok.com/@boku_magazine') && app.includes('TikTokで見る') && app.includes('social("https://www.tiktok.com/@boku_magazine")'), 'TikTok link missing');
+check((app.match(/social\(/g) || []).length >= 7 && requestModal.includes('openSocialLink(e, BOKU_INSTAGRAM_URL)'), 'social links should use deep-link handler');
 
 if (failures.length) {
   failures.forEach((failure) => console.error('regression:', failure));

@@ -1,1 +1,59 @@
-{"_comment": "実店1軒パイロット用テンプレート。公開データではない。掲載許可・写真使用範囲・営業時間/臨時休業・最終確認日・推す人の許可・Instagramを公式/本人確認してから、real:true / status:'open' で src/data.js へ移す。架空11店と混ざる場合は詳細の掲載状態で区別表示される。", "access": "（最寄り駅・徒歩分数など）", "address": "（番地まで入れる）1-1", "articleUrl": "https://note.com/boku_official", "category": "カフェ", "city": "（市区町村）", "closedAt": "", "closedDays": [], "day": [{"text": "（開店前の仕事）", "time": "9:00"}, {"text": "（開店）", "time": "10:00"}, {"text": "（閉店前の仕事）", "time": "16:30"}], "hours": "10:00–17:00 / （定休日）", "id": "pilot-example", "instagram": "example_handle", "lat": 33.59, "lng": 130.4, "name": "（実店名を入れる）", "note": "（店の紹介・事実確認済み）", "openHours": {"from": "10:00", "to": "17:00"}, "ownerPhoto": "", "parking": "（駐車場の有無・台数）", "permission": "掲載許可: （許可日・許可した人・範囲）", "person": "（店主名）さん", "photoCredit": "写真: （撮影者名）", "photoScope": "写真使用範囲: （BOKU MAP / Instagram / note 等）", "prefecture": "福岡", "quote": "（店主の言葉・本人確認済み）", "real": true, "recommendNote": "（店主が推す理由）", "recommendPermission": "推す人の掲載許可: （許可日・範囲）", "recommender": "（推薦者の表示名・掲載許可済みの場合のみ）", "recommends": "hikari-no", "slots": ["day"], "status": "open", "temporaryClosure": "", "verifiedAt": "2027-01-01", "voice": "（店主の声・本人確認済み）"}
+{
+  "_comment": "実店1軒パイロット用テンプレート。公開データではない。掲載許可・写真使用範囲・営業時間/臨時休業・最終確認日・推す人の許可・Instagramを公式/本人確認してから、real:true / status:'open' で src/data.js へ移す。架空11店と混ざる場合は詳細の掲載状態で区別表示される。",
+  "access": "（最寄り駅・徒歩分数など）",
+  "address": "（番地まで入れる）1-1",
+  "articleUrl": "https://note.com/boku_official",
+  "category": "カフェ",
+  "city": "（市区町村）",
+  "closedAt": "",
+  "closedDays": [],
+  "day": [
+    {
+      "text": "（開店前の仕事）",
+      "time": "9:00"
+    },
+    {
+      "text": "（開店）",
+      "time": "10:00"
+    },
+    {
+      "text": "（閉店前の仕事）",
+      "time": "16:30"
+    }
+  ],
+  "hours": "10:00–17:00 / （定休日）",
+  "id": "pilot-example",
+  "instagram": "example_handle",
+  "lat": 33.59,
+  "lng": 130.4,
+  "name": "（実店名を入れる）",
+  "note": "（店の紹介・事実確認済み）",
+  "openHours": {
+    "from": "10:00",
+    "to": "17:00"
+  },
+  "ownerPhoto": "",
+  "parking": "（駐車場の有無・台数）",
+  "permission": "掲載許可: （許可日・許可した人・範囲）",
+  "person": "（店主名）さん",
+  "photoCredit": "写真: （撮影者名）",
+  "photoScope": "写真使用範囲: （BOKU MAP / Instagram / note 等）",
+  "prefecture": "福岡",
+  "quote": "（店主の言葉・本人確認済み）",
+  "real": true,
+  "recommendNote": "（店主が推す理由）",
+  "recommendPermission": "推す人の掲載許可: （許可日・範囲）",
+  "recommender": "（推薦者の表示名・掲載許可済みの場合のみ）",
+  "recommends": "hikari-no",
+  "slots": [
+    "day"
+  ],
+  "status": "open",
+  "temporaryClosure": "",
+  "verifiedAt": "2027-01-01",
+  "voice": "（店主の声・本人確認済み）",
+  "shopInfo": {
+    "atmosphere": "",
+    "menu": ""
+  }
+}

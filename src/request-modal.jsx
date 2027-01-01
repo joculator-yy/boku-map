@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AtSign, Check, Copy, Instagram, X } from 'lucide-react';
 import { PREFECTURES } from './data.js';
+import { openSocialLink } from './deep-link.js';
 
 const BOKU_INSTAGRAM_URL = 'https://www.instagram.com/boku_magazine/';
 
@@ -11,14 +12,18 @@ const loadDraft = () => {
 };
 const [draft] = useState(loadDraft);
 const MODES = [
+  { id: 'shop', label: 'お店を紹介する' },
   { id: 'person', label: '人を紹介する' },
   { id: 'creator', label: 'クリエイターとして参加する' },
   { id: 'hire', label: '撮影・制作を頼む' },
 ];
-const [mode, setMode] = useState(MODES.some((m) => m.id === draft.mode) ? draft.mode : 'person');
+const [mode, setMode] = useState(MODES.some((m) => m.id === draft.mode) ? draft.mode : 'shop');
 const [name, setName] = useState(draft.name || '');
 const [prefecture, setPrefecture] = useState(draft.prefecture || '');
+const [area, setArea] = useState(draft.area || '');
+const [instagram, setInstagram] = useState(draft.instagram || '');
 const CHIPS_BY_MODE = {
+  shop: ['雰囲気', 'メニュー', '店主', '空間', 'また行きたい'],
   person: ['人柄がいい', '仕事が丁寧', '会いに行きたくなる', '街に欠かせない', '自薦です'],
   creator: ['写真', 'デザイン', '文章', '映像', 'その他'],
   hire: ['撮影', 'デザイン', '文章', 'イベント', 'その他'],
@@ -28,7 +33,7 @@ const ALL_CHIPS = [...new Set(Object.values(CHIPS_BY_MODE).flat())];
 const [selectedReasons, setSelectedReasons] = useState(() => Array.isArray(draft.selectedReasons) ? draft.selectedReasons.filter((x) => ALL_CHIPS.includes(x)) : String(draft.reason || '').split('。').map((x) => x.trim()).filter((x) => ALL_CHIPS.includes(x)));
 const [reason, setReason] = useState(() => String(draft.reason || '').split('。').map((x) => x.trim()).filter((x) => x && !ALL_CHIPS.includes(x)).join('。'));
 const [from, setFrom] = useState(draft.from || '');
-const [moreOpen, setMoreOpen] = useState(Boolean(draft.prefecture || draft.from || (draft.mode && draft.mode !== 'person')));
+const [moreOpen, setMoreOpen] = useState(Boolean(draft.prefecture || draft.area || draft.instagram || draft.from || (draft.mode && draft.mode !== 'shop')));
 const [copied, setCopied] = useState(false);
 const [prepCopied, setPrepCopied] = useState('');
 const [copyFailed, setCopyFailed] = useState(false);
@@ -43,34 +48,58 @@ const igAccount = (() => {
   const m = name.trim().match(/(?:instagram\.com\/|@)([A-Za-z0-9_.]{2,30})\/?(?:\?.*)?$/);
   return m ? `@${m[1].replace(/\.$/, '')}` : '';
 })();
-const displayName = igAccount || name.trim();
+const displayName = mode === 'shop' ? name.trim() : (igAccount || name.trim());
+const instagramAccount = (() => {
+  const m = instagram.trim().match(/(?:instagram\.com\/|@)?([A-Za-z0-9_.]{2,30})\/?(?:\?.*)?$/);
+  return m ? `@${m[1].replace(/\.$/, '')}` : instagram.trim();
+})();
+const placeText = [prefecture, area.trim()].filter(Boolean).join('・');
 const cleanName = displayName;
 const modeChips = selectedReasons.filter((x) => REASON_CHIPS.includes(x));
 const reasonText = [...modeChips, reason.trim().replace(/。+$/, '')].filter(Boolean).join('。');
 const COPY = {
+  shop: {
+    title: 'おすすめのお店、教えて？', lead: <>店名だけでもOK。<br />雰囲気やメニューで推せる店を。</>,
+    nameLabel: '店名', placeholder: '○○珈琲 / △△食堂', chipsLabel: '推し理由',
+    oneLabel: '一言', onePlaceholder: '何がよかったか、一言で',
+    fromLabel: 'あなたの名前（推薦者として載せてOKなら）', fromPlaceholder: '表示名 / @your_account',
+    hero: 'Threadsで紹介する →', empty: '店名を入れると紹介できる', error: '店名を入れてね',
+    moreLabel: '県・エリア・一言・Instagram・あなたの名前',
+  },
   person: {
-    title: 'この人、いいよって誰？', lead: <>名前だけでもOK。<br />店でも、人でも。自薦も歓迎。</>,
-    nameLabel: '人・店の名前', placeholder: '○○珈琲 / △△さん', chipsLabel: '推し理由',
+    title: 'この人、いいよって誰？', lead: <>名前だけでもOK。<br />自薦も歓迎。</>,
+    nameLabel: '人の名前', placeholder: '△△さん / ○○写真室', chipsLabel: '推し理由',
     oneLabel: '一言', onePlaceholder: 'どんな人か、一言で',
     fromLabel: 'あなたの名前（推薦者として載せてOKなら）', fromPlaceholder: '表示名 / @your_account',
-    hero: 'Threadsで紹介する →', empty: '名前を入れると紹介できる',
+    hero: 'Threadsで紹介する →', empty: '名前を入れると紹介できる', error: '名前を入れてね',
+    moreLabel: '県・一言・あなたの名前',
   },
   creator: {
     title: 'クリエイター参加する？', lead: <>写真・デザイン・文章・映像。<br />九州で作る人を、BOKUがつなぐ。</>,
     nameLabel: 'あなたの名前・屋号', placeholder: '△△ / ○○写真室', chipsLabel: 'できること',
     oneLabel: 'できること・実績', onePlaceholder: '撮れるもの、作れるもの、実績リンク',
     fromLabel: 'Instagram・連絡先', fromPlaceholder: '@your_account',
-    hero: 'Threadsで参加を伝える →', empty: '名前を入れると参加を伝えられる',
+    hero: 'Threadsで参加を伝える →', empty: '名前を入れると参加を伝えられる', error: '名前を入れてね',
+    moreLabel: '県・一言・連絡先',
   },
   hire: {
     title: '撮影・制作を頼む？', lead: <>店やブランドの撮影・制作を、<br />BOKU経由でクリエイターへ。</>,
     nameLabel: '店・ブランド名', placeholder: '○○珈琲 / △△ブランド', chipsLabel: '頼みたいこと',
     oneLabel: '頼みたいこと・時期', onePlaceholder: '何を、いつ頃までに',
     fromLabel: '連絡先', fromPlaceholder: '@your_account / メール',
-    hero: 'Threadsで相談する →', empty: '名前を入れると相談できる',
+    hero: 'Threadsで相談する →', empty: '名前を入れると相談できる', error: '名前を入れてね',
+    moreLabel: '県・一言・連絡先',
   },
 }[mode];
-const text = (mode === 'person' ? [
+const text = (mode === 'shop' ? [
+'BOKU MAPに載せてほしいお店',
+`店名：${cleanName || '（未入力）'}`,
+placeText ? `県・エリア：${placeText}` : null,
+reasonText ? `推し理由：${reasonText}` : null,
+instagramAccount ? `Instagram：${instagramAccount}` : null,
+from.trim() ? `推薦者：${from.trim()}（掲載時は「${from.trim()}さんの推薦」と小さく載せてOK）` : null,
+'@boku_magazine',
+] : mode === 'person' ? [
 'BOKU MAPに載せてほしい人・店',
 `名前：${cleanName || '（未入力）'}`,
 prefecture ? `県：${prefecture}` : null,
@@ -99,13 +128,13 @@ from.trim() ? `連絡先：${from.trim()}` : null,
 useEffect(() => {
   if (sentRef.current) return;
   try {
-    if (name || prefecture || reason || from || selectedReasons.length || mode !== 'person') {
-      localStorage.setItem(DRAFT_KEY, JSON.stringify({ mode, name, prefecture, reason, selectedReasons, from }));
+    if (name || prefecture || area || instagram || reason || from || selectedReasons.length || mode !== 'shop') {
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({ mode, name, prefecture, area, instagram, reason, selectedReasons, from }));
     } else {
       localStorage.removeItem(DRAFT_KEY);
     }
   } catch { /* private mode etc. */ }
-}, [mode, name, prefecture, reason, selectedReasons, from]);
+}, [mode, name, prefecture, area, instagram, reason, selectedReasons, from]);
 
 // 開いた瞬間に名前へフォーカス
 useEffect(() => {
@@ -174,7 +203,7 @@ return (
 <div className="boku-modal boku-request-modal max-h-[92%] w-full max-w-md overflow-y-auto bg-[#f6f3ec] px-6 pt-5 pb-7" role="dialog" aria-modal="true" aria-label={COPY.title} onClick={(e) => e.stopPropagation()}>
 <div className="boku-rec-modes" role="group" aria-label="入口を選ぶ">
 {MODES.map((m) => (
-<button key={m.id} type="button" aria-pressed={mode === m.id} onClick={() => { onTap?.(); setMode(m.id); setCopied(false); setNameError(false); if (m.id !== 'person') setMoreOpen(true); }} className={`boku-rec-mode ${mode === m.id ? 'is-active' : ''}`}>{m.label}</button>
+<button key={m.id} type="button" aria-pressed={mode === m.id} onClick={() => { onTap?.(); setMode(m.id); setCopied(false); setNameError(false); if (m.id === 'creator' || m.id === 'hire') setMoreOpen(true); }} className={`boku-rec-mode ${mode === m.id ? 'is-active' : ''}`}>{m.label}</button>
 ))}
 </div>
 <div className="flex items-start justify-between gap-4">
@@ -191,15 +220,15 @@ return (
   ref={nameRef}
   className={`${lineInput} boku-rec-name ${nameError ? 'is-error' : ''}`}
   value={name}
-  onChange={(e) => { const v = e.target.value; const m = v.trim().match(/instagram\.com\/([A-Za-z0-9_.]{2,30})\/?(?:\?.*)?$/); setName(m ? `@${m[1].replace(/\.$/, '')}` : v); setNameError(false); setCopied(false); }}
+  onChange={(e) => { const v = e.target.value; const m = v.trim().match(/instagram\.com\/([A-Za-z0-9_.]{2,30})\/?(?:\?.*)?$/); if (mode === 'shop' && m) { setInstagram(`@${m[1].replace(/\.$/, '')}`); setName(''); setMoreOpen(true); } else { setName(m ? `@${m[1].replace(/\.$/, '')}` : v); } setNameError(false); setCopied(false); }}
   onKeyDown={onNameKey}
   placeholder={COPY.placeholder}
   aria-label={COPY.nameLabel}
   aria-invalid={nameError}
   autoComplete="off"
 />
-{nameError && <span className="mt-2 block text-xs font-bold text-[#9a4a12]">名前を入れてね</span>}
-{igAccount && name.trim() !== igAccount && <span className="mt-2 block text-xs font-bold text-neutral-500">{igAccount} として紹介するね</span>}
+{nameError && <span className="mt-2 block text-xs font-bold text-[#9a4a12]">{COPY.error}</span>}
+{mode !== 'shop' && igAccount && name.trim() !== igAccount && <span className="mt-2 block text-xs font-bold text-neutral-500">{igAccount} として紹介するね</span>}
 </div>
 
 <div className="mt-6 flex flex-wrap gap-2" aria-label={COPY.chipsLabel}>
@@ -213,7 +242,7 @@ return (
 
 <div className="mt-5">
 <button type="button" aria-expanded={moreOpen} onClick={() => { onTap?.(); setMoreOpen((v) => !v); }} className="boku-rec-more-toggle">
-{moreOpen ? '−' : '＋'} 県・一言・{mode === 'person' ? 'あなたの名前' : '連絡先'}
+{moreOpen ? '−' : '＋'} {COPY.moreLabel}
 </button>
 {moreOpen && (
 <div className="mt-4 space-y-5">
@@ -224,22 +253,34 @@ return (
 {PREFECTURES.filter((p) => p !== 'すべて').map((p) => <option key={p}>{p}</option>)}
 </select>
 </label>
+{mode === 'shop' && (
+<label className="block">
+<span className="boku-rec-label">エリア</span>
+<input className={`${lineInput} boku-rec-sub`} value={area} onChange={(e) => setArea(e.target.value)} placeholder="糸島 / 六本松 / 別府駅前" aria-label="エリア" autoComplete="off" />
+</label>
+)}
 <label className="block">
 <span className="boku-rec-label">{COPY.oneLabel}</span>
 <textarea className={`${lineInput} boku-rec-sub resize-none`} rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={COPY.onePlaceholder} aria-label={COPY.oneLabel} />
 </label>
+{mode === 'shop' && (
+<label className="block">
+<span className="boku-rec-label">お店のInstagram</span>
+<input className={`${lineInput} boku-rec-sub`} value={instagram} onChange={(e) => setInstagram(e.target.value)} placeholder="@shop_account / URL" aria-label="お店のInstagram" autoComplete="off" />
+</label>
+)}
 <label className="block">
 <span className="boku-rec-label">{COPY.fromLabel}</span>
 <input className={`${lineInput} boku-rec-sub`} value={from} onChange={(e) => setFrom(e.target.value)} placeholder={COPY.fromPlaceholder} aria-label={COPY.fromLabel} autoComplete="off" />
 </label>
-{mode === 'person' && cleanName && (
+{(mode === 'shop' || mode === 'person') && cleanName && (
 <p className="boku-rec-sentence">「{cleanName}{reasonText ? `、${reasonText}` : ''}。」</p>
 )}
 </div>
 )}
 </div>
 
-{mode === 'person' && (
+{(mode === 'shop' || mode === 'person') && (
 <details className="boku-rec-prep">
 <summary>掲載準備のDM文面をコピー</summary>
 <p>自動送信はしないよ。コピーして、自分で送るための文面。</p>
@@ -264,7 +305,7 @@ return (
 {copied ? <Check size={15} /> : <Copy size={15} />}
 {copied ? 'コピーした' : copyFailed ? 'コピーできなかった' : 'コピー'}
 </button>
-<a href={BOKU_INSTAGRAM_URL} target="_blank" rel="noreferrer" onClick={(e) => { if (!requireName()) { e.preventDefault(); return; } countOnce(); finishWithThanks(); }} className="boku-rec-quiet">
+<a href={BOKU_INSTAGRAM_URL} target="_blank" rel="noreferrer" onClick={(e) => { if (!requireName()) { e.preventDefault(); return; } openSocialLink(e, BOKU_INSTAGRAM_URL); countOnce(); finishWithThanks(); }} className="boku-rec-quiet">
 <Instagram size={15} /> Instagram DM
 </a>
 </div>
